@@ -1,0 +1,54 @@
+# ==========================================
+# NexCareer Master GitIgnore (Optimized)
+# ==========================================
+
+# --- Node.js (Client & Server-Node) ---
+**/node_modules/
+**/dist/
+**/build/
+.npm
+**/*.log
+package-lock.json
+
+# --- Python & AI (Server-AI) ---
+**/venv/
+**/env/
+**/ENV/
+**/__pycache__/
+**/*.py[cod]
+**/*.pyo
+**/*.pyd
+**/.pytest_cache/
+**/ipynb_checkpoints/
+
+# --- Heavy AI/ML Libraries & Binaries (Crucial Fix) ---
+# Blocks the 100MB+ files causing your push failures
+**/*.dll
+**/*.so
+**/*.dylib
+**/*.exe
+**/*.bin
+**/*.pth
+**/*.h5
+**/*.onnx
+**/site-packages/
+**/torch/
+**/xgboost/
+**/nvidia/
+
+# --- Environment & Secrets ---
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# --- OS & IDE Files ---
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
