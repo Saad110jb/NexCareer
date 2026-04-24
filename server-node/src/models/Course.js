@@ -1,0 +1,79 @@
+const mongoose = require("mongoose");
+
+const courseSchema = new mongoose.Schema({
+  // --- Core Academic Data ---
+  courseCode: { 
+    type: String, 
+    required: true, 
+    unique: true,
+    trim: true // e.g., "CS-412" [cite: 392, 468]
+  },
+  title: { 
+    type: String, 
+    required: true,
+    trim: true 
+  },
+  creditHours: { 
+    type: Number, 
+    default: 3,
+    min: 1,
+    max: 4 
+  },
+  department: { 
+    type: String, 
+    default: "Computer Science",
+    trim: true 
+  },
+
+  // --- Content for AI Analysis ---
+  /**
+   * SRS Requirement: Raw syllabus text extracted from PDFs[cite: 394, 471].
+   * This is used by SBERT to understand what the course actually teaches.
+   */
+  description: { 
+    type: String,
+    required: true 
+  },
+
+  /**
+   * SRS Requirement: Technical Domain Tags[cite: 163, 212].
+   * Used for keyword-based filtering and interest matching.
+   */
+  tags: {
+    type: [String],
+    default: [], // e.g., ["Machine Learning", "Python", "Data Science"]
+  },
+
+  // --- AI & Search Integration ---
+  /**
+   * SRS Requirement: High-dimensional mathematical vector representations[cite: 252].
+   * Essential for the Semantic Matching Engine (UC-05).
+   */
+  syllabusVector: {
+    type: [Number], 
+    index: true // Optimized for MongoDB Atlas Vector Search 
+  },
+
+  /**
+   * SRS Requirement: Course Status[cite: 385, 468].
+   * "Seats Full" or "Not Offered" triggers the "Remedial Safety Net" (Coursera/Udemy)[cite: 38, 450].
+   */
+  status: { 
+    type: String, 
+    enum: ["Offered", "Seats Full", "Not Offered"], 
+    default: "Offered" 
+  },
+
+  // --- Governance & Audit ---
+  /**
+   * Tracks which Admin or Super Admin last updated the syllabus or status[cite: 392, 419].
+   */
+  lastUpdatedBy: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: "User" 
+  }
+}, { 
+  timestamps: true // Tracks exactly when a syllabus was last refreshed [cite: 466]
+});
+
+module.exports = mongoose.model("Course", courseSchema);

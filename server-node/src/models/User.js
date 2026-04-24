@@ -2,8 +2,16 @@ const mongoose = require("mongoose");
 
 const userSchema = new mongoose.Schema(
   {
-    fullName: { type: String, required: true, trim: true },
-
+    fullName: { 
+      type: String, 
+      required: true, 
+      trim: true 
+    },
+    
+    /**
+     * SRS Requirement: Authenticate via official university email (nu.edu.pk).
+     * This ensures academic integrity and institutional security[cite: 495, 502].
+     */
     email: {
       type: String,
       required: true,
@@ -11,20 +19,46 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
       index: true,
+      validate: {
+        validator: function(v) {
+          // Super Admin can bypass domain check for system maintenance[cite: 497].
+          if (this.role === "SUPER_ADMIN") return true;
+          return /^[a-zA-Z0-9._%+-]+@nu\.edu\.pk$/.test(v);
+        },
+        message: props => `${props.value} is not a valid university email!`
+      }
     },
 
-    // Store HASHED password (bcrypt hash), never plain password
-    passwordHash: { type: String, required: true },
+    passwordHash: { 
+      type: String, 
+      required: true 
+    },
 
-    phone: { type: String, trim: true },
-    avatarUrl: { type: String, trim: true },
+    /**
+     * SRS Requirement: Role-Based Access Control (RBAC)[cite: 306, 417].
+     * The system grants access to specific dashboards based on this role.
+     */
+    isActive: { 
+      type: Boolean, 
+      default: true 
+    },
 
-    isActive: { type: Boolean, default: true },
-    lastLoginAt: { type: Date },
+    lastLoginAt: { 
+      type: Date 
+    },
+
+    // To track account locking after multiple failed attempts [cite: 497]
+    loginAttempts: { 
+      type: Number, 
+      default: 0 
+    },
+    lockUntil: { 
+      type: Date 
+    }
   },
   {
     timestamps: true,
-    discriminatorKey: "role", // this will store role in the document
+    discriminatorKey: "role", // Stores "STUDENT", "ADMIN", "SUPER_ADMIN", or "COUNSELOR" [cite: 417, 495]
     collection: "users",
   }
 );
