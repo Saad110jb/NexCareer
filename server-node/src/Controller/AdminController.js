@@ -98,31 +98,49 @@ const AdminController = {
   // 2. INSTITUTIONAL ACCESS (UC-17)
   // ==========================================
 
-  bulkWhitelist: async (req, res) => {
-    try {
-      if (!req.file) return res.status(400).json({ message: "CSV file required" });
+ bulkWhitelist: async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ message: "CSV file required" });
 
-      const jsonArray = await csv().fromFile(req.file.path);
-      
-      const newEntries = jsonArray.map(row => ({
-        email: row.email.toLowerCase().trim(),
-        roleAssigned: row.role || "STUDENT",
-        isApproved: true
-      })).filter(entry => entry.email.endsWith("@nu.edu.pk"));
-
-      await User.findByIdAndUpdate(req.user.id, {
-        $push: { "universityAccess.managedWhitelist": { $each: newEntries } }
-      });
-
-      res.status(200).json({ 
-        message: `Whitelisted ${newEntries.length} users successfully.`,
-        rejected: jsonArray.length - newEntries.length 
-      });
-    } catch (error) {
-      res.status(500).json({ message: "CSV Processing Failed: " + error.message });
+    // 1. Fetch authorized domains (matching your middleware logic)
+    const superAdmin = await User.findOne({ role: "SUPER_ADMIN" });
+    if (!superAdmin) {
+      return res.status(500).json({ message: "System Error: Institutional domains not configured." });
     }
-  },
 
+    const activeDomains = superAdmin.universityManagement.authorizedUniversities
+      .filter(uni => uni.isActive)
+      .map(uni => uni.domain.toLowerCase());
+
+    const jsonArray = await csv().fromFile(req.file.path);
+    
+    // 2. Map and Filter entries
+    const newEntries = jsonArray.map(row => ({
+      fullName: row.name || "Pending Onboarding",
+      email: row.email.toLowerCase().trim(),
+      role: row.role || "STUDENT",
+      isApproved: true,
+      passwordHash: "TEMPORARY_STUB" 
+    })).filter(entry => {
+      // Logic: Allow if it ends with @domain OR .domain (supports @nu.edu.pk and @cfd.nu.edu.pk)
+      return activeDomains.some(domain => 
+        entry.email.endsWith(`@${domain}`) || entry.email.endsWith(`.${domain}`)
+      );
+    });
+
+    // 3. Bulk Insert (ordered: false allows valid ones to pass even if some fail)
+    if (newEntries.length > 0) {
+      await User.insertMany(newEntries, { ordered: false });
+    }
+
+    res.status(200).json({ 
+      message: `Successfully processed ${newEntries.length} accounts.`,
+      rejected: jsonArray.length - newEntries.length
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Bulk Creation Failed: " + error.message });
+  }
+},
   removeAuthorizedUser: async (req, res) => {
     try {
       const { userId } = req.params;

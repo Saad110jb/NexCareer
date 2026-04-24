@@ -95,38 +95,31 @@ const SuperAdminController = {
   whitelistEmails: async (req, res) => {
   try {
     const { emailList } = req.body; 
-
-    // 1. Find the Super Admin to access the authorized university list
     const superAdmin = await User.findOne({ role: "SUPER_ADMIN" });
-    if (!superAdmin) return res.status(404).json({ message: "System configuration not found" });
-
-    // 2. Extract active domains (e.g., ["nu.edu.pk", "tuf.edu.pk"])
+    
+    // Get active domains (e.g., ["nu.edu.pk", "tuf.edu.pk"])
     const activeDomains = superAdmin.universityManagement.authorizedUniversities
       .filter(uni => uni.isActive)
       .map(uni => uni.domain.toLowerCase());
 
-    if (activeDomains.length === 0) {
-      return res.status(400).json({ message: "No authorized university domains found in system." });
-    }
-
-    // 3. Filter emails that match ANY of the active domains
+    // Filter emails: Matches if it ends with "@domain" or ".domain"
     const validEmails = emailList.filter(item => {
-      const emailDomain = item.email.split("@")[1]?.toLowerCase();
-      return activeDomains.includes(emailDomain);
+      const email = item.email.toLowerCase();
+      return activeDomains.some(domain => 
+        email.endsWith(`@${domain}`) || email.endsWith(`.${domain}`)
+      );
     });
 
-    // 4. Update the whitelist
     superAdmin.universityManagement.whitelistedEmails.push(...validEmails);
     await superAdmin.save();
 
     res.status(200).json({ 
-      message: "Whitelist updated successfully", 
-      addedCount: validEmails.length,
-      ignoredCount: emailList.length - validEmails.length,
-      authorizedDomains: activeDomains
+      message: "Whitelist updated", 
+      added: validEmails.length,
+      ignored: emailList.length - validEmails.length 
     });
   } catch (error) {
-    res.status(500).json({ message: "Failed to update whitelist: " + error.message });
+    res.status(500).json({ message: error.message });
   }
 },
 

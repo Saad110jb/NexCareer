@@ -15,8 +15,8 @@ const studentSchema = new mongoose.Schema({
   // --- Smart Academic Profile (UC-01) ---
   academicRepository: {
     // Foundation for AI analysis [cite: 354]
-    cgpa: { type: Number, min: 0.0, max: 4.0, required: true }, 
-    currentSemester: { type: Number, required: true }, 
+    cgpa: { type: Number, min: 0.0, max: 4.0, required: false }, 
+    currentSemester: { type: Number, required: false }, 
     // Data extracted from PDF transcript uploads via NLP [cite: 424]
     transcript: [{
       courseCode: String,
