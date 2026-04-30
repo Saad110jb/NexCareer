@@ -112,6 +112,34 @@ describe("User Authentication & RBAC Tests", () => {
       expect(res.statusCode).toBe(401);
       expect(res.body.message).toBe("Invalid credentials");
     });
+
+    test("Should login student even if email has trailing spaces", async () => {
+      const res = await request(app)
+        .post("/api/v1/users/login")
+        .send({ email: studentEmail + "   ", password: "password123" });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.role).toBe("STUDENT");
+      // Check redirect path to kill the StringLiteral mutant
+      expect(res.body.redirectPath).toBe("/student/dashboard");
+    });
+
+    test("Should lock account after 5 failed attempts", async () => {
+      // 5 failed attempts required
+      for (let i = 0; i < 5; i++) {
+        await request(app)
+          .post("/api/v1/users/login")
+          .send({ email: studentEmail, password: "wrongpassword" });
+      }
+
+      // 6th attempt should be blocked
+      const res = await request(app)
+        .post("/api/v1/users/login")
+        .send({ email: studentEmail, password: "password123" });
+
+      expect(res.statusCode).toBe(403);
+      expect(res.body.message).toContain("Account locked");
+    });
   });
 
   // ==========================================

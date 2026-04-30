@@ -2,6 +2,13 @@ require("dotenv").config();
 
 const express = require("express");
 const mongoose = require("mongoose");
+const cors = require("cors");
+const path = require("path");
+
+const userRoutes = require("./Routes/UserRoutes");
+const adminRoutes = require("./Routes/AdminRoutes");
+const superAdminRoutes = require("./Routes/SuperAdminRoutes");
+
 require("dotenv").config();
 
 const app = express();

@@ -1,5 +1,5 @@
 const User = require("../models/User");
-const Counselor = require("../models/Counselor"); // Discriminator model
+const Counselor = require("../models/Counsler"); // Discriminator model
 const Student = require("../models/Student");
 const Notification = require("../models/Notification");
 
