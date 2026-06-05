@@ -1,51 +1,112 @@
-import React from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import React, { createContext, useContext, useMemo, useState } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 
-import AuthLayout from "./layouts/AuthLayout";
-import DashboardLayout from "./layouts/DashboardLayout";
-import CounselorLayout from "./layouts/CounselorLayout";
+import Login from "./pages/Login";
+import Student from "./pages/Student";
+import Counselor from "./pages/Counselor";
+import Admin from "./pages/Admin";
+import SuperAdmin from "./pages/SuperAdmin";
 
-import LoginPage from "./pages/LoginPage";
-import DashboardPage from "./pages/DashboardPage";
-import ElectivesPage from "./pages/ElectivesPage";
-import AssessmentLabPage from "./pages/AssessmentLabPage";
+const AuthCtx = createContext(null);
 
-import CounselorLoginPage from "./pages/CounselorLoginPage";
-import CounselorMonitoringPage from "./pages/CounselorMonitoringPage";
-import CounselorLogsPage from "./pages/CounselorLogsPage";
-import CounselorSchedulingPage from "./pages/CounselorSchedulingPage";
+export function useAuth() {
+  return useContext(AuthCtx);
+}
+
+function readRole() {
+  return localStorage.getItem("nexcareer_role") || "";
+}
+
+function writeRole(role) {
+  if (!role) localStorage.removeItem("nexcareer_role");
+  else localStorage.setItem("nexcareer_role", role);
+}
+
+function HomeRedirect() {
+  const role = readRole();
+  if (role === "STUDENT") return <Navigate to="/student/dashboard" replace />;
+  if (role === "COUNSELOR") return <Navigate to="/counselor/monitoring" replace />;
+  if (role === "ADMIN") return <Navigate to="/admin/overview" replace />;
+  if (role === "SUPER_ADMIN") return <Navigate to="/super-admin/overview" replace />;
+  return <Navigate to="/login" replace />;
+}
+
+function Protected({ allow = [], children }) {
+  const role = readRole();
+  if (!role) return <Navigate to="/login" replace />;
+  if (allow.length && !allow.includes(role)) return <Navigate to="/" replace />;
+  return children;
+}
 
 export default function App() {
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const [roleState, setRoleState] = useState(readRole());
+
+  const auth = useMemo(() => {
+    return {
+      role: roleState,
+      loginAs: (role) => {
+        writeRole(role);
+        setRoleState(role);
+        navigate("/", { replace: true });
+      },
+      logout: () => {
+        writeRole("");
+        setRoleState("");
+        navigate("/login", { replace: true });
+      },
+    };
+  }, [roleState, navigate]);
 
   return (
-    <AnimatePresence mode="wait">
-      <Routes location={location} key={location.pathname}>
-        {/* Auth */}
-        <Route element={<AuthLayout />}>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/counselor/login" element={<CounselorLoginPage />} />
-        </Route>
+    <AuthCtx.Provider value={auth}>
+      <AnimatePresence mode="wait">
+        <Routes location={location} key={location.pathname}>
+          <Route path="/" element={<HomeRedirect />} />
+          <Route path="/login" element={<Login />} />
 
-        {/* Student Dashboard */}
-        <Route element={<DashboardLayout />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/electives" element={<ElectivesPage />} />
-          <Route path="/assessment-lab" element={<AssessmentLabPage />} />
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        </Route>
+          <Route
+            path="/student/:view?"
+            element={
+              <Protected allow={["STUDENT"]}>
+                <Student />
+              </Protected>
+            }
+          />
 
-        {/* Counselor Portal */}
-        <Route element={<CounselorLayout />}>
-          <Route path="/counselor/monitoring" element={<CounselorMonitoringPage />} />
-          <Route path="/counselor/logs" element={<CounselorLogsPage />} />
-          <Route path="/counselor/scheduling" element={<CounselorSchedulingPage />} />
-        </Route>
+          <Route
+            path="/counselor/:view?"
+            element={
+              <Protected allow={["COUNSELOR"]}>
+                <Counselor />
+              </Protected>
+            }
+          />
 
-        {/* fallback */}
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
-      </Routes>
-    </AnimatePresence>
+          <Route
+            path="/admin/:view?"
+            element={
+              <Protected allow={["ADMIN"]}>
+                <Admin />
+              </Protected>
+            }
+          />
+
+          <Route
+            path="/super-admin/:view?"
+            element={
+              <Protected allow={["SUPER_ADMIN"]}>
+                <SuperAdmin />
+              </Protected>
+            }
+          />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AnimatePresence>
+    </AuthCtx.Provider>
   );
 }
