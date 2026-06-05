@@ -8,8 +8,18 @@ const path = require("path");
 const userRoutes = require("./Routes/UserRoutes");
 const adminRoutes = require("./Routes/AdminRoutes");
 const superAdminRoutes = require("./Routes/SuperAdminRoutes");
+const authRoutes = require("./Routes/AuthRoutes");
+const profileRoutes = require("./Routes/ProfileRoutes");
+const assessmentRoutes = require("./Routes/AssessmentRoutes");
 
 require("dotenv").config();
+
+// Redirect to test database in test environment to prevent data loss in development database
+if (process.env.NODE_ENV === "test" && process.env.MONGO_URI) {
+  if (!process.env.MONGO_URI.includes("test")) {
+    process.env.MONGO_URI = process.env.MONGO_URI.replace(/\/nexcareer_db\b/, "/nexcareer_test_db");
+  }
+}
 
 const app = express();
 
@@ -37,6 +47,11 @@ app.get("/health", (req, res) => res.json({ status: "UP", timestamp: new Date() 
 app.use("/api/v1/users", userRoutes);       // Auth & General Profiles
 app.use("/api/v1/admin", adminRoutes);     // Departmental Management
 app.use("/api/v1/superadmin", superAdminRoutes); // System Governance
+
+// Auth and Profile management routes (master prompt compliance)
+app.use("/api/auth", authRoutes);
+app.use("/api/profile", profileRoutes);
+app.use("/api/assessment", assessmentRoutes);
 
 // ==========================================
 // 3. GLOBAL ERROR HANDLING

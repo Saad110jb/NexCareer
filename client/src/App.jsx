@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useMemo, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
+import { api } from "./services/api";
 
 import Login from "./pages/Login";
 import Student from "./pages/Student";
@@ -19,8 +20,12 @@ function readRole() {
 }
 
 function writeRole(role) {
-  if (!role) localStorage.removeItem("nexcareer_role");
-  else localStorage.setItem("nexcareer_role", role);
+  if (!role) {
+    localStorage.removeItem("nexcareer_role");
+    localStorage.removeItem("nexcareer_token");
+  } else {
+    localStorage.setItem("nexcareer_role", role);
+  }
 }
 
 function HomeRedirect() {
@@ -48,12 +53,26 @@ export default function App() {
   const auth = useMemo(() => {
     return {
       role: roleState,
+      login: async (email, password) => {
+        const data = await api.auth.login(email, password);
+        setRoleState(data.role);
+        navigate("/", { replace: true });
+        return data;
+      },
+      register: async (name, email, password) => {
+        const data = await api.auth.register(name, email, password);
+        setRoleState(data.role);
+        navigate("/", { replace: true });
+        return data;
+      },
       loginAs: (role) => {
         writeRole(role);
+        localStorage.setItem("nexcareer_token", `mock_token_${role.toLowerCase()}`);
         setRoleState(role);
         navigate("/", { replace: true });
       },
       logout: () => {
+        api.auth.logout();
         writeRole("");
         setRoleState("");
         navigate("/login", { replace: true });

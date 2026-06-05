@@ -29,13 +29,39 @@ export default function Login() {
 
   // Canva-like flow: first show providers, then email form
   const [mode, setMode] = useState("providers"); // "providers" | "email"
-  const [email, setEmail] = useState("user@nu.edu.pk");
-  const [pass, setPass] = useState("password");
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [email, setEmail] = useState("saad@cfd.nu.edu.pk");
+  const [pass, setPass] = useState("password123");
+  const [name, setName] = useState("Muhammad Saad");
+  
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const selected = useMemo(() => roles.find((r) => r.key === role), [role]);
 
-  const doLogin = () => {
-    // mock auth; replace with API later
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      if (isRegistering) {
+        if (role !== "STUDENT") {
+          throw new Error("Only student registration is currently open. Please log in with existing credentials.");
+        }
+        await auth.register(name, email, pass);
+      } else {
+        await auth.login(email, pass);
+      }
+    } catch (err) {
+      setError(err.message || "Authentication failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMockLogin = () => {
+    setError("");
     auth.loginAs(role);
   };
 
@@ -115,32 +141,53 @@ export default function Login() {
         >
           <div className="nxAuthCard">
             <div className="nxAuthHeader">
-              <div className="nxAuthTitle">Log in</div>
-              <div className="nxAuthSubtitle">Use your institutional account to continue.</div>
+              <div className="nxAuthTitle">{isRegistering ? "Sign up" : "Log in"}</div>
+              <div className="nxAuthSubtitle">
+                {isRegistering 
+                  ? "Create a student account with your institutional email."
+                  : "Use your institutional account to continue."}
+              </div>
             </div>
 
             {/* Role selector (for your multi-role app) */}
-            <div className="nxRoleBlock">
-              <div className="nxRoleLabel">Account type</div>
-              <div className="nxRoleRow">
-                {roles.map((r) => (
-                  <button
-                    key={r.key}
-                    type="button"
-                    className={`nxRolePill ${role === r.key ? "nxRolePillActive" : ""}`}
-                    onClick={() => setRole(r.key)}
-                    title={r.label}
-                  >
-                    <span className="nxRoleIcon">{r.icon}</span>
-                    <span className="nxRoleText">{r.label}</span>
-                  </button>
-                ))}
-              </div>
+            {!isRegistering && (
+              <div className="nxRoleBlock">
+                <div className="nxRoleLabel">Account type</div>
+                <div className="nxRoleRow">
+                  {roles.map((r) => (
+                    <button
+                      key={r.key}
+                      type="button"
+                      className={`nxRolePill ${role === r.key ? "nxRolePillActive" : ""}`}
+                      onClick={() => setRole(r.key)}
+                      title={r.label}
+                    >
+                      <span className="nxRoleIcon">{r.icon}</span>
+                      <span className="nxRoleText">{r.label}</span>
+                    </button>
+                  ))}
+                </div>
 
-              <div className="nxRoleHint">
-                <Chip tone="success">{selected?.label} environment verified</Chip>
+                <div className="nxRoleHint">
+                  <Chip tone="success">{selected?.label} environment verified</Chip>
+                </div>
               </div>
-            </div>
+            )}
+
+            {error && (
+              <div className="errorBanner" style={{
+                background: "rgba(239, 68, 68, 0.1)",
+                border: "1px solid rgba(239, 68, 68, 0.2)",
+                color: "#ef4444",
+                padding: "10px 14px",
+                borderRadius: "8px",
+                fontSize: "13px",
+                marginBottom: "16px",
+                fontWeight: "500"
+              }}>
+                ⚠ {error}
+              </div>
+            )}
 
             <AnimatePresence mode="wait">
               {mode === "providers" ? (
@@ -155,19 +202,24 @@ export default function Login() {
                     <Button
                       className="nxProviderBtn"
                       variant="outline"
-                      onClick={doLogin}
+                      onClick={handleMockLogin}
                       type="button"
+                      disabled={loading}
                     >
                       <span className="nxProviderIcon"><GoogleIcon /></span>
-                      Continue with Google (mock)
+                      Mock Login (offline bypass)
                       <span className="nxProviderArrow"><ArrowRight size={16} /></span>
                     </Button>
 
                     <Button
                       className="nxProviderBtn"
                       variant="outline"
-                      onClick={() => setMode("email")}
+                      onClick={() => {
+                        setIsRegistering(false);
+                        setMode("email");
+                      }}
                       type="button"
+                      disabled={loading}
                     >
                       <span className="nxProviderIcon"><Mail size={18} /></span>
                       Continue with email
@@ -186,22 +238,38 @@ export default function Login() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 10 }}
                   transition={{ duration: 0.22 }}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    doLogin();
-                  }}
+                  onSubmit={handleAuthSubmit}
                 >
+                  {isRegistering && (
+                    <>
+                      <label className="label">Full Name</label>
+                      <Input
+                        left={<UserRoundCheck size={16} />}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="John Doe"
+                        required
+                        disabled={loading}
+                      />
+                      <div className="mt12" />
+                    </>
+                  )}
+
                   <label className="label">Institutional email</label>
                   <Input
                     left={<Mail size={16} />}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@nu.edu.pk"
+                    required
+                    disabled={loading}
                   />
 
                   <div className="rowBetween mt12">
                     <label className="label">Password</label>
-                    <button className="linkBtn" type="button">Forgot?</button>
+                    {!isRegistering && (
+                      <button className="linkBtn" type="button">Forgot?</button>
+                    )}
                   </div>
 
                   <Input
@@ -210,16 +278,22 @@ export default function Login() {
                     value={pass}
                     onChange={(e) => setPass(e.target.value)}
                     placeholder="••••••••"
+                    required
+                    disabled={loading}
                   />
 
-                  <Button className="btnWide mt16" type="submit">
-                    Continue →
+                  <Button className="btnWide mt16" type="submit" disabled={loading}>
+                    {loading ? "Processing..." : isRegistering ? "Register Student →" : "Log in →"}
                   </Button>
 
                   <button
                     className="nxBack"
                     type="button"
-                    onClick={() => setMode("providers")}
+                    onClick={() => {
+                      setError("");
+                      setMode("providers");
+                    }}
+                    disabled={loading}
                   >
                     ← Back
                   </button>
@@ -228,7 +302,28 @@ export default function Login() {
             </AnimatePresence>
 
             <div className="nxBottomHint">
-              New here? <a href="#">Request access</a> from your department.
+              {isRegistering ? (
+                <>
+                  Already have an account?{" "}
+                  <a href="#" onClick={(e) => {
+                    e.preventDefault();
+                    setError("");
+                    setIsRegistering(false);
+                    setMode("email");
+                  }}>Log in instead</a>
+                </>
+              ) : (
+                <>
+                  New here?{" "}
+                  <a href="#" onClick={(e) => {
+                    e.preventDefault();
+                    setError("");
+                    setIsRegistering(true);
+                    setRole("STUDENT");
+                    setMode("email");
+                  }}>Create student account</a>
+                </>
+              )}
             </div>
           </div>
         </motion.main>
