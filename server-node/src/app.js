@@ -50,6 +50,7 @@ app.use("/api/v1/superadmin", superAdminRoutes); // System Governance
 
 // Auth and Profile management routes (master prompt compliance)
 app.use("/api/auth", authRoutes);
+app.use("/api/v1/auth", authRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/assessment", assessmentRoutes);
 
@@ -71,6 +72,76 @@ async function startServer() {
   try {
     await mongoose.connect(process.env.MONGO_URI);
     console.log("✅ MongoDB Connected Successfully");
+
+    if (process.env.NODE_ENV !== "test") {
+      try {
+        const User = require("./models/User");
+        const Student = require("./models/Student");
+        const Admin = require("./models/Admin");
+        const Counsler = require("./models/Counsler");
+        const SuperAdmin = require("./models/SuperAdmin");
+        const bcrypt = require("bcryptjs");
+
+        const studentExists = await User.findOne({ email: "saad@cfd.nu.edu.pk" });
+        const adminExists = await User.findOne({ email: "admin@nu.edu.pk" });
+        const counselorExists = await User.findOne({ email: "advisor@nu.edu.pk" });
+        const superAdminExists = await User.findOne({ email: "superadmin@nu.edu.pk" });
+
+        if (!studentExists || !adminExists || !counselorExists || !superAdminExists) {
+          console.log("🌱 Checking and seeding missing default users for development...");
+          const hashedPassword = await bcrypt.hash("password123", 10);
+
+          if (!studentExists) {
+            await Student.create({
+              fullName: "Muhammad Saad",
+              email: "saad@cfd.nu.edu.pk",
+              passwordHash: hashedPassword,
+              role: "STUDENT",
+              isApproved: true,
+              academicRepository: { currentSemester: 6, cgpa: 3.5 }
+            });
+            console.log("✅ Default Student seeded successfully!");
+          }
+
+          if (!adminExists) {
+            await Admin.create({
+              fullName: "Department Admin",
+              email: "admin@nu.edu.pk",
+              passwordHash: hashedPassword,
+              role: "ADMIN",
+              isApproved: true,
+              department: "Computer Science"
+            });
+            console.log("✅ Default Admin seeded successfully!");
+          }
+
+          if (!counselorExists) {
+            await Counsler.create({
+              fullName: "Ayesha",
+              email: "advisor@nu.edu.pk",
+              passwordHash: hashedPassword,
+              role: "COUNSELOR",
+              isApproved: true,
+              specialization: "Software Engineering"
+            });
+            console.log("✅ Default Counselor seeded successfully!");
+          }
+
+          if (!superAdminExists) {
+            await SuperAdmin.create({
+              fullName: "Global Controller",
+              email: "superadmin@nu.edu.pk",
+              passwordHash: hashedPassword,
+              isApproved: true,
+              role: "SUPER_ADMIN"
+            });
+            console.log("✅ Default Super Admin seeded successfully!");
+          }
+        }
+      } catch (seedErr) {
+        console.error("⚠️ Failed to seed default users:", seedErr.message);
+      }
+    }
 
     const PORT = process.env.PORT || 5000;
     // Check if the server isn't already running (helps in testing)

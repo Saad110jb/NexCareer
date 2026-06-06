@@ -1,7 +1,8 @@
 const express = require("express");
 const router = express.Router();
 const SuperAdminController = require("../Controller/SuperAdminController");
-const { verifyToken } = require("../Middleware/authMiddleware");
+const AdminController = require("../Controller/AdminController");
+const { verifyToken, superadminOnly } = require("../Middleware/authMiddleware");
 const { isSuperAdmin } = require("../Middleware/roleMiddleware");
 const { validateUniversityEmail } = require("../Middleware/domainMiddleware");
 
@@ -13,6 +14,9 @@ router.post("/whitelist", verifyToken, isSuperAdmin, validateUniversityEmail, Su
 
 // --- Department Admin Management ---
 router.post("/add-admin", verifyToken, isSuperAdmin, SuperAdminController.addAdmin);
+
+// --- Dedicated Head Admin Provisioning (UC-17) ---
+router.post("/head-admin/create", verifyToken, superadminOnly, AdminController.createHeadAdmin);
 
 // --- Global Broadcast (3.1) ---
 router.post("/broadcast", verifyToken, isSuperAdmin, SuperAdminController.sendGlobalBroadcast);

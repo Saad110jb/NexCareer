@@ -161,7 +161,7 @@ const ProfileController = {
   suggestSkills: async (req, res) => {
     try {
       const { query } = req.query;
-      const suggestions = suggestSkills(query);
+      const suggestions = await suggestSkills(query);
       res.status(200).json(suggestions);
     } catch (error) {
       console.error("Error suggesting skills:", error);

@@ -1,5 +1,24 @@
-const pdfParse = require("pdf-parse");
+const pdfParseModule = require("pdf-parse");
 const Tesseract = require("tesseract.js");
+const { GoogleGenerativeAI } = require("@google/generative-ai");
+const Tag = require("../models/Tag");
+
+/**
+ * Robust wrapper to support both legacy/mocked function-based pdf-parse 
+ * and the newer v2+ object-oriented class-based pdf-parse.
+ */
+async function pdfParse(fileBuffer) {
+  if (typeof pdfParseModule === "function") {
+    return await pdfParseModule(fileBuffer);
+  }
+  if (pdfParseModule && typeof pdfParseModule.PDFParse === "function") {
+    const parser = new pdfParseModule.PDFParse({ data: fileBuffer });
+    return await parser.getText();
+  }
+  throw new Error("pdf-parse module format not recognized");
+}
+
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 
 /**
  * A list of common English stop words and generic bio fillers to exclude from interests.
@@ -727,10 +746,54 @@ const SKILLS_DATABASE = [
 ];
 
 /**
+ * Generates high-dimensional vector embeddings for a given text.
+ * Used for RAG indexing.
+ * @param {string} text - Text to embed
+ * @returns {Promise<number[]>} 768-dimensional array of numbers
+ */
+async function generateEmbedding(text) {
+  if (!text || typeof text !== "string" || !process.env.GEMINI_API_KEY) {
+    return [];
+  }
+  const models = ["gemini-embedding-2", "gemini-embedding-001", "gemini-embedding-2-preview", "text-embedding-004", "embedding-001"];
+  for (const modelName of models) {
+    try {
+      const model = genAI.getGenerativeModel({ model: modelName });
+      let result;
+      try {
+        result = await model.embedContent({
+          content: { parts: [{ text }] },
+          outputDimensionality: 768
+        });
+      } catch (innerErr) {
+        // Fallback to plain text for models that do not support configuration objects
+        result = await model.embedContent(text);
+      }
+      
+      if (result && result.embedding && result.embedding.values) {
+        let values = result.embedding.values;
+        if (values.length > 768) {
+          values = values.slice(0, 768);
+        } else if (values.length < 768) {
+          while (values.length < 768) {
+            values.push(0);
+          }
+        }
+        return values;
+      }
+    } catch (err) {
+      console.warn(`Embedding model ${modelName} failed: ${err.message || err}, trying next...`);
+    }
+  }
+  return [];
+}
+
+/**
  * Suggests technical skills based on partial user input.
  * Implements AI-like ecosystem expansion to recommend highly related technologies.
+ * Queries interest tags from DB dynamically and combines them with system baseline database.
  */
-function suggestSkills(query) {
+async function suggestSkills(query) {
   if (!query || typeof query !== "string") return [];
 
   const cleanQuery = query.toLowerCase().trim();
@@ -738,7 +801,20 @@ function suggestSkills(query) {
 
   const suggestions = new Set();
 
-  // 1. Prefix and substring matches
+  // 1. Fetch matching tags from database first (real-time sync)
+  try {
+    const dbTags = await Tag.find({
+      name: { $regex: new RegExp(cleanQuery, "i") }
+    }).limit(10);
+    
+    for (const tag of dbTags) {
+      suggestions.add(tag.name);
+    }
+  } catch (err) {
+    console.error("Error fetching matching tags from DB in suggestSkills:", err.message);
+  }
+
+  // 2. Prefix and substring matches from static database
   const directMatches = [];
   const secondaryMatches = [];
 
@@ -755,10 +831,11 @@ function suggestSkills(query) {
 
   // Add matching skills
   for (const skill of sortedMatches) {
+    if (suggestions.size >= 8) break;
     suggestions.add(skill.name);
   }
 
-  // 2. AI Semantic Expansion (add related ecosystem skills)
+  // 3. AI Semantic Expansion (add related ecosystem skills)
   for (const skill of sortedMatches) {
     for (const related of skill.related) {
       if (suggestions.size >= 8) break;
@@ -773,5 +850,6 @@ function suggestSkills(query) {
 module.exports = {
   extractInterests,
   processTranscriptAndInputs,
-  suggestSkills
+  suggestSkills,
+  generateEmbedding
 };

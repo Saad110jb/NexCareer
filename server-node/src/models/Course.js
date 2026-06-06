@@ -44,6 +44,18 @@ const courseSchema = new mongoose.Schema({
     default: [], // e.g., ["Machine Learning", "Python", "Data Science"]
   },
 
+  domains: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Domain",
+    default: []
+  }],
+
+  interestTags: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Tag",
+    default: []
+  }],
+
   // --- AI & Search Integration ---
   /**
    * SRS Requirement: High-dimensional mathematical vector representations[cite: 252].
@@ -51,6 +63,7 @@ const courseSchema = new mongoose.Schema({
    */
   syllabusVector: {
     type: [Number], 
+    default: undefined,
     index: true // Optimized for MongoDB Atlas Vector Search 
   },
 

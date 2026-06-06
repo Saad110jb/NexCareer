@@ -1,5 +1,8 @@
 const User = require("../models/User");
 const Student = require("../models/Student");
+const Admin = require("../models/Admin");
+const Counsler = require("../models/Counsler");
+const SuperAdmin = require("../models/SuperAdmin");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
@@ -26,12 +29,9 @@ const AuthController = {
         return res.status(400).json({ message: "User already exists with this email." });
       }
 
-      // Enforce university email checks for STUDENT roles
+      // Enforce university email checks for non-SUPER_ADMIN roles
       const targetRole = role || "STUDENT";
-      const isStudent = targetRole === "STUDENT";
-      
-      // Let's enforce that students must register with a nu.edu.pk email (or its subdomains)
-      if (isStudent && !emailLower.endsWith("nu.edu.pk")) {
+      if (targetRole !== "SUPER_ADMIN" && !emailLower.endsWith("nu.edu.pk")) {
         return res.status(400).json({ 
           message: "Registration requires an official university email (nu.edu.pk)." 
         });
@@ -41,21 +41,48 @@ const AuthController = {
       const salt = await bcrypt.genSalt(10);
       const hashedPassword = await bcrypt.hash(password, salt);
 
-      // Create new user using the discriminator model if STUDENT
+      // Create new user using the discriminator model
       let newUser;
-      if (isStudent) {
+      if (targetRole === "STUDENT") {
         newUser = new Student({
           fullName: name,
           email: emailLower,
           passwordHash: hashedPassword,
-          role: "STUDENT"
+          role: "STUDENT",
+          isApproved: true
+        });
+      } else if (targetRole === "ADMIN") {
+        newUser = new Admin({
+          fullName: name,
+          email: emailLower,
+          passwordHash: hashedPassword,
+          role: "ADMIN",
+          isApproved: true,
+          department: "Computer Science"
+        });
+      } else if (targetRole === "COUNSELOR") {
+        newUser = new Counsler({
+          fullName: name,
+          email: emailLower,
+          passwordHash: hashedPassword,
+          role: "COUNSELOR",
+          isApproved: true
+        });
+      } else if (targetRole === "SUPER_ADMIN") {
+        newUser = new SuperAdmin({
+          fullName: name,
+          email: emailLower,
+          passwordHash: hashedPassword,
+          role: "SUPER_ADMIN",
+          isApproved: true
         });
       } else {
         newUser = new User({
           fullName: name,
           email: emailLower,
           passwordHash: hashedPassword,
-          role: targetRole
+          role: targetRole,
+          isApproved: true
         });
       }
 
@@ -122,6 +149,10 @@ const AuthController = {
       }
 
       // Reset security parameters on successful login
+      if (user.isApproved === false) {
+        return res.status(403).json({ message: "Your account is pending admin approval." });
+      }
+
       user.loginAttempts = 0;
       user.lockUntil = undefined;
       user.lastLoginAt = Date.now();
@@ -146,6 +177,85 @@ const AuthController = {
     } catch (error) {
       console.error("Login error:", error);
       res.status(500).json({ message: "Login failed", error: error.message });
+    }
+  },
+
+  /**
+   * Flow B: Restricted Public Self-Sign-Up (Pending Approval Access)
+   */
+  signup: async (req, res) => {
+    try {
+      const { name, email, password, role } = req.body;
+
+      if (!name || !email || !password) {
+        return res.status(400).json({ message: "Please provide all required fields." });
+      }
+
+      const emailLower = email.toLowerCase().trim();
+
+      // Strict Domain Validation (Exception Flow)
+      const domainRegex = /^[a-zA-Z0-9._%+-]+@nu\.edu\.pk$/;
+      if (!domainRegex.test(emailLower)) {
+        return res.status(400).json({ message: "University Domain Required" });
+      }
+
+      // Uniqueness Check
+      const userExists = await User.findOne({ email: emailLower });
+      if (userExists) {
+        return res.status(400).json({ message: "User already exists with this email." });
+      }
+
+      // Hash password using bcryptjs
+      const salt = await bcrypt.genSalt(10);
+      const hashedPassword = await bcrypt.hash(password, salt);
+
+      const targetRole = role || "STUDENT";
+
+      let newUser;
+      if (targetRole === "STUDENT") {
+        newUser = new Student({
+          fullName: name,
+          email: emailLower,
+          passwordHash: hashedPassword,
+          role: "STUDENT",
+          isApproved: false
+        });
+      } else if (targetRole === "COUNSELOR") {
+        newUser = new Counsler({
+          fullName: name,
+          email: emailLower,
+          passwordHash: hashedPassword,
+          role: "COUNSELOR",
+          isApproved: false
+        });
+      } else {
+        newUser = new User({
+          fullName: name,
+          email: emailLower,
+          passwordHash: hashedPassword,
+          role: targetRole,
+          isApproved: false
+        });
+      }
+
+      await newUser.save({ validateBeforeSave: false });
+
+      // Notification stub
+      console.log(`[Email Stub] Self-sign-up registration welcome/pending email notification sent to ${emailLower}`);
+
+      res.status(201).json({
+        message: "Registration successful. Pending admin approval.",
+        user: {
+          id: newUser._id,
+          fullName: newUser.fullName,
+          email: newUser.email,
+          role: newUser.role,
+          isApproved: newUser.isApproved
+        }
+      });
+    } catch (error) {
+      console.error("Signup error:", error);
+      res.status(500).json({ message: "Signup failed", error: error.message });
     }
   }
 };

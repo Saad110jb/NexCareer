@@ -9,6 +9,7 @@
   --green: #22c55e;
   --purple: #7c3aed;
   --slate: #0f172a;
+  --brand: var(--blue);
 
   --shadow: 0 10px 30px rgba(11,18,32,0.10);
   --shadow2: 0 18px 60px rgba(11,18,32,0.14);
@@ -238,8 +239,12 @@ body{
 .rightPane{ max-width: 1200px; margin: 0 auto; padding: 0 18px 18px; }
 
 /* accent variants */
+.accent-blue { --brand: var(--blue); }
+.accent-green { --brand: var(--green); }
 .accent-green .brandMark{ background: linear-gradient(180deg, #16a34a, #0f7a3a); }
+.accent-purple { --brand: var(--purple); }
 .accent-purple .brandMark{ background: linear-gradient(180deg, #7c3aed, #5b21b6); }
+.accent-slate { --brand: var(--slate); }
 .accent-slate .brandMark{ background: linear-gradient(180deg, #0f172a, #020617); }
 
 /* chart */

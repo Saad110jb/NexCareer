@@ -59,8 +59,8 @@ export default function App() {
         navigate("/", { replace: true });
         return data;
       },
-      register: async (name, email, password) => {
-        const data = await api.auth.register(name, email, password);
+      register: async (name, email, password, role) => {
+        const data = await api.auth.register(name, email, password, role);
         setRoleState(data.role);
         navigate("/", { replace: true });
         return data;

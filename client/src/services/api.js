@@ -54,16 +54,26 @@ export const api = {
     /**
      * Register a new student account.
      */
-    register: async (name, email, password) => {
+    register: async (name, email, password, role = "STUDENT") => {
       const data = await request("/auth/register", {
         method: "POST",
-        body: JSON.stringify({ name, email, password, role: "STUDENT" }),
+        body: JSON.stringify({ name, email, password, role }),
       });
       if (data.token) {
         localStorage.setItem("nexcareer_token", data.token);
         localStorage.setItem("nexcareer_role", data.role);
       }
       return data;
+    },
+
+    /**
+     * Public self-signup registration (pending status).
+     */
+    signup: async (name, email, password, role = "STUDENT") => {
+      return await request("/v1/auth/signup", {
+        method: "POST",
+        body: JSON.stringify({ name, email, password, role }),
+      });
     },
 
     /**
@@ -129,6 +139,104 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ _challengeToken, code }),
       });
+    },
+  },
+  admin: {
+    courses: {
+      list: async () => {
+        return await request("/v1/admin/courses", { method: "GET" });
+      },
+      create: async (formData) => {
+        return await request("/v1/admin/courses", {
+          method: "POST",
+          body: formData,
+        });
+      },
+      update: async (id, data) => {
+        const isFormData = data instanceof FormData;
+        return await request(`/v1/admin/courses/${id}`, {
+          method: "PUT",
+          body: isFormData ? data : JSON.stringify(data),
+        });
+      },
+      delete: async (id) => {
+        return await request(`/v1/admin/courses/${id}`, { method: "DELETE" });
+      },
+    },
+    domains: {
+      list: async () => {
+        return await request("/v1/admin/domains", { method: "GET" });
+      },
+      create: async (data) => {
+        return await request("/v1/admin/domains", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+      },
+      update: async (id, data) => {
+        return await request(`/v1/admin/domains/${id}`, {
+          method: "PUT",
+          body: JSON.stringify(data),
+        });
+      },
+      delete: async (id) => {
+        return await request(`/v1/admin/domains/${id}`, { method: "DELETE" });
+      },
+    },
+    tags: {
+      list: async () => {
+        return await request("/v1/admin/tags", { method: "GET" });
+      },
+      create: async (data) => {
+        return await request("/v1/admin/tags", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+      },
+      update: async (id, data) => {
+        return await request(`/v1/admin/tags/${id}`, {
+          method: "PUT",
+          body: JSON.stringify(data),
+        });
+      },
+      delete: async (id) => {
+        return await request(`/v1/admin/tags/${id}`, { method: "DELETE" });
+      },
+    },
+    users: {
+      active: async () => {
+        return await request("/v1/admin/users/active", { method: "GET" });
+      },
+      pending: async () => {
+        return await request("/v1/admin/users/pending", { method: "GET" });
+      },
+      create: async (data) => {
+        return await request("/v1/admin/users/create", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+      },
+      bulkImport: async (formData) => {
+        return await request("/v1/admin/users/bulk-import", {
+          method: "POST",
+          body: formData,
+        });
+      },
+      approve: async (id) => {
+        return await request(`/v1/admin/users/approve/${id}`, { method: "PUT" });
+      },
+      reject: async (id) => {
+        return await request(`/v1/admin/users/reject/${id}`, { method: "DELETE" });
+      },
+      delete: async (id) => {
+        return await request(`/v1/admin/users/${id}`, { method: "DELETE" });
+      },
+      update: async (id, data) => {
+        return await request(`/v1/admin/users/${id}`, {
+          method: "PUT",
+          body: JSON.stringify(data),
+        });
+      },
     },
   },
 };

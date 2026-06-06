@@ -37,6 +37,25 @@ export default function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const handleRoleChange = (selectedRole) => {
+    setRole(selectedRole);
+    if (!isRegistering) {
+      if (selectedRole === "STUDENT") {
+        setEmail("saad@cfd.nu.edu.pk");
+        setPass("password123");
+      } else if (selectedRole === "ADMIN") {
+        setEmail("admin@nu.edu.pk");
+        setPass("password123");
+      } else if (selectedRole === "COUNSELOR") {
+        setEmail("advisor@nu.edu.pk");
+        setPass("password123");
+      } else if (selectedRole === "SUPER_ADMIN") {
+        setEmail("superadmin@nu.edu.pk");
+        setPass("password123");
+      }
+    }
+  };
+
   const selected = useMemo(() => roles.find((r) => r.key === role), [role]);
 
   const handleAuthSubmit = async (e) => {
@@ -46,10 +65,10 @@ export default function Login() {
 
     try {
       if (isRegistering) {
-        if (role !== "STUDENT") {
-          throw new Error("Only student registration is currently open. Please log in with existing credentials.");
+        if (role !== "STUDENT" && role !== "ADMIN") {
+          throw new Error("Only student and admin registration is currently open.");
         }
-        await auth.register(name, email, pass);
+        await auth.register(name, email, pass, role);
       } else {
         await auth.login(email, pass);
       }
@@ -159,7 +178,7 @@ export default function Login() {
                       key={r.key}
                       type="button"
                       className={`nxRolePill ${role === r.key ? "nxRolePillActive" : ""}`}
-                      onClick={() => setRole(r.key)}
+                      onClick={() => handleRoleChange(r.key)}
                       title={r.label}
                     >
                       <span className="nxRoleIcon">{r.icon}</span>
@@ -252,6 +271,28 @@ export default function Login() {
                         disabled={loading}
                       />
                       <div className="mt12" />
+
+                      <div style={{ marginBottom: "12px" }}>
+                        <label className="label">Register as</label>
+                        <div className="nxRoleRow" style={{ marginTop: "4px" }}>
+                          <button
+                            type="button"
+                            className={`nxRolePill ${role === "STUDENT" ? "nxRolePillActive" : ""}`}
+                            onClick={() => setRole("STUDENT")}
+                            disabled={loading}
+                          >
+                            <span className="nxRoleText">Student</span>
+                          </button>
+                          <button
+                            type="button"
+                            className={`nxRolePill ${role === "ADMIN" ? "nxRolePillActive" : ""}`}
+                            onClick={() => setRole("ADMIN")}
+                            disabled={loading}
+                          >
+                            <span className="nxRoleText">Admin</span>
+                          </button>
+                        </div>
+                      </div>
                     </>
                   )}
 
@@ -283,7 +324,7 @@ export default function Login() {
                   />
 
                   <Button className="btnWide mt16" type="submit" disabled={loading}>
-                    {loading ? "Processing..." : isRegistering ? "Register Student →" : "Log in →"}
+                    {loading ? "Processing..." : isRegistering ? (role === "ADMIN" ? "Register Admin →" : "Register Student →") : "Log in →"}
                   </Button>
 
                   <button
@@ -319,9 +360,9 @@ export default function Login() {
                     e.preventDefault();
                     setError("");
                     setIsRegistering(true);
-                    setRole("STUDENT");
+                    setRole(role === "ADMIN" ? "ADMIN" : "STUDENT");
                     setMode("email");
-                  }}>Create student account</a>
+                  }}>Create account</a>
                 </>
               )}
             </div>

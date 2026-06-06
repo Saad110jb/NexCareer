@@ -1,23 +1,72 @@
 const jwt = require("jsonwebtoken");
 
 /**
- * Verifies the JWT and attaches user ID and role to the request object.
+ * Verifies the JWT and attaches user ID, role, and isHeadAdmin from DB to the request.
  */
-const verifyToken = (req, res, next) => {
+const protect = async (req, res, next) => {
   const authHeader = req.headers["authorization"];
   const token = authHeader && authHeader.split(" ")[1];
 
   if (!token) {
-    return res.status(403).json({ message: "Access denied. No token provided[cite: 1446]." });
+    return res.status(403).json({ message: "Access denied. No token provided." });
   }
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded; // Contains id and role 
+    const User = require("../models/User");
+    const user = await User.findById(decoded.id);
+    if (!user) {
+      return res.status(401).json({ message: "User not found." });
+    }
+
+    req.user = {
+      id: user._id,
+      role: user.role,
+      isHeadAdmin: user.isHeadAdmin || false,
+      isApproved: user.isApproved
+    };
     next();
   } catch (err) {
-    return res.status(401).json({ message: "Invalid or expired session token[cite: 1446]." });
+    return res.status(401).json({ message: "Invalid or expired session token." });
   }
 };
 
-module.exports = { verifyToken };
+const verifyToken = protect;
+
+/**
+ * Passes standard admins, head admins, and superadmins.
+ */
+const adminOnly = (req, res, next) => {
+  if (!req.user || (req.user.role !== "ADMIN" && req.user.role !== "SUPER_ADMIN")) {
+    return res.status(403).json({ message: "Forbidden: Admin access required." });
+  }
+  next();
+};
+
+/**
+ * Passes only accounts where role === 'ADMIN' && isHeadAdmin === true.
+ */
+const headAdminOnly = (req, res, next) => {
+  if (!req.user || req.user.role !== "ADMIN" || req.user.isHeadAdmin !== true) {
+    return res.status(403).json({ message: "Forbidden: Head Admin access required." });
+  }
+  next();
+};
+
+/**
+ * Passes only system root/superadmin credentials.
+ */
+const superadminOnly = (req, res, next) => {
+  if (!req.user || req.user.role !== "SUPER_ADMIN") {
+    return res.status(403).json({ message: "Forbidden: Superadmin access required." });
+  }
+  next();
+};
+
+module.exports = {
+  protect,
+  verifyToken,
+  adminOnly,
+  headAdminOnly,
+  superadminOnly
+};

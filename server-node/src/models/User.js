@@ -42,6 +42,17 @@ const userSchema = new mongoose.Schema(
       type: Boolean, 
       default: true 
     },
+    isApproved: {
+      type: Boolean,
+      default: false
+    },
+    isHeadAdmin: {
+      type: Boolean,
+      default: false
+    },
+    tempPassword: {
+      type: String
+    },
 
     lastLoginAt: { 
       type: Date 
