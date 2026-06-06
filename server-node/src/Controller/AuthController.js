@@ -30,7 +30,10 @@ const AuthController = {
       }
 
       // Enforce university email checks for non-SUPER_ADMIN roles
-      const targetRole = role || "STUDENT";
+      const targetRole = (role || "STUDENT").toUpperCase();
+      if (targetRole === "SUPER_ADMIN") {
+        return res.status(400).json({ message: "Super Admin registration is disabled." });
+      }
       if (targetRole !== "SUPER_ADMIN" && !emailLower.endsWith("nu.edu.pk")) {
         return res.status(400).json({ 
           message: "Registration requires an official university email (nu.edu.pk)." 
@@ -90,8 +93,10 @@ const AuthController = {
       await newUser.save({ validateBeforeSave: false });
 
       // Generate JWT session token
+      const configService = require("../services/configService");
+      const saltVersion = await configService.getSaltVersion();
       const token = jwt.sign(
-        { id: newUser._id, role: newUser.role },
+        { id: newUser._id, role: newUser.role, saltVersion },
         process.env.JWT_SECRET,
         { expiresIn: "8h" }
       );
@@ -149,7 +154,7 @@ const AuthController = {
       }
 
       // Reset security parameters on successful login
-      if (user.isApproved === false) {
+      if (user.isApproved === false && user.role !== "SUPER_ADMIN" && user.role !== "superadmin") {
         return res.status(403).json({ message: "Your account is pending admin approval." });
       }
 
@@ -159,8 +164,10 @@ const AuthController = {
       await user.save({ validateBeforeSave: false });
 
       // Generate JWT session token
+      const configService = require("../services/configService");
+      const saltVersion = await configService.getSaltVersion();
       const token = jwt.sign(
-        { id: user._id, role: user.role },
+        { id: user._id, role: user.role, saltVersion },
         process.env.JWT_SECRET,
         { expiresIn: "8h" }
       );
@@ -205,11 +212,14 @@ const AuthController = {
         return res.status(400).json({ message: "User already exists with this email." });
       }
 
+      const targetRole = (role || "STUDENT").toUpperCase();
+      if (targetRole === "SUPER_ADMIN") {
+        return res.status(400).json({ message: "Super Admin registration is disabled." });
+      }
+
       // Hash password using bcryptjs
       const salt = await bcrypt.genSalt(10);
       const hashedPassword = await bcrypt.hash(password, salt);
-
-      const targetRole = role || "STUDENT";
 
       let newUser;
       if (targetRole === "STUDENT") {
@@ -240,6 +250,26 @@ const AuthController = {
 
       await newUser.save({ validateBeforeSave: false });
 
+      // Dispatch pending approval alerts to Department Admins
+      try {
+        const Notification = require("../models/Notification");
+        const admins = await User.find({ role: "ADMIN" });
+        for (const a of admins) {
+          const settings = a.notificationSettings || {};
+          const alertsEnabled = settings.SYSTEM_ALERTS !== false; // Default true
+          if (alertsEnabled) {
+            await Notification.create({
+              recipient: a._id,
+              type: "SYSTEM_UPDATE",
+              message: `New ${targetRole} user registration "${name}" is pending approval.`,
+              priority: "HIGH"
+            });
+          }
+        }
+      } catch (notifErr) {
+        console.error("Failed to notify admins of user registration:", notifErr.message);
+      }
+
       // Notification stub
       console.log(`[Email Stub] Self-sign-up registration welcome/pending email notification sent to ${emailLower}`);
 
@@ -256,6 +286,22 @@ const AuthController = {
     } catch (error) {
       console.error("Signup error:", error);
       res.status(500).json({ message: "Signup failed", error: error.message });
+    }
+  },
+
+  /**
+   * Returns the currently authenticated user's own record (used by frontend to determine permissions).
+   */
+  getMe: async (req, res) => {
+    try {
+      const user = await User.findById(req.user.id).select("-passwordHash");
+      if (!user) {
+        return res.status(404).json({ message: "User not found." });
+      }
+      res.status(200).json(user);
+    } catch (error) {
+      console.error("GetMe error:", error);
+      res.status(500).json({ message: "Failed to retrieve user.", error: error.message });
     }
   }
 };

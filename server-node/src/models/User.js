@@ -65,6 +65,13 @@ const userSchema = new mongoose.Schema(
     },
     lockUntil: { 
       type: Date 
+    },
+    notificationSettings: {
+      AUDIT_ALERTS: { type: Boolean, default: true },
+      NEW_ELECTIVES: { type: Boolean, default: true },
+      ASSESSMENT_ALERTS: { type: Boolean, default: true },
+      COUNSELOR_ALERTS: { type: Boolean, default: true },
+      SYSTEM_ALERTS: { type: Boolean, default: true }
     }
   },
   {

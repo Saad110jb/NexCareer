@@ -654,23 +654,23 @@ const AdminController = {
 
       // Hierarchical Provisioning Rules
       if (targetRole === "ADMIN") {
-        // Standard Admin cannot create any Admin
+        // Standard Admin (non-head) cannot create any Admin role
         if (req.user.role === "ADMIN" && !req.user.isHeadAdmin) {
-          return res.status(403).json({ message: "Forbidden: Standard Admin cannot provision Admins." });
+          return res.status(403).json({ message: "Access Denied: Only the Super Admin can establish Head Administrative privileges." });
         }
-        // Head Admin cannot create Head Admin
+        // Head Admin cannot create another Head Admin
         if (req.body.isHeadAdmin === true && req.user.role !== "SUPER_ADMIN") {
-          return res.status(403).json({ message: "Forbidden: Only Superadmin can create Head Admins." });
+          return res.status(403).json({ message: "Access Denied: Only the Super Admin can establish Head Administrative privileges." });
         }
       } else if (targetRole === "SUPER_ADMIN") {
         if (req.user.role !== "SUPER_ADMIN") {
-          return res.status(403).json({ message: "Forbidden: Only Superadmin can provision Superadmins." });
+          return res.status(403).json({ message: "Access Denied: Only the Super Admin can establish Head Administrative privileges." });
         }
       }
 
       // The Superadmin Firewall: Standard/Head Admins cannot set isHeadAdmin: true
       if (req.body.isHeadAdmin === true && req.user.role !== "SUPER_ADMIN") {
-        return res.status(403).json({ message: "Forbidden: Only Superadmin can set Head Admin status." });
+        return res.status(403).json({ message: "Access Denied: Only the Super Admin can establish Head Administrative privileges." });
       }
 
       // Uniqueness Check
@@ -740,6 +740,15 @@ const AdminController = {
 
       // Welcome dispatch welcome credentials log
       console.log(`[Email Stub] Welcome email sent to ${emailLower} with temporary password: ${tempPassword}`);
+
+      const { logEvent } = require("../services/auditLogService");
+      if (targetRole === "COUNSELOR") {
+        await logEvent(req.user.id, req.user.role, "Created counselor account");
+      } else if (targetRole === "STUDENT") {
+        await logEvent(req.user.id, req.user.role, "Created student account");
+      } else {
+        await logEvent(req.user.id, req.user.role, `Created ${targetRole.toLowerCase()} account`);
+      }
 
       res.status(201).json({
         message: "User created successfully",
@@ -965,7 +974,7 @@ const AdminController = {
 
   createHeadAdmin: async (req, res) => {
     try {
-      const { name, email } = req.body;
+      const { name, email, password } = req.body;
 
       if (!name || !email) {
         return res.status(400).json({ message: "Name and email are required." });
@@ -985,9 +994,13 @@ const AdminController = {
       const bcrypt = require("bcryptjs");
       const Admin = require("../models/Admin");
 
-      const tempPassword = "Welcome" + Math.floor(1000 + Math.random() * 9000) + "!";
+      // If a password is provided by the caller (e.g. from the Super Admin UI form),
+      // use it directly; otherwise fall back to a generated temp password.
+      const resolvedPassword = (password && password.trim())
+        ? password.trim()
+        : "Welcome" + Math.floor(1000 + Math.random() * 9000) + "!";
       const salt = await bcrypt.genSalt(10);
-      const hashedPassword = await bcrypt.hash(tempPassword, salt);
+      const hashedPassword = await bcrypt.hash(resolvedPassword, salt);
 
       const newHeadAdmin = new Admin({
         fullName: name.trim(),
@@ -997,13 +1010,13 @@ const AdminController = {
         isApproved: true,
         isHeadAdmin: true,
         department: "Computer Science",
-        tempPassword: tempPassword
+        tempPassword: resolvedPassword
       });
 
       await newHeadAdmin.save({ validateBeforeSave: false });
 
       // Welcome dispatch stub
-      console.log(`[Email Stub] Welcome email sent to Head Admin ${emailLower} with temporary password: ${tempPassword}`);
+      console.log(`[Email Stub] Welcome email sent to Head Admin ${emailLower} with temporary password: ${resolvedPassword}`);
 
       res.status(201).json({
         message: "Head Admin provisioned successfully",
@@ -1013,7 +1026,8 @@ const AdminController = {
           email: newHeadAdmin.email,
           role: newHeadAdmin.role,
           isHeadAdmin: newHeadAdmin.isHeadAdmin,
-          isApproved: newHeadAdmin.isApproved
+          isApproved: newHeadAdmin.isApproved,
+          tempPassword: resolvedPassword
         }
       });
     } catch (error) {

@@ -1,0 +1,3 @@
+name,email,role
+Batch Student,onboard.csv1@nu.edu.pk,STUDENT
+Invalid Student,invalid@gmail.com,STUDENT

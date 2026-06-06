@@ -82,6 +82,15 @@ export const api = {
     logout: () => {
       localStorage.removeItem("nexcareer_token");
       localStorage.removeItem("nexcareer_role");
+    },
+
+    /**
+     * Retrieve the current logged-in user's own data (role, isHeadAdmin, etc.).
+     */
+    getSelf: async () => {
+      return await request("/auth/me", {
+        method: "GET",
+      });
     }
   },
 
@@ -112,6 +121,19 @@ export const api = {
       return await request("/profile", {
         method: "PUT",
         body: isFormData ? profileData : JSON.stringify(profileData),
+      });
+    },
+
+    getSettings: async () => {
+      return await request("/profile/notification-settings", {
+        method: "GET",
+      });
+    },
+
+    updateSettings: async (settings) => {
+      return await request("/profile/notification-settings", {
+        method: "PUT",
+        body: JSON.stringify(settings),
       });
     }
   },
@@ -239,5 +261,178 @@ export const api = {
       },
     },
   },
-};
 
+  superadmin: {
+    /**
+     * Provision a new Head Admin (Super Admin only).
+     */
+    createHeadAdmin: async (name, email, password) => {
+      return await request("/v1/superadmin/head-admin/create", {
+        method: "POST",
+        body: JSON.stringify({ name, email, password }),
+      });
+    },
+
+    getAuditLogs: async (search = "") => {
+      const url = search ? `/v1/superadmin/audit-logs?search=${encodeURIComponent(search)}` : "/v1/superadmin/audit-logs";
+      return await request(url, {
+        method: "GET",
+      });
+    },
+
+    system: {
+      getFlags: async () => {
+        return await request("/v1/superadmin/system/flags", {
+          method: "GET",
+        });
+      },
+      updateFlags: async (flags) => {
+        return await request("/v1/superadmin/system/flags", {
+          method: "PUT",
+          body: JSON.stringify(flags),
+        });
+      }
+    },
+
+    security: {
+      rotateKeys: async () => {
+        return await request("/v1/superadmin/security/rotate-keys", {
+          method: "POST",
+        });
+      },
+      getLockedUsers: async () => {
+        return await request("/v1/superadmin/security/locked-users", {
+          method: "GET",
+        });
+      },
+      unlockUser: async (userId) => {
+        return await request(`/v1/superadmin/unlock-user/${userId}`, {
+          method: "PUT",
+        });
+      },
+      getHeadAdmins: async () => {
+        return await request("/v1/superadmin/security/head-admins", {
+          method: "GET",
+        });
+      },
+      deleteHeadAdmin: async (id) => {
+        return await request(`/v1/superadmin/security/head-admins/${id}`, {
+          method: "DELETE",
+        });
+      }
+    },
+
+    externalCourses: {
+      /**
+       * Trigger a keyword-based sync pull from Udemy + Coursera (Super Admin only).
+       * @param {string} keyword - Search term to pass to both platform APIs
+       */
+      sync: async (keyword = "programming") => {
+        return await request("/v1/superadmin/external-courses/sync", {
+          method: "POST",
+          body: JSON.stringify({ keyword }),
+        });
+      },
+
+      /**
+       * Paginated read of the ExternalCourseCache (admin console).
+       * @param {Object} params - { platform, page, limit, keyword }
+       */
+      list: async ({ platform, page = 1, limit = 20, keyword } = {}) => {
+        const qs = new URLSearchParams();
+        if (platform) qs.set("platform", platform);
+        if (keyword)  qs.set("keyword",  keyword);
+        qs.set("page",  String(page));
+        qs.set("limit", String(limit));
+        return await request(`/v1/superadmin/external-courses?${qs.toString()}`, { method: "GET" });
+      },
+
+      /**
+       * Manually register an external course in the cache (Super Admin only).
+       * @param {Object} courseData - { title, platform, enrollmentLink, matchedSkills, description, rating, numStudents, imageUrl }
+       */
+      createManual: async (courseData) => {
+        return await request("/v1/superadmin/external-courses/manual", {
+          method: "POST",
+          body: JSON.stringify(courseData),
+        });
+      }
+    },
+
+    scraper: {
+      /**
+       * Get live scraper state, scheduler config, model state, and rolling log.
+       */
+      status: async () => {
+        return await request("/v1/superadmin/scraper/status", { method: "GET" });
+      },
+
+      /**
+       * Update automatic cron job expression.
+       * @param {string} expression - Valid 5-field cron string, e.g. every 6 hours
+       */
+      updateSchedule: async (expression) => {
+        return await request("/v1/superadmin/scraper/schedule", {
+          method: "POST",
+          body: JSON.stringify({ expression }),
+        });
+      },
+
+      /**
+       * Bypass cron constraints — execute an immediate full data harvest.
+       */
+      runNow: async () => {
+        return await request("/v1/superadmin/scraper/run-now", { method: "POST" });
+      }
+    },
+
+    model: {
+      /**
+       * Trigger BERT skill-matching model retraining.
+       * @param {number} epochs - Number of training epochs (default 5)
+       */
+      retrain: async (epochs = 5) => {
+        return await request("/v1/superadmin/model/retrain", {
+          method: "POST",
+          body: JSON.stringify({ epochs }),
+        });
+      }
+    }
+  },
+
+  courses: {
+    /**
+     * Public read of the external course cache (student-facing, no auth required).
+     * @param {Object} params - { platform, page, limit, keyword }
+     */
+    external: async ({ platform, page = 1, limit = 20, keyword } = {}) => {
+      const qs = new URLSearchParams();
+      if (platform) qs.set("platform", platform);
+      if (keyword)  qs.set("keyword",  keyword);
+      qs.set("page",  String(page));
+      qs.set("limit", String(limit));
+      return await request(`/v1/courses/external?${qs.toString()}`, { method: "GET" });
+    }
+  },
+
+  notifications: {
+    list: async ({ search = "", unreadOnly = false } = {}) => {
+      const qs = new URLSearchParams();
+      if (search) qs.append("search", search);
+      if (unreadOnly) qs.append("unreadOnly", "true");
+      return await request(`/notifications?${qs.toString()}`, {
+        method: "GET",
+      });
+    },
+    markAsRead: async (id) => {
+      return await request(`/notifications/${id}/read`, {
+        method: "PUT",
+      });
+    },
+    markAllAsRead: async () => {
+      return await request("/notifications/read-all", {
+        method: "POST",
+      });
+    }
+  }
+};

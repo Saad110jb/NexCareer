@@ -6,6 +6,7 @@ const StudentController = require("../Controller/StudentController");
 const { verifyToken } = require("../Middleware/authMiddleware");
 const { authorizeStudent } = require("../Middleware/roleMiddleware");
 const upload = require("../Middleware/uploadMiddleware");
+const { checkFlag } = require("../Middleware/featureFlagMiddleware");
 
 /**
  * All routes are protected by JWT and Student Role Authorization
@@ -45,10 +46,10 @@ router.get("/intelligence/sync-recommendations", StudentController.refreshRecomm
 // ==========================================
 
 // Get Quizzes matching gaps (SRS 3.2.8)
-router.get("/assessments/gap-quizzes", StudentController.getGapAssessments);
+router.get("/assessments/gap-quizzes", checkFlag("ASSESSMENT_LAB"), StudentController.getGapAssessments);
 
 // Submit Quiz Results (UC-06)
-router.post("/assessments/submit", StudentController.submitQuiz);
+router.post("/assessments/submit", checkFlag("ASSESSMENT_LAB"), StudentController.submitQuiz);
 
 // ==========================================
 // 4. Student Dashboard

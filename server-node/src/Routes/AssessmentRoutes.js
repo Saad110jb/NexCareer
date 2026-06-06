@@ -2,9 +2,10 @@ const express = require("express");
 const router = express.Router();
 const AssessmentLabController = require("../Controller/AssessmentLabController");
 const { verifyToken } = require("../Middleware/authMiddleware");
+const { checkFlag } = require("../Middleware/featureFlagMiddleware");
 
-// Protect both endpoints — student must be logged in
-router.use(verifyToken);
+// Protect both endpoints — student must be logged in and ASSESSMENT_LAB must be enabled
+router.use(verifyToken, checkFlag("ASSESSMENT_LAB"));
 
 /**
  * POST /api/assessment/generate

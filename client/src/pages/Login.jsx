@@ -296,7 +296,9 @@ export default function Login() {
                     </>
                   )}
 
-                  <label className="label">Institutional email</label>
+                  <label className="label">
+                    {role === "SUPER_ADMIN" ? "Super Admin email" : "Institutional email"}
+                  </label>
                   <Input
                     left={<Mail size={16} />}
                     value={email}
@@ -305,6 +307,54 @@ export default function Login() {
                     required
                     disabled={loading}
                   />
+
+                  {role === "SUPER_ADMIN" && (
+                    <div style={{ marginTop: "8px", marginBottom: "12px" }}>
+                      <span className="label" style={{ display: "block", fontSize: "11px", color: "rgba(11,18,32,0.6)", marginBottom: "6px" }}>
+                        Quick Select Account:
+                      </span>
+                      <div style={{ display: "flex", gap: "8px" }}>
+                        <button
+                          type="button"
+                          className={`nxRolePill ${email === "superadmin@nu.edu.pk" ? "nxRolePillActive" : ""}`}
+                          onClick={() => {
+                            setEmail("superadmin@nu.edu.pk");
+                            setPass("password123");
+                          }}
+                          style={{
+                            padding: "6px 12px",
+                            fontSize: "12px",
+                            borderRadius: "20px",
+                            display: "flex",
+                            alignItems: "center",
+                            height: "auto",
+                            border: email === "superadmin@nu.edu.pk" ? "1px solid #22c55e" : "1px solid rgba(11,18,32,0.1)"
+                          }}
+                        >
+                          superadmin@nu.edu.pk
+                        </button>
+                        <button
+                          type="button"
+                          className={`nxRolePill ${email === "dev-root@nexcareer.com" ? "nxRolePillActive" : ""}`}
+                          onClick={() => {
+                            setEmail("dev-root@nexcareer.com");
+                            setPass("password123");
+                          }}
+                          style={{
+                            padding: "6px 12px",
+                            fontSize: "12px",
+                            borderRadius: "20px",
+                            display: "flex",
+                            alignItems: "center",
+                            height: "auto",
+                            border: email === "dev-root@nexcareer.com" ? "1px solid #22c55e" : "1px solid rgba(11,18,32,0.1)"
+                          }}
+                        >
+                          dev-root@nexcareer.com
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="rowBetween mt12">
                     <label className="label">Password</label>
@@ -343,7 +393,11 @@ export default function Login() {
             </AnimatePresence>
 
             <div className="nxBottomHint">
-              {isRegistering ? (
+              {role === "SUPER_ADMIN" ? (
+                <span style={{ color: "rgba(11,18,32,0.5)", fontSize: "12px" }}>
+                  Super Admin credentials are managed internally.
+                </span>
+              ) : isRegistering ? (
                 <>
                   Already have an account?{" "}
                   <a href="#" onClick={(e) => {

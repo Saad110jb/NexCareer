@@ -113,9 +113,14 @@ const CounselorController = {
       const { studentId } = req.params;
       
       const student = await Student.findById(studentId)
-        .select("fullName aiIntelligenceHub academicRepository");
+        .select("fullName email aiIntelligenceHub academicRepository");
 
       if (!student) return res.status(404).json({ message: "Student not found" });
+
+      // Log event
+      const { logEvent } = require("../services/auditLogService");
+      const studentIdentifier = student.email ? student.email.split("@")[0].toUpperCase() : studentId;
+      await logEvent(req.user.id, req.user.role, `Opened student file ${studentIdentifier}`);
 
       res.status(200).json({
         name: student.fullName,

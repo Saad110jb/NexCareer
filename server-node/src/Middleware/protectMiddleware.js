@@ -20,6 +20,14 @@ const protect = async (req, res, next) => {
       // Verify and decode JWT token
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
+      // Check key rotation status
+      const configService = require("../services/configService");
+      const currentSaltVersion = await configService.getSaltVersion();
+      const tokenSalt = decoded.saltVersion || 1;
+      if (tokenSalt !== currentSaltVersion) {
+        return res.status(401).json({ message: "Session invalidated by security key rotation. Please log in again." });
+      }
+
       // Fetch user from DB and attach to req.user (excluding passwordHash for safety)
       req.user = await User.findById(decoded.id).select("-passwordHash");
 

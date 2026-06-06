@@ -57,8 +57,10 @@ const UserController = {
       await user.save({ validateBeforeSave: false });
 
       // 5. Generate Role-Based JWT
+      const configService = require("../services/configService");
+      const saltVersion = await configService.getSaltVersion();
       const token = jwt.sign(
-        { id: user._id, role: user.role },
+        { id: user._id, role: user.role, saltVersion },
         process.env.JWT_SECRET,
         { expiresIn: "8h" }
       );

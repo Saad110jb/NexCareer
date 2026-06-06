@@ -13,6 +13,15 @@ const protect = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    
+    // Check key rotation status
+    const configService = require("../services/configService");
+    const currentSaltVersion = await configService.getSaltVersion();
+    const tokenSalt = decoded.saltVersion || 1;
+    if (tokenSalt !== currentSaltVersion) {
+      return res.status(401).json({ message: "Session invalidated by security key rotation. Please log in again." });
+    }
+
     const User = require("../models/User");
     const user = await User.findById(decoded.id);
     if (!user) {
@@ -37,7 +46,7 @@ const verifyToken = protect;
  * Passes standard admins, head admins, and superadmins.
  */
 const adminOnly = (req, res, next) => {
-  if (!req.user || (req.user.role !== "ADMIN" && req.user.role !== "SUPER_ADMIN")) {
+  if (!req.user || (req.user.role !== "ADMIN" && req.user.role !== "SUPER_ADMIN" && req.user.role !== "superadmin")) {
     return res.status(403).json({ message: "Forbidden: Admin access required." });
   }
   next();
@@ -57,7 +66,7 @@ const headAdminOnly = (req, res, next) => {
  * Passes only system root/superadmin credentials.
  */
 const superadminOnly = (req, res, next) => {
-  if (!req.user || req.user.role !== "SUPER_ADMIN") {
+  if (!req.user || (req.user.role !== "SUPER_ADMIN" && req.user.role !== "superadmin")) {
     return res.status(403).json({ message: "Forbidden: Superadmin access required." });
   }
   next();

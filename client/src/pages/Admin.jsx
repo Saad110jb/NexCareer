@@ -86,6 +86,10 @@ function AdminUsers() {
   const [csvFile, setCsvFile] = useState(null);
   const [csvImportRole, setCsvImportRole] = useState("ALL");
 
+  // Current user context (determines permission tiers in the UI)
+  const [currentUser, setCurrentUser] = useState(null);
+  const isHeadAdmin = currentUser?.isHeadAdmin === true;
+
   // Action status feedback
   const [actionError, setActionError] = useState(null);
   const [actionSuccess, setActionSuccess] = useState(null);
@@ -137,6 +141,8 @@ function AdminUsers() {
 
   useEffect(() => {
     fetchData();
+    // Fetch current user to determine role/hierarchy gating in the UI
+    api.auth.getSelf().then(u => setCurrentUser(u)).catch(() => {});
   }, []);
 
   const handleOpenCreateModal = () => {
@@ -617,8 +623,13 @@ function AdminUsers() {
                     >
                       <option value="STUDENT">Student</option>
                       <option value="COUNSELOR">Counselor</option>
-                      <option value="ADMIN">Admin</option>
+                      {isHeadAdmin && <option value="ADMIN">Admin (Standard)</option>}
                     </select>
+                    {!isHeadAdmin && (
+                      <span className="tiny" style={{ color: "var(--muted)", marginTop: "4px", display: "block" }}>
+                        Only Head Admins can provision Admin accounts.
+                      </span>
+                    )}
                   </div>
 
                   <div className="rowEnd" style={{ gap: "12px", marginTop: "16px" }}>
@@ -640,11 +651,16 @@ function AdminUsers() {
                       onChange={(e) => setCsvImportRole(e.target.value)}
                       style={{ width: "100%", padding: "10px", marginTop: "4px" }}
                     >
-                      <option value="ALL">Mixed Roles (specified in 'role' column of CSV)</option>
-                      <option value="STUDENT">Students Only (no 'role' column required)</option>
-                      <option value="COUNSELOR">Counselors Only (no 'role' column required)</option>
-                      <option value="ADMIN">Admins Only (no 'role' column required)</option>
+                      {isHeadAdmin && <option value="ALL">Mixed Roles (specified in &apos;role&apos; column of CSV)</option>}
+                      <option value="STUDENT">Students Only (no &apos;role&apos; column required)</option>
+                      <option value="COUNSELOR">Counselors Only (no &apos;role&apos; column required)</option>
+                      {isHeadAdmin && <option value="ADMIN">Admins Only (no &apos;role&apos; column required)</option>}
                     </select>
+                    {!isHeadAdmin && (
+                      <span className="tiny" style={{ color: "var(--muted)", marginTop: "4px", display: "block" }}>
+                        Head Admin privilege required to import Admin accounts.
+                      </span>
+                    )}
                   </div>
 
                   <div style={{

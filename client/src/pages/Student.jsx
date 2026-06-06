@@ -216,10 +216,35 @@ function StudentElectives() {
     },
   ];
 
-  const safety = [
-    { title: "Deep Learning Specialization", meta: "Coursera • Stanford", badge: "TOP ALTERNATIVE", credit: "100% Pre-approved" },
-    { title: "PyTorch for Deep Learning", meta: "Udemy • ZTM Academy", credit: "Requires Petition" },
+  // ── Remedial Safety Net — live Udemy + Coursera feed ─────────────────────
+  const [safetyNet, setSafetyNet]   = useState([]);
+  const [safetyLoad, setSafetyLoad] = useState(true);
+  const [safetyErr, setSafetyErr]   = useState(false);
+
+  // Static fallback cards shown when the API is unreachable
+  const STATIC_FALLBACK = [
+    { title: "Deep Learning Specialization", meta: "Coursera • Stanford", badge: "TOP ALTERNATIVE", credit: "100% Pre-approved", link: "https://www.coursera.org/specializations/deep-learning" },
+    { title: "PyTorch for Deep Learning",    meta: "Udemy • ZTM Academy",  badge: null,            credit: "Requires Petition", link: "https://www.udemy.com/course/pytorch-for-deep-learning/" },
   ];
+
+  useEffect(() => {
+    let mounted = true;
+    api.courses.external({ limit: 6 })
+      .then(data => {
+        if (!mounted) return;
+        setSafetyNet(data.courses || []);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setSafetyErr(true);
+      })
+      .finally(() => {
+        if (mounted) setSafetyLoad(false);
+      });
+    return () => { mounted = false; };
+  }, []);
+
+  const PLATFORM_DOT = { Udemy: "#f5a623", Coursera: "#0056d2", edX: "#02262b" };
 
   return (
     <>
@@ -229,6 +254,7 @@ function StudentElectives() {
       </div>
 
       <div className="gridMain">
+        {/* University Electives */}
         <Card className="cardPad">
           <div className="rowBetween">
             <div className="cardTitle">University Electives</div>
@@ -262,36 +288,85 @@ function StudentElectives() {
           </div>
         </Card>
 
+        {/* Remedial Safety Net — live external courses */}
         <Card className="cardPad">
           <div className="rowBetween">
             <div className="cardTitle">Remedial Safety Net</div>
-            <Chip tone="info">AI</Chip>
+            <Chip tone="info">Live</Chip>
           </div>
           <div className="muted mt8">
             If a core elective is full, choose a pre-approved alternative to stay on track.
           </div>
 
           <div className="stack mt16">
-            {safety.map((s) => (
-              <Card key={s.title} className="cardPad hoverLift">
-                <div className="rowBetween">
-                  <div>
-                    <div className="cardTitle">{s.title}</div>
-                    <div className="muted">{s.meta}</div>
+            {safetyLoad ? (
+              // Shimmer skeletons
+              [1, 2, 3].map(i => (
+                <div key={i} style={{
+                  height: "88px", borderRadius: "12px",
+                  background: "linear-gradient(90deg, #f0f0f0 25%, #e8e8e8 50%, #f0f0f0 75%)",
+                  backgroundSize: "200% 100%", animation: "shimmer 1.4s infinite"
+                }} />
+              ))
+            ) : safetyErr || safetyNet.length === 0 ? (
+              // Static fallback
+              STATIC_FALLBACK.map((s) => (
+                <Card key={s.title} className="cardPad hoverLift">
+                  <div className="rowBetween">
+                    <div>
+                      <div className="cardTitle">{s.title}</div>
+                      <div className="muted">{s.meta}</div>
+                    </div>
+                    {s.badge ? <Chip tone="success">{s.badge}</Chip> : null}
                   </div>
-                  {s.badge ? <Chip tone="success">{s.badge}</Chip> : null}
-                </div>
-                <div className="muted tiny mt10">CREDIT TRANSFER</div>
-                <div className="mt6"><b>{s.credit}</b></div>
-                <Button variant="outline" className="mt12">View Details</Button>
-              </Card>
-            ))}
+                  <div className="muted tiny mt10">CREDIT TRANSFER</div>
+                  <div className="mt6"><b>{s.credit}</b></div>
+                  <a href={s.link} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
+                    <Button variant="outline" className="mt12">View Details</Button>
+                  </a>
+                </Card>
+              ))
+            ) : (
+              // Live Udemy + Coursera cards
+              safetyNet.map((course) => {
+                const dot = PLATFORM_DOT[course.platform] || "#888";
+                const desc = course.description
+                  ? course.description.length > 80 ? course.description.slice(0, 80) + "…" : course.description
+                  : "";
+                return (
+                  <Card key={course._id} className="cardPad hoverLift">
+                    <div className="rowBetween">
+                      <div style={{ flex: 1 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "4px" }}>
+                          <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: dot, display: "inline-block", flexShrink: 0 }} />
+                          <span className="muted tiny" style={{ fontWeight: "600", textTransform: "uppercase", letterSpacing: "0.4px" }}>{course.platform}</span>
+                        </div>
+                        <div className="cardTitle" style={{ fontSize: "13px" }}>{course.title}</div>
+                        {desc && <div className="muted" style={{ fontSize: "12px", marginTop: "2px" }}>{desc}</div>}
+                      </div>
+                      {course.rating > 0 && (
+                        <Chip tone="success" style={{ flexShrink: 0, fontSize: "11px" }}>★ {course.rating.toFixed(1)}</Chip>
+                      )}
+                    </div>
+                    <div className="muted tiny mt10">ENROLLMENT</div>
+                    <div className="mt6 rowBetween">
+                      <b style={{ fontSize: "12px" }}>External Credit • Requires Petition</b>
+                      <a href={course.enrollmentLink} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
+                        <Button variant="outline" style={{ fontSize: "11px", padding: "4px 10px" }}>View Course →</Button>
+                      </a>
+                    </div>
+                  </Card>
+                );
+              })
+            )}
           </div>
+          <style>{`@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }`}</style>
         </Card>
       </div>
     </>
   );
 }
+
 
 // ─── Available skill tags ─────────────────────────────────────────────────────
 const ALL_TAGS = [
