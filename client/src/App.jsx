@@ -3,7 +3,12 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-
 import { AnimatePresence } from "framer-motion";
 import { api } from "./services/api";
 
-import Login from "./pages/Login";
+import PortalSelector from "./pages/PortalSelector";
+import StudentLogin from "./pages/StudentLogin";
+import CounselorLogin from "./pages/CounselorLogin";
+import AdminLogin from "./pages/AdminLogin";
+import SuperAdminLogin from "./pages/SuperAdminLogin";
+
 import Student from "./pages/Student";
 import Counselor from "./pages/Counselor";
 import Admin from "./pages/Admin";
@@ -84,9 +89,19 @@ export default function App() {
     <AuthCtx.Provider value={auth}>
       <AnimatePresence mode="wait">
         <Routes location={location} key={location.pathname}>
+          {/* Root redirect */}
           <Route path="/" element={<HomeRedirect />} />
-          <Route path="/login" element={<Login />} />
 
+          {/* Portal selector (entry point) */}
+          <Route path="/login" element={<PortalSelector />} />
+
+          {/* Role-specific login portals */}
+          <Route path="/login/student" element={<StudentLogin />} />
+          <Route path="/login/counselor" element={<CounselorLogin />} />
+          <Route path="/login/admin" element={<AdminLogin />} />
+          <Route path="/login/super-admin" element={<SuperAdminLogin />} />
+
+          {/* Protected app routes */}
           <Route
             path="/student/:view?"
             element={
