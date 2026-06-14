@@ -598,6 +598,72 @@ const SuperAdminController = {
     } catch (error) {
       res.status(500).json({ message: "Error deleting Head Admin: " + error.message });
     }
+  },
+
+  /**
+   * GET /api/v1/superadmin/security/pending-admins
+   * Retrieves pending admin registrations.
+   */
+  getPendingAdmins: async (req, res) => {
+    try {
+      const pendingAdmins = await Admin.find({ role: "ADMIN", isApproved: false }).select("-passwordHash").sort({ createdAt: -1 });
+      res.status(200).json(pendingAdmins);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch pending admins: " + error.message });
+    }
+  },
+
+  /**
+   * PUT /api/v1/superadmin/security/approve-admin/:id
+   * Approves a pending admin registration.
+   */
+  approveAdmin: async (req, res) => {
+    try {
+      const { id } = req.params;
+      const user = await Admin.findOne({ _id: id, role: "ADMIN" });
+      if (!user) return res.status(404).json({ message: "Admin not found." });
+
+      user.isApproved = true;
+      await user.save({ validateBeforeSave: false });
+
+      try {
+        const Notification = require("../models/Notification");
+        await Notification.create({
+          recipient: user._id,
+          type: "SYSTEM_UPDATE",
+          message: "Your Admin account registration has been approved. Welcome to NexCareer!",
+          priority: "HIGH"
+        });
+      } catch (err) {
+        console.error("Failed to send approval notification:", err);
+      }
+
+      const { logEvent } = require("../services/auditLogService");
+      await logEvent(req.user.id, req.user.role, `Approved Admin account registration for ${user.email}`);
+
+      res.status(200).json({ message: "Admin approved successfully", user });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to approve admin: " + error.message });
+    }
+  },
+
+  /**
+   * DELETE /api/v1/superadmin/security/reject-admin/:id
+   * Rejects a pending admin registration.
+   */
+  rejectAdmin: async (req, res) => {
+    try {
+      const { id } = req.params;
+      const user = await Admin.findOneAndDelete({ _id: id, role: "ADMIN", isApproved: false });
+      if (!user) return res.status(404).json({ message: "Pending Admin not found." });
+
+      const { logEvent } = require("../services/auditLogService");
+      await logEvent(req.user.id, req.user.role, `Rejected Admin account registration for ${user.email}`);
+
+      res.status(200).json({ message: "Admin registration rejected." });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to reject admin: " + error.message });
+    }
   }
 };
 

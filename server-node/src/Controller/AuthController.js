@@ -52,7 +52,7 @@ const AuthController = {
           email: emailLower,
           passwordHash: hashedPassword,
           role: "STUDENT",
-          isApproved: true
+          isApproved: false
         });
       } else if (targetRole === "ADMIN") {
         newUser = new Admin({
@@ -60,7 +60,7 @@ const AuthController = {
           email: emailLower,
           passwordHash: hashedPassword,
           role: "ADMIN",
-          isApproved: true,
+          isApproved: false,
           department: "Computer Science"
         });
       } else if (targetRole === "COUNSELOR") {
@@ -69,7 +69,7 @@ const AuthController = {
           email: emailLower,
           passwordHash: hashedPassword,
           role: "COUNSELOR",
-          isApproved: true
+          isApproved: false
         });
       } else if (targetRole === "SUPER_ADMIN") {
         newUser = new SuperAdmin({
@@ -77,7 +77,7 @@ const AuthController = {
           email: emailLower,
           passwordHash: hashedPassword,
           role: "SUPER_ADMIN",
-          isApproved: true
+          isApproved: false
         });
       } else {
         newUser = new User({
@@ -85,29 +85,55 @@ const AuthController = {
           email: emailLower,
           passwordHash: hashedPassword,
           role: targetRole,
-          isApproved: true
+          isApproved: false
         });
       }
 
       // Save user, bypassing strict validation for testing subdomains if needed
       await newUser.save({ validateBeforeSave: false });
 
-      // Generate JWT session token
-      const configService = require("../services/configService");
-      const saltVersion = await configService.getSaltVersion();
-      const token = jwt.sign(
-        { id: newUser._id, role: newUser.role, saltVersion },
-        process.env.JWT_SECRET,
-        { expiresIn: "8h" }
-      );
+      // Dispatch pending approval alerts
+      try {
+        const Notification = require("../models/Notification");
+        if (targetRole === "ADMIN") {
+          const superAdmins = await User.find({ role: "SUPER_ADMIN" });
+          for (const sa of superAdmins) {
+            await Notification.create({
+              recipient: sa._id,
+              type: "SYSTEM_UPDATE",
+              message: `New Admin user registration "${name}" is pending your approval.`,
+              priority: "HIGH"
+            });
+          }
+        } else {
+          const admins = await User.find({ role: "ADMIN" });
+          for (const a of admins) {
+            const settings = a.notificationSettings || {};
+            const alertsEnabled = settings.SYSTEM_ALERTS !== false;
+            if (alertsEnabled) {
+              await Notification.create({
+                recipient: a._id,
+                type: "SYSTEM_UPDATE",
+                message: `New ${targetRole} user registration "${name}" is pending approval.`,
+                priority: "HIGH"
+              });
+            }
+          }
+        }
+      } catch (notifErr) {
+        console.error("Failed to notify admins of user registration:", notifErr.message);
+      }
 
+      // Do NOT issue JWT token upon registration as account is pending.
+      // Return a 201 with success message.
       res.status(201).json({
-        token,
+        message: "Registration successful. Pending admin approval.",
         role: newUser.role,
         user: {
           id: newUser._id,
           fullName: newUser.fullName,
-          email: newUser.email
+          email: newUser.email,
+          isApproved: newUser.isApproved
         }
       });
     } catch (error) {
@@ -250,16 +276,18 @@ const AuthController = {
 
       await newUser.save({ validateBeforeSave: false });
 
-      // Dispatch pending approval alerts to Department Admins
+      // Dispatch pending approval alerts to relevant administrators
       try {
         const Notification = require("../models/Notification");
-        const admins = await User.find({ role: "ADMIN" });
-        for (const a of admins) {
-          const settings = a.notificationSettings || {};
+        const notifyRole = targetRole === "ADMIN" ? "SUPER_ADMIN" : "ADMIN";
+        const notifyUsers = await User.find({ role: notifyRole });
+
+        for (const u of notifyUsers) {
+          const settings = u.notificationSettings || {};
           const alertsEnabled = settings.SYSTEM_ALERTS !== false; // Default true
           if (alertsEnabled) {
             await Notification.create({
-              recipient: a._id,
+              recipient: u._id,
               type: "SYSTEM_UPDATE",
               message: `New ${targetRole} user registration "${name}" is pending approval.`,
               priority: "HIGH"

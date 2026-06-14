@@ -1,9 +1,11 @@
+import toast from "react-hot-toast";
+
 const BASE_URL = "http://localhost:5000/api";
 
 /**
  * Standard utility to make HTTP requests with the authorization header automatically attached.
  */
-async function request(endpoint, options = {}) {
+async function request(endpoint, options = {}, retries = 1) {
   const token = localStorage.getItem("nexcareer_token");
   
   const headers = {
@@ -24,14 +26,46 @@ async function request(endpoint, options = {}) {
     headers,
   };
 
-  const response = await fetch(`${BASE_URL}${endpoint}`, config);
-  const data = await response.json();
+  try {
+    // 10 second timeout for enterprise resiliency
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    config.signal = controller.signal;
 
-  if (!response.ok) {
-    throw new Error(data.message || "Something went wrong. Please try again.");
+    const response = await fetch(`${BASE_URL}${endpoint}`, config);
+    clearTimeout(timeoutId);
+
+    if (response.status === 401) {
+      window.dispatchEvent(new CustomEvent("nexcareer_unauthorized"));
+      throw new Error("Session expired. Please log in again.");
+    }
+
+    let data;
+    try {
+      data = await response.json();
+    } catch (e) {
+      data = { message: response.statusText || "An unexpected error occurred." };
+    }
+
+    if (!response.ok) {
+      throw new Error(data.message || "Something went wrong. Please try again.");
+    }
+
+    return data;
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      const msg = "Request timed out. Please check your connection and try again.";
+      toast.error(msg);
+      throw new Error(msg);
+    }
+    // Simple retry logic for network errors
+    if (retries > 0 && error.message !== "Session expired. Please log in again.") {
+      console.warn(`Retrying request to ${endpoint}...`);
+      return request(endpoint, options, retries - 1);
+    }
+    toast.error(error.message);
+    throw error;
   }
-
-  return data;
 }
 
 export const api = {
@@ -317,6 +351,21 @@ export const api = {
       },
       deleteHeadAdmin: async (id) => {
         return await request(`/v1/superadmin/security/head-admins/${id}`, {
+          method: "DELETE",
+        });
+      },
+      getPendingAdmins: async () => {
+        return await request("/v1/superadmin/security/pending-admins", {
+          method: "GET",
+        });
+      },
+      approveAdmin: async (id) => {
+        return await request(`/v1/superadmin/security/approve-admin/${id}`, {
+          method: "PUT",
+        });
+      },
+      rejectAdmin: async (id) => {
+        return await request(`/v1/superadmin/security/reject-admin/${id}`, {
           method: "DELETE",
         });
       }

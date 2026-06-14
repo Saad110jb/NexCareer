@@ -23,7 +23,7 @@ const userSchema = new mongoose.Schema(
         validator: function(v) {
           // Super Admin can bypass domain check for system maintenance[cite: 497].
           if (this.role === "SUPER_ADMIN") return true;
-          return /^[a-zA-Z0-9._%+-]+@nu\.edu\.pk$/.test(v);
+          return /^[a-zA-Z0-9._%+-]+@([a-zA-Z0-9-]+\.)*nu\.edu\.pk$/.test(v);
         },
         message: props => `${props.value} is not a valid university email!`
       }

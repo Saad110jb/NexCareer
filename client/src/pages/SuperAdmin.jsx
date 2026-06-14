@@ -7,7 +7,7 @@ import {
   Zap, Brain, Clock, Activity, Terminal, Play, Calendar,
   TrendingUp, Database, ToggleRight, ToggleLeft, ChevronDown
 } from "lucide-react";
-import { Button, Card, Chip, Page, Shell } from "../ui";
+import { Button, Card, Chip, Page, Shell, Skeleton, Spinner } from "../ui";
 import { api } from "../services/api";
 import SuperAdminDashboard from "./SuperAdminDashboard";
 
@@ -96,6 +96,12 @@ function SASecurity() {
   const [haError, setHAError] = useState(null);
   const [revokingId, setRevokingId] = useState(null);
 
+  // Pending Admins State
+  const [pendingAdmins, setPendingAdmins] = useState([]);
+  const [loadingPending, setLoadingPending] = useState(false);
+  const [pendingError, setPendingError] = useState(null);
+  const [processingId, setProcessingId] = useState(null);
+
   const emailRegex = /^[a-zA-Z0-9._%+-]+@([a-zA-Z0-9-]+\.)*nu\.edu\.pk$/i;
   const isEmailValid = !email || emailRegex.test(email);
 
@@ -125,10 +131,24 @@ function SASecurity() {
     }
   }, []);
 
+  const fetchPendingAdmins = useCallback(async () => {
+    setLoadingPending(true);
+    setPendingError(null);
+    try {
+      const data = await api.superadmin.security.getPendingAdmins();
+      setPendingAdmins(data);
+    } catch (err) {
+      setPendingError(err.message || "Failed to load Pending Admins.");
+    } finally {
+      setLoadingPending(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchLockedUsers();
     fetchHeadAdmins();
-  }, [fetchLockedUsers, fetchHeadAdmins]);
+    fetchPendingAdmins();
+  }, [fetchLockedUsers, fetchHeadAdmins, fetchPendingAdmins]);
 
   const handleRotateKeys = async () => {
     if (!window.confirm("WARNING: Rotating system security keys will immediately invalidate ALL active sessions (including your own). Everyone will be forced to log in again. Do you want to proceed?")) {
@@ -155,6 +175,32 @@ function SASecurity() {
       alert("Failed to unlock user: " + err.message);
     } finally {
       setUnlockingId(null);
+    }
+  };
+
+  const handleApproveAdmin = async (id) => {
+    setProcessingId(id);
+    try {
+      await api.superadmin.security.approveAdmin(id);
+      setPendingAdmins(prev => prev.filter(a => a._id !== id));
+      fetchHeadAdmins(); // refresh head admins list if needed
+    } catch (err) {
+      alert("Failed to approve admin: " + err.message);
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleRejectAdmin = async (id) => {
+    if (!window.confirm("Are you sure you want to reject and delete this registration?")) return;
+    setProcessingId(id);
+    try {
+      await api.superadmin.security.rejectAdmin(id);
+      setPendingAdmins(prev => prev.filter(a => a._id !== id));
+    } catch (err) {
+      alert("Failed to reject admin: " + err.message);
+    } finally {
+      setProcessingId(null);
     }
   };
 
@@ -278,13 +324,13 @@ function SASecurity() {
           <div>
             <label className="label">Full Name *</label>
             <input id="ha-name" className="input" placeholder="e.g. Dr. Amina Malik" value={name}
-              onChange={e => setName(e.target.value)} required disabled={loading} style={{ marginTop: "4px" }} />
+              onChange={e => setName(e.target.value)} onFocus={e => e.target.select()} required disabled={loading} maxLength={50} style={{ marginTop: "4px" }} />
           </div>
 
           <div>
             <label className="label">University Email *</label>
             <input id="ha-email" className="input" type="email" placeholder="e.g. dr.amina@nu.edu.pk" value={email}
-              onChange={e => setEmail(e.target.value)} required disabled={loading}
+              onChange={e => setEmail(e.target.value)} onFocus={e => e.target.select()} required disabled={loading} maxLength={100}
               style={{ marginTop: "4px", borderColor: !isEmailValid ? "#ef4444" : "" }} />
             {!isEmailValid && (
               <span className="tiny" style={{ color: "#ef4444", marginTop: "4px", display: "block" }}>
@@ -297,8 +343,8 @@ function SASecurity() {
             <label className="label">Password <span className="tiny" style={{ color: "var(--muted)", fontWeight: "normal" }}>(leave blank to auto-generate)</span></label>
             <div style={{ position: "relative", marginTop: "4px" }}>
               <input id="ha-password" className="input" type={showPass ? "text" : "password"}
-                placeholder="Optional custom password" value={password}
-                onChange={e => setPassword(e.target.value)} disabled={loading} style={{ paddingRight: "40px" }} />
+                placeholder="Optional custom password" value={password} minLength={8} maxLength={64}
+                onChange={e => setPassword(e.target.value)} onFocus={e => e.target.select()} disabled={loading} style={{ paddingRight: "40px" }} />
               <button type="button" onClick={() => setShowPass(v => !v)}
                 style={{ position: "absolute", right: "12px", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--muted)", padding: "0" }} tabIndex={-1}>
                 {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -313,6 +359,90 @@ function SASecurity() {
             </Button>
           </div>
         </form>
+      </Card>
+
+      <Card className="cardPad" style={{ marginBottom: "20px", border: "1px solid rgba(234,179,8,0.2)", background: "linear-gradient(135deg, rgba(234,179,8,0.03) 0%, rgba(202,138,4,0.02) 100%)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "6px" }}>
+          <div style={{
+            width: "36px", height: "36px", borderRadius: "10px",
+            background: "rgba(234,179,8,0.1)", border: "1px solid rgba(234,179,8,0.2)",
+            display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
+          }}>
+            <Clock size={18} color="#ca8a04" />
+          </div>
+          <div>
+            <div className="cardTitle" style={{ margin: 0 }}>Pending Admin Registrations</div>
+            <div className="muted" style={{ fontSize: "12px", marginTop: "2px" }}>
+              Admins who registered and are awaiting your approval.
+            </div>
+          </div>
+        </div>
+
+        <div style={{ marginTop: "20px" }}>
+          {loadingPending ? (
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 0" }}>
+              <Loader size={16} style={{ animation: "spin 1s linear infinite", color: "#ca8a04" }} />
+              <span style={{ fontSize: "13px", color: "var(--muted)" }}>Fetching pending admins...</span>
+            </div>
+          ) : pendingError ? (
+            <div style={{ color: "#ef4444", fontSize: "13px" }}>{pendingError}</div>
+          ) : pendingAdmins.length === 0 ? (
+            <div style={{
+              background: "rgba(0,0,0,0.01)", border: "1px dashed rgba(0,0,0,0.06)",
+              borderRadius: "8px", padding: "16px", textAlign: "center", fontSize: "13px", color: "var(--muted)"
+            }}>
+              No pending registrations at the moment.
+            </div>
+          ) : (
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+                <thead>
+                  <tr style={{ borderBottom: "1px solid rgba(0,0,0,0.06)", textAlign: "left" }}>
+                    <th style={{ padding: "8px", color: "var(--muted)" }}>Name</th>
+                    <th style={{ padding: "8px", color: "var(--muted)" }}>Email</th>
+                    <th style={{ padding: "8px", color: "var(--muted)" }}>Department</th>
+                    <th style={{ padding: "8px", textAlign: "right", color: "var(--muted)" }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pendingAdmins.map(a => (
+                    <tr key={a._id} style={{ borderBottom: "1px solid rgba(0,0,0,0.04)" }}>
+                      <td style={{ padding: "8px", fontWeight: "600" }}>{a.fullName}</td>
+                      <td style={{ padding: "8px" }}>{a.email}</td>
+                      <td style={{ padding: "8px" }}>{a.department || "N/A"}</td>
+                      <td style={{ padding: "8px", textAlign: "right" }}>
+                        <div style={{ display: "flex", gap: "6px", justifyContent: "flex-end" }}>
+                          <Button
+                            onClick={() => handleApproveAdmin(a._id)}
+                            disabled={processingId === a._id}
+                            style={{
+                              padding: "6px 12px", fontSize: "12px",
+                              background: "rgba(34,197,94,0.1)", color: "#16a34a",
+                              border: "1px solid rgba(34,197,94,0.2)", borderRadius: "6px"
+                            }}
+                          >
+                            {processingId === a._id ? "..." : "Approve"}
+                          </Button>
+                          <Button
+                            onClick={() => handleRejectAdmin(a._id)}
+                            disabled={processingId === a._id}
+                            style={{
+                              padding: "6px 12px", fontSize: "12px",
+                              background: "rgba(239,68,68,0.08)", color: "#dc2626",
+                              border: "1px solid rgba(239,68,68,0.18)", borderRadius: "6px"
+                            }}
+                          >
+                            {processingId === a._id ? "..." : "Reject"}
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </Card>
 
       <Card className="cardPad" style={{ marginBottom: "20px", border: "1px solid rgba(168,85,247,0.15)" }}>
@@ -532,17 +662,6 @@ function SAExternalCourses() {
   const [page, setPage]               = useState(1);
   const [error, setError]             = useState(null);
 
-  // Manual course registration form state
-  const [mTitle, setMTitle] = useState("");
-  const [mPlatform, setMPlatform] = useState("Udemy");
-  const [mLink, setMLink] = useState("");
-  const [mSkills, setMSkills] = useState("");
-  const [mRating, setMRating] = useState("4.5");
-  const [mStudents, setMStudents] = useState("100");
-  const [mDesc, setMDesc] = useState("");
-  const [mLoading, setMLoading] = useState(false);
-  const [mResult, setMResult] = useState(null);
-
   const loadCourses = useCallback(async (activePage = 1, activePlatform = filter, activeSearch = searchQ) => {
     setLoading(true);
     setError(null);
@@ -564,43 +683,6 @@ function SAExternalCourses() {
     loadCourses(1, filter, searchQ);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const handleCreateManualCourse = async (e) => {
-    e.preventDefault();
-    if (!mTitle.trim() || !mLink.trim()) {
-      setMResult({ success: false, message: "Title and enrollment link are required." });
-      return;
-    }
-    setMLoading(true);
-    setMResult(null);
-    try {
-      const skillsArray = mSkills.split(",").map(s => s.trim()).filter(Boolean);
-      await api.superadmin.externalCourses.createManual({
-        title: mTitle.trim(),
-        platform: mPlatform,
-        enrollmentLink: mLink.trim(),
-        matchedSkills: skillsArray,
-        description: mDesc.trim(),
-        rating: parseFloat(mRating) || 0,
-        numStudents: parseInt(mStudents, 10) || 0
-      });
-      setMResult({ success: true, message: "Custom course registered successfully!" });
-      // Reset form
-      setMTitle("");
-      setMLink("");
-      setMSkills("");
-      setMRating("4.5");
-      setMStudents("100");
-      setMDesc("");
-      // Reload courses
-      await loadCourses(1, filter, searchQ);
-      setPage(1);
-    } catch (err) {
-      setMResult({ success: false, message: err.message || "Failed to register custom course." });
-    } finally {
-      setMLoading(false);
-    }
-  };
 
   const handleFilterChange = (p) => {
     setFilter(p);
@@ -624,82 +706,6 @@ function SAExternalCourses() {
       <div className="pageHeader">
         <h2 className="h2">External Course Cache</h2>
         <p className="muted">Register and manage custom external courses for student skill mapping overrides.</p>
-      </div>
-
-      {/* ── Operations Layout ── */}
-      <div style={{ display: "flex", justifyContent: "center", marginBottom: "20px" }}>
-        {/* ── Manual Course Form Panel ── */}
-        <Card className="cardPad" style={{
-          background: "linear-gradient(135deg, rgba(168,85,247,0.04) 0%, rgba(99,102,241,0.04) 100%)",
-          border: "1px solid rgba(168,85,247,0.15)",
-          margin: 0,
-          width: "100%",
-          maxWidth: "700px"
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
-            <div style={{ width: "32px", height: "32px", borderRadius: "9px", background: "linear-gradient(135deg,#a855f7,#6366f1)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-              <UserPlus size={16} color="#fff" />
-            </div>
-            <div>
-              <div className="cardTitle" style={{ margin: 0 }}>Register Custom Course</div>
-              <div className="muted" style={{ fontSize: "12px" }}>Manually cache external courses for student skill mapping overrides.</div>
-            </div>
-          </div>
-
-          <form onSubmit={handleCreateManualCourse} className="stack" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-            {mResult && (
-              <div style={{
-                padding: "8px 12px", borderRadius: "8px",
-                background: mResult.success ? "rgba(34,197,94,0.08)" : "rgba(239,68,68,0.08)",
-                border: `1px solid ${mResult.success ? "rgba(34,197,94,0.2)" : "rgba(239,68,68,0.2)"}`,
-                color: mResult.success ? "#16a34a" : "#dc2626",
-                fontSize: "12px", fontWeight: "500"
-              }}>
-                {mResult.message}
-              </div>
-            )}
-
-            <div style={{ display: "grid", gridTemplateColumns: "2.2fr 1fr", gap: "8px" }}>
-              <div>
-                <label className="label" style={{ fontSize: "11px" }}>Course Title *</label>
-                <input className="input" placeholder="e.g. Advanced Kubernetes" value={mTitle} onChange={e => setMTitle(e.target.value)} required style={{ height: "36px", fontSize: "12px" }} />
-              </div>
-              <div>
-                <label className="label" style={{ fontSize: "11px" }}>Platform *</label>
-                <select value={mPlatform} onChange={e => setMPlatform(e.target.value)} style={{ width: "100%", height: "36px", borderRadius: "8px", border: "1.5px solid rgba(0,0,0,0.12)", background: "var(--background)", color: "var(--foreground)", fontSize: "12px", outline: "none", cursor: "pointer" }}>
-                  <option value="Udemy">Udemy</option>
-                  <option value="Coursera">Coursera</option>
-                  <option value="edX">edX</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="label" style={{ fontSize: "11px" }}>Enrollment Link *</label>
-              <input className="input" type="url" placeholder="https://..." value={mLink} onChange={e => setMLink(e.target.value)} required style={{ height: "36px", fontSize: "12px" }} />
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr", gap: "8px" }}>
-              <div style={{ gridColumn: "span 2" }}>
-                <label className="label" style={{ fontSize: "11px" }}>Skill Tags (comma separated)</label>
-                <input className="input" placeholder="kubernetes, docker" value={mSkills} onChange={e => setMSkills(e.target.value)} style={{ height: "36px", fontSize: "12px" }} />
-              </div>
-              <div>
-                <label className="label" style={{ fontSize: "11px" }}>Rating (0-5)</label>
-                <input className="input" type="number" step="0.1" min="0" max="5" value={mRating} onChange={e => setMRating(e.target.value)} style={{ height: "36px", fontSize: "12px" }} />
-              </div>
-            </div>
-
-            <div>
-              <label className="label" style={{ fontSize: "11px" }}>Course Description</label>
-              <textarea className="input" placeholder="Briefly describe what competencies this course provides..." value={mDesc} onChange={e => setMDesc(e.target.value)} style={{ height: "54px", fontSize: "12px", resize: "none", paddingTop: "6px" }} />
-            </div>
-
-            <Button type="submit" disabled={mLoading} style={{ background: "linear-gradient(135deg,#a855f7,#6366f1)", border: "none", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", height: "36px", fontSize: "12px" }}>
-              {mLoading ? <><Loader size={12} className="animate-spin" /> Registering...</> : <><UserPlus size={12} /> Add Course to Cache</>}
-            </Button>
-          </form>
-        </Card>
       </div>
 
       {/* ── Filters + Search ── */}
@@ -731,6 +737,8 @@ function SAExternalCourses() {
               className="input"
               value={searchQ}
               onChange={e => setSearchQ(e.target.value)}
+              onFocus={e => e.target.select()}
+              maxLength={100}
               placeholder="Search courses..."
               style={{ paddingLeft: "30px", height: "36px", fontSize: "13px" }}
             />
@@ -932,7 +940,9 @@ function SAAudit() {
         {loading ? (
           <div style={{ display: "flex", justifyContent: "center", alignItems: "center", padding: "40px 0" }}>
             <Loader size={24} style={{ animation: "spin 1s linear infinite", color: "#6366f1" }} />
-            <span style={{ marginLeft: "10px", color: "#666", fontSize: "14px" }}>Loading audit logs...</span>
+            <div style={{ marginLeft: "10px", display: "inline-block" }}>
+              <Skeleton height="14px" width="120px" />
+            </div>
           </div>
         ) : logs.length === 0 ? (
           <div style={{ textAlign: "center", padding: "40px 20px", color: "#888" }}>
@@ -1040,7 +1050,9 @@ function SASystem() {
           {loading ? (
             <div style={{ display: "flex", justifyContent: "center", alignItems: "center", padding: "40px 0" }}>
               <Loader size={24} style={{ animation: "spin 1s linear infinite", color: "#6366f1" }} />
-              <span style={{ marginLeft: "10px", color: "#666", fontSize: "14px" }}>Loading feature flags...</span>
+              <div style={{ marginLeft: "10px", display: "inline-block" }}>
+                <Skeleton height="14px" width="120px" />
+              </div>
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>

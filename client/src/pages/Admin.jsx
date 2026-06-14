@@ -1,9 +1,11 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { BarChart3, Users, Shield, Bell, BookOpen, Plus, Trash2, Edit, Tags, Upload, FileText, X } from "lucide-react";
-import { Button, Card, Chip, Page, Shell, IconButton } from "../ui";
+import { Button, Card, Chip, Page, Shell, IconButton, Skeleton, Spinner } from "../ui";
 import { api } from "../services/api";
 import { motion, AnimatePresence } from "framer-motion";
+import AdminOverview from "../components/Admin/AdminOverview";
+import AdminAlerts from "../components/Admin/AdminAlerts";
 
 export default function Admin() {
   const { view } = useParams();
@@ -30,37 +32,6 @@ export default function Admin() {
         {current === "policy" && <AdminPolicy />}
       </Page>
     </Shell>
-  );
-}
-
-function AdminOverview() {
-  return (
-    <>
-      <div className="pageHeader">
-        <h2 className="h2">Operations Overview</h2>
-        <p className="muted">System health, onboarding, and usage metrics (mock).</p>
-      </div>
-
-      <div className="grid3">
-        <Card className="cardPad hoverLift">
-          <div className="muted tiny">ACTIVE USERS</div>
-          <div className="bigNum">1,284</div>
-          <Chip tone="success">+6.2% weekly</Chip>
-        </Card>
-
-        <Card className="cardPad hoverLift">
-          <div className="muted tiny">ASSESSMENTS</div>
-          <div className="bigNum">312</div>
-          <Chip tone="info">avg. 11m</Chip>
-        </Card>
-
-        <Card className="cardPad hoverLift">
-          <div className="muted tiny">ALERTS</div>
-          <div className="bigNum">9</div>
-          <Chip tone="danger">needs review</Chip>
-        </Card>
-      </div>
-    </>
   );
 }
 
@@ -121,22 +92,24 @@ function AdminUsers() {
   };
 
   const handleDownloadCSV = (users, filename) => {
-    let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += "Name,Email,Role,Password\n";
+    let csvContent = "name,email,role,password\n";
     users.forEach(u => {
-      const name = u.fullName.replace(/"/g, '""');
-      const email = u.email;
+      const name = u.fullName ? u.fullName.replace(/"/g, '""') : "";
+      const email = u.email || "";
       const role = u.role === "ADMIN" ? (u.isHeadAdmin ? "HEAD ADMIN" : "ADMIN") : u.role;
       const password = u.tempPassword || "password123";
       csvContent += `"${name}","${email}","${role}","${password}"\n`;
     });
-    const encodedUri = encodeURI(csvContent);
+    
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     link.setAttribute("download", filename);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   useEffect(() => {
@@ -322,7 +295,11 @@ function AdminUsers() {
         </div>
 
         {loading ? (
-          <div className="muted" style={{ padding: "20px", textAlign: "center" }}>Loading users directory...</div>
+          <div style={{ padding: "20px" }}>
+            <Skeleton height="60px" style={{ marginBottom: "10px" }} />
+            <Skeleton height="60px" style={{ marginBottom: "10px" }} />
+            <Skeleton height="60px" />
+          </div>
         ) : activeTab === "active" ? (
           activeUsers.length === 0 ? (
             <div className="muted" style={{ padding: "20px", textAlign: "center" }}>No active users found.</div>
@@ -593,7 +570,9 @@ function AdminUsers() {
                       placeholder="e.g. Ali Ahmed"
                       value={formName}
                       onChange={(e) => setFormName(e.target.value)}
+                      onFocus={(e) => e.target.select()}
                       required
+                      maxLength={50}
                       style={{ marginTop: "4px" }}
                     />
                   </div>
@@ -604,7 +583,9 @@ function AdminUsers() {
                       placeholder="e.g. ali@nu.edu.pk"
                       value={formEmail}
                       onChange={(e) => setFormEmail(e.target.value)}
+                      onFocus={(e) => e.target.select()}
                       required
+                      maxLength={100}
                       style={{ marginTop: "4px", borderColor: !isEmailValid ? "#ef4444" : "" }}
                     />
                     {!isEmailValid && (
@@ -705,20 +686,6 @@ function AdminUsers() {
   );
 }
 
-function AdminAlerts() {
-  return (
-    <>
-      <div className="pageHeader">
-        <h2 className="h2">Alerts</h2>
-        <p className="muted">Moderation & system notifications (mock).</p>
-      </div>
-      <Card className="cardPad">
-        <div className="cardTitle">No critical alerts</div>
-        <div className="muted mt8">Connect backend events later.</div>
-      </Card>
-    </>
-  );
-}
 
 function AdminPolicy() {
   return (
@@ -1028,6 +995,8 @@ function AdminCoursesAndDomains() {
                   placeholder="Search code, title, details..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={(e) => e.target.select()}
+                  maxLength={100}
                   style={{ borderRadius: "12px", padding: "8px 12px" }}
                 />
                 
@@ -1140,6 +1109,8 @@ function AdminCoursesAndDomains() {
                   placeholder="New Domain (e.g. Artificial Intelligence)"
                   value={newDomain.name}
                   onChange={(e) => setNewDomain(prev => ({ ...prev, name: e.target.value }))}
+                  onFocus={(e) => e.target.select()}
+                  maxLength={50}
                   required
                 />
                 <input
@@ -1148,6 +1119,8 @@ function AdminCoursesAndDomains() {
                   placeholder="Short Description"
                   value={newDomain.description}
                   onChange={(e) => setNewDomain(prev => ({ ...prev, description: e.target.value }))}
+                  onFocus={(e) => e.target.select()}
+                  maxLength={200}
                 />
                 <Button type="submit" variant="dark" style={{ width: "100%", fontSize: "13px", padding: "8px" }}>
                   Add Domain
@@ -1194,6 +1167,8 @@ function AdminCoursesAndDomains() {
                   placeholder="New Tag (e.g. RAG, Web-Dev)"
                   value={newTag.name}
                   onChange={(e) => setNewTag(prev => ({ ...prev, name: e.target.value }))}
+                  onFocus={(e) => e.target.select()}
+                  maxLength={50}
                   required
                 />
                 
@@ -1215,6 +1190,8 @@ function AdminCoursesAndDomains() {
                   placeholder="Description"
                   value={newTag.description}
                   onChange={(e) => setNewTag(prev => ({ ...prev, description: e.target.value }))}
+                  onFocus={(e) => e.target.select()}
+                  maxLength={200}
                 />
                 <Button type="submit" variant="dark" style={{ width: "100%", fontSize: "13px", padding: "8px" }}>
                   Add Interest Tag
@@ -1298,6 +1275,8 @@ function AdminCoursesAndDomains() {
                       placeholder="e.g. CS-412"
                       value={courseForm.courseCode}
                       onChange={(e) => setCourseForm(prev => ({ ...prev, courseCode: e.target.value }))}
+                      onFocus={(e) => e.target.select()}
+                      maxLength={20}
                       required
                       disabled={modalMode === "edit"}
                     />
@@ -1310,6 +1289,8 @@ function AdminCoursesAndDomains() {
                       placeholder="e.g. Deep Learning"
                       value={courseForm.title}
                       onChange={(e) => setCourseForm(prev => ({ ...prev, title: e.target.value }))}
+                      onFocus={(e) => e.target.select()}
+                      maxLength={100}
                       required
                     />
                   </div>
@@ -1354,6 +1335,8 @@ function AdminCoursesAndDomains() {
                     placeholder="Enter detailed topics, goals, and learning competencies..."
                     value={courseForm.description}
                     onChange={(e) => setCourseForm(prev => ({ ...prev, description: e.target.value }))}
+                    onFocus={(e) => e.target.select()}
+                    maxLength={2000}
                     required
                   />
                 </div>

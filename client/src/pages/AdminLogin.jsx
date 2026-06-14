@@ -24,16 +24,20 @@ export default function AdminLogin() {
   const [name, setName] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(1); // 1=credentials, 2=confirm (register)
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setSuccessMsg("");
     setLoading(true);
     try {
       if (mode === "register") {
-        await auth.register(name, email, password, "ADMIN");
+        const res = await auth.register(name, email, password, "ADMIN");
+        setSuccessMsg(res?.message || "Registration successful. Pending Super Admin approval.");
+        setMode("login");
       } else {
         await auth.login(email, password);
       }
@@ -148,6 +152,26 @@ export default function AdminLogin() {
                     ⚠ {error}
                   </motion.div>
                 )}
+                {successMsg && (
+                  <motion.div
+                    className="al-success"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    style={{
+                      background: "rgba(34, 197, 94, 0.1)",
+                      border: "1px solid rgba(34, 197, 94, 0.3)",
+                      color: "#15803d",
+                      padding: "10px 14px",
+                      borderRadius: "10px",
+                      fontSize: "13px",
+                      fontWeight: "500",
+                      marginBottom: "16px"
+                    }}
+                  >
+                    ✓ {successMsg}
+                  </motion.div>
+                )}
               </AnimatePresence>
 
               <form onSubmit={handleSubmit}>
@@ -170,8 +194,10 @@ export default function AdminLogin() {
                             placeholder="Admin Name"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
+                            onFocus={(e) => e.target.select()}
                             required
                             disabled={loading}
+                            maxLength={50}
                           />
                         </div>
                       </div>
@@ -187,8 +213,10 @@ export default function AdminLogin() {
                           placeholder="admin@institution.edu.pk"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
+                          onFocus={(e) => e.target.select()}
                           required
                           disabled={loading}
+                          maxLength={100}
                         />
                       </div>
                     </div>
@@ -206,8 +234,11 @@ export default function AdminLogin() {
                           placeholder="••••••••"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
+                          onFocus={(e) => e.target.select()}
                           required
                           disabled={loading}
+                          minLength={8}
+                          maxLength={64}
                         />
                         <button type="button" className="al-eye" onClick={() => setShowPass(!showPass)} tabIndex={-1}>
                           {showPass ? <EyeOff size={14} /> : <Eye size={14} />}

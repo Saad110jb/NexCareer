@@ -3,7 +3,7 @@ import {
   ShieldCheck, UserPlus, Check, AlertCircle, Eye, EyeOff,
   Loader, RefreshCw, Activity, Terminal, Play, Brain, Database, TrendingUp, Clock
 } from "lucide-react";
-import { Button, Card, Chip } from "../ui";
+import { Button, Card, Chip, Skeleton, Spinner } from "../ui";
 import { api } from "../services/api";
 
 export default function SuperAdminDashboard() {
@@ -137,7 +137,9 @@ export default function SuperAdminDashboard() {
     return (
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "400px", gap: "12px" }}>
         <Loader className="animate-spin" size={32} style={{ color: "#a855f7" }} />
-        <div style={{ fontSize: "14px", color: "var(--muted)", fontWeight: "500" }}>Loading governance controls...</div>
+        <div style={{ fontSize: "14px", color: "var(--muted)", fontWeight: "500", marginTop: "10px" }}>
+          <Skeleton height="20px" width="200px" />
+        </div>
       </div>
     );
   }

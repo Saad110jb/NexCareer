@@ -2,8 +2,11 @@ import React, { useMemo, useState, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { BookOpen, FlaskConical, LayoutDashboard, MessageSquare, Send, User, Sparkles, Plus, Award, Upload, FileText, Image } from "lucide-react";
-import { Button, Card, Chip, Input, Page, ProgressRing, Shell } from "../ui";
+import { Button, Card, Chip, Input, Page, ProgressRing, Shell, Skeleton, Spinner } from "../ui";
 import { api } from "../services/api";
+import { StudentProfileProvider, useStudentProfile } from "../services/StudentProfileContext";
+import StudentElectives from "../components/Student/StudentElectives";
+import StudentDashboard from "../components/Student/StudentDashboard";
 
 import { Radar } from "react-chartjs-2";
 import {
@@ -20,9 +23,18 @@ import Editor from "@monaco-editor/react";
 ChartJS.register(RadialLinearScale, PointElement, LineElement, Filler, Tooltip, Legend);
 
 export default function Student() {
+  return (
+    <StudentProfileProvider>
+      <StudentInner />
+    </StudentProfileProvider>
+  );
+}
+
+function StudentInner() {
   const { view } = useParams();
   const current = view || "dashboard";
   const navigate = useNavigate();
+  const { archetype } = useStudentProfile();
 
   const navItems = useMemo(
     () => [
@@ -34,29 +46,26 @@ export default function Student() {
     []
   );
 
+  const actionItems = archetype.actionItems || [];
+
   const rightPane = (
     <Card className="cardPad">
       <div className="cardTitle">Recommended Actions</div>
       <div className="muted mt8">
-        Improve SQL fundamentals and ship one portfolio project aligned with your Top Match.
+        {archetype.actionBrief}
       </div>
       <div className="actions mt16">
-        <div className="action">
-          <span className="dot" />
-          <div>
-            <div className="aTitle">Update Learning Path</div>
-            <div className="aSub">Refine your next 14 days plan.</div>
+        {actionItems.map((item, i) => (
+          <div className="action" key={i}>
+            <span className="dot" />
+            <div>
+              <div className="aTitle">{item.title}</div>
+              <div className="aSub">{item.sub}</div>
+            </div>
           </div>
-        </div>
-        <div className="action">
-          <span className="dot" />
-          <div>
-            <div className="aTitle">Start SQL Micro-Project</div>
-            <div className="aSub">1–2 hours • confidence quickly.</div>
-          </div>
-        </div>
+        ))}
       </div>
-      <Button className="btnWide mt16">Update Learning Path</Button>
+      <Button className="btnWide mt16" onClick={() => navigate("/student/profile")}>Update Profile</Button>
     </Card>
   );
 
@@ -88,288 +97,13 @@ export default function Student() {
   );
 }
 
-function StudentDashboard() {
-  const matches = [
-    { title: "Data Scientist", sub: "High alignment with analytical skills.", match: 94, tag: "Top Match" },
-    { title: "Web Developer", sub: "Strong foundation in frontend technologies.", match: 88 },
-    { title: "UX Researcher", sub: "Growing potential in user psychology.", match: 72, cta: "Explore" },
-  ];
-
-  const radar = {
-    labels: ["Python/R", "Machine Learning", "Data Viz", "SQL/Databases", "Statistics"],
-    market: [85, 82, 70, 78, 80],
-    yours: [72, 58, 66, 52, 62],
-  };
-
-  const data = {
-    labels: radar.labels,
-    datasets: [
-      {
-        label: "Market Required",
-        data: radar.market,
-        borderColor: "rgba(37, 99, 235, 1)",
-        backgroundColor: "rgba(37, 99, 235, 0.12)",
-        borderWidth: 2,
-      },
-      {
-        label: "Your Skills",
-        data: radar.yours,
-        borderColor: "rgba(34, 197, 94, 1)",
-        backgroundColor: "rgba(34, 197, 94, 0.14)",
-        borderWidth: 2,
-      },
-    ],
-  };
-
-  const options = {
-    responsive: true,
-    plugins: { legend: { position: "top" } },
-    scales: {
-      r: {
-        beginAtZero: true,
-        suggestedMax: 100,
-        ticks: { display: false },
-        grid: { color: "rgba(15,23,42,0.10)" },
-        angleLines: { color: "rgba(15,23,42,0.10)" },
-      },
-    },
-  };
-
-  return (
-    <>
-      <div className="pageHeader">
-        <h2 className="h2">AI Career Predictions</h2>
-        <p className="muted">Based on your recent Assessment Lab results and elective trajectory.</p>
-      </div>
-
-      <div className="grid3">
-        {matches.map((m, i) => (
-          <motion.div
-            key={m.title}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.06, duration: 0.32, ease: "easeOut" }}
-          >
-            <Card className="cardPad hoverLift">
-              <div className="rowBetween">
-                <div>
-                  <div className="cardTitle">{m.title}</div>
-                  <div className="cardSub">{m.sub}</div>
-                </div>
-                {m.tag ? <Chip tone="info">{m.tag}</Chip> : null}
-              </div>
-
-              <div className="rowBetween mt16">
-                <ProgressRing value={m.match} />
-                <Button variant="outline">{m.cta ?? "View Path"}</Button>
-              </div>
-            </Card>
-          </motion.div>
-        ))}
-      </div>
-
-      <div className="gridMain mt16">
-        <Card className="cardPad">
-          <div className="cardTitle">Skill Gap Radar</div>
-          <div className="muted mt6">Data Scientist Role Analysis</div>
-          <div className="chartWrap">
-            <Radar data={data} options={options} />
-          </div>
-        </Card>
-
-        <Card className="cardPad">
-          <div className="cardTitle">NexAI Brief</div>
-          <div className="muted mt8">
-            Your strongest growth lever is <b>SQL</b>. If you improve SQL + one backend project,
-            your match score can increase noticeably within 2 weeks.
-          </div>
-          <div className="mt16">
-            <Chip tone="success">Actionable</Chip>
-            <Chip tone="neutral" style={{ marginLeft: 8 }}>Personalized</Chip>
-          </div>
-        </Card>
-      </div>
-    </>
-  );
-}
-
-function StudentElectives() {
-  const electives = [
-    {
-      code: "CS-452",
-      title: "Advanced Machine Learning",
-      meta: "Prof. Alan Turing • 3 Credits • Fall",
-      tags: ["Neural Networks", "PyTorch", "Deep Learning"],
-      status: "Waitlist Only (12 students)",
-      match: 9.8,
-      action: "Join Waitlist",
-      danger: true,
-    },
-    {
-      code: "STAT-310",
-      title: "Bayesian Statistical Methods",
-      meta: "Prof. Ada Lovelace • 3 Credits • Fall",
-      tags: ["Probabilistic Models"],
-      status: "4 Seats Available",
-      match: 8.5,
-      action: "Enroll Now",
-    },
-  ];
-
-  // ── Remedial Safety Net — live Udemy + Coursera feed ─────────────────────
-  const [safetyNet, setSafetyNet]   = useState([]);
-  const [safetyLoad, setSafetyLoad] = useState(true);
-  const [safetyErr, setSafetyErr]   = useState(false);
-
-  // Static fallback cards shown when the API is unreachable
-  const STATIC_FALLBACK = [
-    { title: "Deep Learning Specialization", meta: "Coursera • Stanford", badge: "TOP ALTERNATIVE", credit: "100% Pre-approved", link: "https://www.coursera.org/specializations/deep-learning" },
-    { title: "PyTorch for Deep Learning",    meta: "Udemy • ZTM Academy",  badge: null,            credit: "Requires Petition", link: "https://www.udemy.com/course/pytorch-for-deep-learning/" },
-  ];
-
-  useEffect(() => {
-    let mounted = true;
-    api.courses.external({ limit: 6 })
-      .then(data => {
-        if (!mounted) return;
-        setSafetyNet(data.courses || []);
-      })
-      .catch(() => {
-        if (!mounted) return;
-        setSafetyErr(true);
-      })
-      .finally(() => {
-        if (mounted) setSafetyLoad(false);
-      });
-    return () => { mounted = false; };
-  }, []);
-
-  const PLATFORM_DOT = { Udemy: "#f5a623", Coursera: "#0056d2", edX: "#02262b" };
-
-  return (
-    <>
-      <div className="pageHeader">
-        <h2 className="h2">Elective Recommendation Engine</h2>
-        <p className="muted">AI-driven course suggestions matched to your career goal.</p>
-      </div>
-
-      <div className="gridMain">
-        {/* University Electives */}
-        <Card className="cardPad">
-          <div className="rowBetween">
-            <div className="cardTitle">University Electives</div>
-            <Chip tone="neutral">Career Goal: <b style={{ marginLeft: 6 }}>Data Scientist</b></Chip>
-          </div>
-          <div className="divider mt12" />
-
-          <div className="stack mt12">
-            {electives.map((e) => (
-              <Card key={e.code} className="cardPad hoverLift" style={{ background: "rgba(255,255,255,0.92)" }}>
-                <div className="rowBetween">
-                  <div className="muted tiny">{e.code}</div>
-                  <Chip tone="success">{e.match} Match</Chip>
-                </div>
-
-                <div className="cardTitle mt8">{e.title}</div>
-                <div className="muted">{e.meta}</div>
-
-                <div className="tagRow mt10">
-                  {e.tags.map((t) => (
-                    <Chip key={t} tone="neutral">{t}</Chip>
-                  ))}
-                </div>
-
-                <div className="rowBetween mt16">
-                  <Chip tone={e.danger ? "danger" : "success"}>{e.status}</Chip>
-                  <Button variant={e.danger ? "outline" : "primary"}>{e.action}</Button>
-                </div>
-              </Card>
-            ))}
-          </div>
-        </Card>
-
-        {/* Remedial Safety Net — live external courses */}
-        <Card className="cardPad">
-          <div className="rowBetween">
-            <div className="cardTitle">Remedial Safety Net</div>
-            <Chip tone="info">Live</Chip>
-          </div>
-          <div className="muted mt8">
-            If a core elective is full, choose a pre-approved alternative to stay on track.
-          </div>
-
-          <div className="stack mt16">
-            {safetyLoad ? (
-              // Shimmer skeletons
-              [1, 2, 3].map(i => (
-                <div key={i} style={{
-                  height: "88px", borderRadius: "12px",
-                  background: "linear-gradient(90deg, #f0f0f0 25%, #e8e8e8 50%, #f0f0f0 75%)",
-                  backgroundSize: "200% 100%", animation: "shimmer 1.4s infinite"
-                }} />
-              ))
-            ) : safetyErr || safetyNet.length === 0 ? (
-              // Static fallback
-              STATIC_FALLBACK.map((s) => (
-                <Card key={s.title} className="cardPad hoverLift">
-                  <div className="rowBetween">
-                    <div>
-                      <div className="cardTitle">{s.title}</div>
-                      <div className="muted">{s.meta}</div>
-                    </div>
-                    {s.badge ? <Chip tone="success">{s.badge}</Chip> : null}
-                  </div>
-                  <div className="muted tiny mt10">CREDIT TRANSFER</div>
-                  <div className="mt6"><b>{s.credit}</b></div>
-                  <a href={s.link} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
-                    <Button variant="outline" className="mt12">View Details</Button>
-                  </a>
-                </Card>
-              ))
-            ) : (
-              // Live Udemy + Coursera cards
-              safetyNet.map((course) => {
-                const dot = PLATFORM_DOT[course.platform] || "#888";
-                const desc = course.description
-                  ? course.description.length > 80 ? course.description.slice(0, 80) + "…" : course.description
-                  : "";
-                return (
-                  <Card key={course._id} className="cardPad hoverLift">
-                    <div className="rowBetween">
-                      <div style={{ flex: 1 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "4px" }}>
-                          <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: dot, display: "inline-block", flexShrink: 0 }} />
-                          <span className="muted tiny" style={{ fontWeight: "600", textTransform: "uppercase", letterSpacing: "0.4px" }}>{course.platform}</span>
-                        </div>
-                        <div className="cardTitle" style={{ fontSize: "13px" }}>{course.title}</div>
-                        {desc && <div className="muted" style={{ fontSize: "12px", marginTop: "2px" }}>{desc}</div>}
-                      </div>
-                      {course.rating > 0 && (
-                        <Chip tone="success" style={{ flexShrink: 0, fontSize: "11px" }}>★ {course.rating.toFixed(1)}</Chip>
-                      )}
-                    </div>
-                    <div className="muted tiny mt10">ENROLLMENT</div>
-                    <div className="mt6 rowBetween">
-                      <b style={{ fontSize: "12px" }}>External Credit • Requires Petition</b>
-                      <a href={course.enrollmentLink} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
-                        <Button variant="outline" style={{ fontSize: "11px", padding: "4px 10px" }}>View Course →</Button>
-                      </a>
-                    </div>
-                  </Card>
-                );
-              })
-            )}
-          </div>
-          <style>{`@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }`}</style>
-        </Card>
-      </div>
-    </>
-  );
-}
 
 
-// ─── Available skill tags ─────────────────────────────────────────────────────
-const ALL_TAGS = [
+
+
+
+// ─── Available skill tags (fallback, overridden by archetype) ────────────────────
+const DEFAULT_TAGS = [
   "Lists", "Dictionaries", "Sorting", "String Manipulation",
   "Recursion", "Loops", "Functions", "List Comprehension",
   "Data Structures", "Object Oriented Programming",
@@ -385,7 +119,9 @@ const LANGUAGES = [
 ];
 
 function StudentAssessment() {
-  const [selectedTags,    setSelectedTags]    = useState(["Lists", "Dictionaries"]);
+  const { archetype } = useStudentProfile();
+  const ALL_TAGS = archetype.assessmentTags || DEFAULT_TAGS;
+  const [selectedTags,    setSelectedTags]    = useState(ALL_TAGS.slice(0, 2));
   const [language,        setLanguage]        = useState(LANGUAGES[0]);
   const [challenge,       setChallenge]       = useState(null);
   const [challengeToken,  setChallengeToken]  = useState(null);
@@ -771,6 +507,7 @@ function StudentChat() {
 }
 
 function StudentProfile() {
+  const { refreshProfile } = useStudentProfile();
   const [academicDetails, setAcademicDetails] = useState({
     university: "",
     major: "",
@@ -790,6 +527,12 @@ function StudentProfile() {
   const [skillSuggestions, setSkillSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [originalUniversity, setOriginalUniversity] = useState("");
+  const [gpaError, setGpaError] = useState("");
+  const [skillError, setSkillError] = useState("");
+
+  const MAX_SKILLS = 20;
+  const MAX_SKILL_LENGTH = 40;
+  const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
   const fileInputRef = useRef(null);
 
@@ -840,11 +583,13 @@ function StudentProfile() {
     setDragActive(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const file = e.dataTransfer.files[0];
-      if (isAcceptedType(file)) {
+      if (!isAcceptedType(file)) {
+        setMessage({ text: "Please upload a valid PDF or Image transcript file.", type: "error" });
+      } else if (file.size > MAX_FILE_SIZE) {
+        setMessage({ text: "File too large. Maximum allowed size is 5MB.", type: "error" });
+      } else {
         setTranscriptFile(file);
         setMessage(null);
-      } else {
-        setMessage({ text: "Please upload a valid PDF or Image transcript file.", type: "error" });
       }
     }
   };
@@ -852,11 +597,13 @@ function StudentProfile() {
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      if (isAcceptedType(file)) {
+      if (!isAcceptedType(file)) {
+        setMessage({ text: "Please upload a valid PDF or Image transcript file.", type: "error" });
+      } else if (file.size > MAX_FILE_SIZE) {
+        setMessage({ text: "File too large. Maximum allowed size is 5MB.", type: "error" });
+      } else {
         setTranscriptFile(file);
         setMessage(null);
-      } else {
-        setMessage({ text: "Please upload a valid PDF or Image transcript file.", type: "error" });
       }
     }
   };
@@ -877,21 +624,80 @@ function StudentProfile() {
     }
   };
 
-  const handleAddSkill = (e) => {
-    e.preventDefault();
-    const skill = newSkill.trim();
-    if (skill && !skills.includes(skill)) {
-      setSkills([...skills, skill]);
-      setNewSkill("");
+  const handleAddSkill = (e, skillName = newSkill) => {
+    if (e) e.preventDefault();
+    setSkillError("");
+    const skill = skillName.trim();
+    if (!skill) {
+      setSkillError("Please enter a skill name.");
+      return;
     }
+    if (skill.length > MAX_SKILL_LENGTH) {
+      setSkillError(`Skill name must be under ${MAX_SKILL_LENGTH} characters.`);
+      return;
+    }
+    if (skills.includes(skill)) {
+      setSkillError(`"${skill}" is already added.`);
+      setNewSkill("");
+      return;
+    }
+    if (skills.length >= MAX_SKILLS) {
+      setSkillError(`Maximum ${MAX_SKILLS} skills allowed.`);
+      return;
+    }
+    setSkills([...skills, skill]);
+    setNewSkill("");
+    setShowSuggestions(false);
   };
 
   const handleRemoveSkill = (skillToRemove) => {
     setSkills(skills.filter((s) => s !== skillToRemove));
   };
 
+  const handleGpaChange = (val) => {
+    setAcademicDetails({ ...academicDetails, gpa: val });
+    if (val === "") {
+      setGpaError("");
+      return;
+    }
+    const num = parseFloat(val);
+    if (isNaN(num)) {
+      setGpaError("GPA must be a valid number.");
+    } else if (num < 0) {
+      setGpaError("GPA cannot be negative.");
+    } else if (num > 4.0) {
+      setGpaError("GPA cannot exceed 4.00.");
+    } else {
+      setGpaError("");
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    // ── Boundary Checks ──
+    const gpaNum = parseFloat(academicDetails.gpa);
+    if (isNaN(gpaNum) || gpaNum < 0 || gpaNum > 4.0) {
+      setMessage({ text: "Please enter a valid GPA between 0.00 and 4.00.", type: "error" });
+      return;
+    }
+    if (!academicDetails.university.trim() || academicDetails.university.trim().length < 2) {
+      setMessage({ text: "University name must be at least 2 characters.", type: "error" });
+      return;
+    }
+    if (!academicDetails.major.trim() || academicDetails.major.trim().length < 2) {
+      setMessage({ text: "Major / Field of Study must be at least 2 characters.", type: "error" });
+      return;
+    }
+    if (!rawInputText.trim() || rawInputText.trim().length < 10) {
+      setMessage({ text: "Please write at least 10 characters in your Bio & Career Interests.", type: "error" });
+      return;
+    }
+    if (transcriptFile && transcriptFile.size > MAX_FILE_SIZE) {
+      setMessage({ text: "Transcript file must be under 5MB.", type: "error" });
+      return;
+    }
+
     setSaving(true);
     setMessage(null);
     setUploadProgress(15);
@@ -920,7 +726,9 @@ function StudentProfile() {
         if (data.academicDetails?.university) {
           setOriginalUniversity(data.academicDetails.university);
         }
-        setMessage({ text: "Profile updated successfully! Transcript parsed and interests re-extracted.", type: "success" });
+        setMessage({ text: "Profile updated successfully! Dashboard, Electives & Assessments will now reflect your new interests.", type: "success" });
+        // Refresh shared context so Dashboard/Electives/Assessment tabs update instantly
+        await refreshProfile();
       }
       setUploadProgress(100);
     } catch (err) {
@@ -936,7 +744,11 @@ function StudentProfile() {
   if (loading) {
     return (
       <div className="flexCenter" style={{ padding: "40px 0" }}>
-        <div className="muted">Loading profile details...</div>
+        <div>
+          <Skeleton height="20px" width="150px" style={{ marginBottom: "10px" }} />
+          <Skeleton height="20px" width="200px" style={{ marginBottom: "10px" }} />
+          <Skeleton height="20px" width="100px" />
+        </div>
       </div>
     );
   }
@@ -992,9 +804,11 @@ function StudentProfile() {
               <Input
                 value={academicDetails.university}
                 onChange={(e) => setAcademicDetails({ ...academicDetails, university: e.target.value })}
+                onFocus={(e) => e.target.select()}
                 placeholder="FAST-NUCES"
                 required
                 disabled={!!originalUniversity}
+                maxLength={100}
               />
             </div>
 
@@ -1003,8 +817,10 @@ function StudentProfile() {
               <Input
                 value={academicDetails.major}
                 onChange={(e) => setAcademicDetails({ ...academicDetails, major: e.target.value })}
+                onFocus={(e) => e.target.select()}
                 placeholder="Computer Science"
                 required
+                maxLength={100}
               />
             </div>
 
@@ -1016,10 +832,16 @@ function StudentProfile() {
                 min="0"
                 max="4"
                 value={academicDetails.gpa}
-                onChange={(e) => setAcademicDetails({ ...academicDetails, gpa: e.target.value })}
+                onChange={(e) => handleGpaChange(e.target.value)}
+                onFocus={(e) => e.target.select()}
                 placeholder="3.85"
                 required
               />
+              {gpaError && (
+                <div style={{ color: "#ef4444", fontSize: "12px", marginTop: "4px", fontWeight: "500" }}>
+                  ⚠ {gpaError}
+                </div>
+              )}
             </div>
 
             {/* Drag & Drop Upload Transcript */}
@@ -1086,14 +908,20 @@ function StudentProfile() {
             <div className="divider mt16" />
 
             <h3 className="cardTitle mt16">Technical Skills</h3>
-            <div className="muted tiny">Add skills you are proficient in. Press enter to add.</div>
+            <div className="muted tiny">Add skills you are proficient in. Press Enter or click + to add. ({skills.length}/{MAX_SKILLS})</div>
+            {skillError && (
+              <div style={{ color: "#ef4444", fontSize: "12px", marginTop: "6px", fontWeight: "500" }}>
+                ⚠ {skillError}
+              </div>
+            )}
             
             <div className="row mt10" style={{ display: "flex", width: "100%" }}>
               <div style={{ flex: 1, position: "relative" }}>
                 <Input
                   value={newSkill}
                   onChange={(e) => handleSkillInputChange(e.target.value)}
-                  onFocus={() => {
+                  onFocus={(e) => {
+                    e.target.select();
                     if (newSkill.trim()) setShowSuggestions(true);
                   }}
                   onBlur={() => {
@@ -1101,6 +929,7 @@ function StudentProfile() {
                     setTimeout(() => setShowSuggestions(false), 200);
                   }}
                   placeholder="e.g. React, SQL, Python"
+                  maxLength={40}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
@@ -1141,13 +970,9 @@ function StudentProfile() {
                     {skillSuggestions.map((suggestion) => (
                       <div
                         key={suggestion}
-                        onClick={() => {
-                          if (!skills.includes(suggestion)) {
-                            setSkills([...skills, suggestion]);
-                          }
-                          setNewSkill("");
-                          setSkillSuggestions([]);
-                          setShowSuggestions(false);
+                        onMouseDown={(e) => {
+                          e.preventDefault(); // Prevents input from losing focus prematurely
+                          handleAddSkill(null, suggestion);
                         }}
                         style={{
                           padding: "8px 12px",
@@ -1165,7 +990,14 @@ function StudentProfile() {
                         onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "transparent"}
                       >
                         <span>{suggestion}</span>
-                        <span style={{ fontSize: "11px", color: "#2563eb", background: "rgba(37, 99, 235, 0.08)", padding: "2px 6px", borderRadius: "10px" }}>
+                        <span 
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleAddSkill(null, suggestion);
+                          }}
+                          style={{ fontSize: "11px", color: "#2563eb", background: "rgba(37, 99, 235, 0.08)", padding: "2px 6px", borderRadius: "10px" }}
+                        >
                           + Add
                         </span>
                       </div>
@@ -1173,7 +1005,7 @@ function StudentProfile() {
                   </div>
                 )}
               </div>
-              <Button type="button" onClick={handleAddSkill} style={{ marginLeft: "8px" }}>
+              <Button type="button" onClick={() => handleAddSkill(null)} disabled={!newSkill.trim() || skills.length >= MAX_SKILLS} style={{ marginLeft: "8px" }}>
                 <Plus size={18} />
               </Button>
             </div>
@@ -1215,8 +1047,10 @@ function StudentProfile() {
               <textarea
                 value={rawInputText}
                 onChange={(e) => setRawInputText(e.target.value)}
+                onFocus={(e) => e.target.select()}
                 placeholder="I want to learn machine learning and web development. I am passionate about Python, Node.js and building full-stack applications..."
                 rows={5}
+                maxLength={2000}
                 style={{
                   width: "100%",
                   padding: "12px",

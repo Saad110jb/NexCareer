@@ -138,8 +138,10 @@ export default function CounselorLogin() {
                     placeholder="advisor@nu.edu.pk"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    onFocus={(e) => e.target.select()}
                     required
                     disabled={loading}
+                    maxLength={100}
                   />
                 </div>
               </div>
@@ -157,8 +159,11 @@ export default function CounselorLogin() {
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    onFocus={(e) => e.target.select()}
                     required
                     disabled={loading}
+                    minLength={8}
+                    maxLength={64}
                   />
                   <button type="button" className="cl-eye" onClick={() => setShowPass(!showPass)} tabIndex={-1}>
                     {showPass ? <EyeOff size={15} /> : <Eye size={15} />}

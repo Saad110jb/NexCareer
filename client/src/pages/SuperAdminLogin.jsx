@@ -194,8 +194,10 @@ export default function SuperAdminLogin() {
                     placeholder="superadmin@institution.edu.pk"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    onFocus={(e) => e.target.select()}
                     required
                     disabled={loading}
+                    maxLength={100}
                   />
                 </div>
               </div>
@@ -211,8 +213,11 @@ export default function SuperAdminLogin() {
                     placeholder="••••••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    onFocus={(e) => e.target.select()}
                     required
                     disabled={loading}
+                    minLength={8}
+                    maxLength={64}
                   />
                   <button type="button" className="sa-eye" onClick={() => setShowPass(!showPass)} tabIndex={-1}>
                     {showPass ? <EyeOff size={14} /> : <Eye size={14} />}

@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useMemo, useState } from "react";
+import React, { createContext, useContext, useMemo, useState, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
+import { Toaster } from "react-hot-toast";
 import { api } from "./services/api";
 
 import PortalSelector from "./pages/PortalSelector";
@@ -66,8 +67,7 @@ export default function App() {
       },
       register: async (name, email, password, role) => {
         const data = await api.auth.register(name, email, password, role);
-        setRoleState(data.role);
-        navigate("/", { replace: true });
+        // Do not auto-login; account is pending approval
         return data;
       },
       loginAs: (role) => {
@@ -85,8 +85,17 @@ export default function App() {
     };
   }, [roleState, navigate]);
 
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      auth.logout();
+    };
+    window.addEventListener("nexcareer_unauthorized", handleUnauthorized);
+    return () => window.removeEventListener("nexcareer_unauthorized", handleUnauthorized);
+  }, [auth]);
+
   return (
     <AuthCtx.Provider value={auth}>
+      <Toaster position="top-right" />
       <AnimatePresence mode="wait">
         <Routes location={location} key={location.pathname}>
           {/* Root redirect */}

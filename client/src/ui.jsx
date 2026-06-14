@@ -9,6 +9,25 @@ export function cx(...arr) {
   return arr.filter(Boolean).join(" ");
 }
 
+export function Spinner({ size = 24, className = "" }) {
+  return (
+    <Loader
+      size={size}
+      className={cx("spinner", className)}
+      style={{ animation: "spin 1s linear infinite" }}
+    />
+  );
+}
+
+export function Skeleton({ className = "", width, height, style }) {
+  return (
+    <div
+      className={cx("skeleton", className)}
+      style={{ width, height, ...style }}
+    />
+  );
+}
+
 export function Card({ className = "", children }) {
   return <div className={cx("card", className)}>{children}</div>;
 }

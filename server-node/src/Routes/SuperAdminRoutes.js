@@ -63,5 +63,8 @@ router.post("/security/rotate-keys", verifyToken, superadminOnly, SuperAdminCont
 router.get("/security/locked-users", verifyToken, superadminOnly, SuperAdminController.getLockedUsers);
 router.get("/security/head-admins", verifyToken, superadminOnly, SuperAdminController.getHeadAdmins);
 router.delete("/security/head-admins/:id", verifyToken, superadminOnly, SuperAdminController.deleteHeadAdmin);
+router.get("/security/pending-admins", verifyToken, superadminOnly, SuperAdminController.getPendingAdmins);
+router.put("/security/approve-admin/:id", verifyToken, superadminOnly, SuperAdminController.approveAdmin);
+router.delete("/security/reject-admin/:id", verifyToken, superadminOnly, SuperAdminController.rejectAdmin);
 
 module.exports = router;

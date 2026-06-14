@@ -627,7 +627,7 @@ const AdminController = {
 
   getPendingUsers: async (req, res) => {
     try {
-      const users = await User.find({ isApproved: false, role: { $ne: "SUPER_ADMIN" } }).sort({ createdAt: -1 });
+      const users = await User.find({ isApproved: false, role: { $in: ["STUDENT", "COUNSELOR"] } }).sort({ createdAt: -1 });
       res.status(200).json(users);
     } catch (error) {
       res.status(500).json({ message: "Error fetching pending users: " + error.message });
@@ -782,10 +782,13 @@ const AdminController = {
       const Admin = require("../models/Admin");
 
       // 1. Validation phase
+      const validRows = [];
+      let skippedCount = 0;
+
       for (const row of jsonArray) {
-        const name = row.name || row.fullName;
-        const email = row.email;
-        const role = row.role || req.body.role;
+        const name = row.name || row.Name || row.fullName || row.FullName;
+        const email = row.email || row.Email;
+        const role = row.role || row.Role || req.body.role;
 
         if (!name || !email || !role) {
           return res.status(400).json({ message: "Name, email, and role are required for all CSV rows." });
@@ -811,20 +814,26 @@ const AdminController = {
           }
         }
 
-        // Uniqueness check
+        // Uniqueness check: skip if exists instead of throwing
         const userExists = await User.findOne({ email: emailLower });
         if (userExists) {
-          return res.status(400).json({ message: `User with email ${emailLower} already exists.` });
+          skippedCount++;
+          continue;
         }
+
+        validRows.push({
+          row,
+          name: name.trim(),
+          emailLower,
+          roleUpper,
+          isHeadAdminVal: row.isHeadAdmin === true || row.isHeadAdmin === "true"
+        });
       }
 
       // 2. Creation phase
       const importedUsers = [];
-      for (const row of jsonArray) {
-        const name = (row.name || row.fullName).trim();
-        const emailLower = row.email.toLowerCase().trim();
-        const roleUpper = (row.role || req.body.role || "").toUpperCase().trim();
-        const isHeadAdminVal = row.isHeadAdmin === true || row.isHeadAdmin === "true";
+      for (const validData of validRows) {
+        const { row, name, emailLower, roleUpper, isHeadAdminVal } = validData;
 
         let tempPassword;
         if (roleUpper === "STUDENT" || roleUpper === "COUNSELOR") {
@@ -886,7 +895,7 @@ const AdminController = {
       }
 
       res.status(201).json({
-        message: `Successfully imported ${importedUsers.length} users.`,
+        message: `Import complete. ${importedUsers.length} users imported, ${skippedCount} skipped (already exist).`,
         users: importedUsers.map(u => ({ id: u._id, fullName: u.fullName, email: u.email, role: u.role }))
       });
     } catch (error) {
@@ -903,13 +912,26 @@ const AdminController = {
         return res.status(404).json({ message: "User not found." });
       }
 
-      // Block approving a SUPER_ADMIN
-      if (user.role === "SUPER_ADMIN") {
-        return res.status(403).json({ message: "Forbidden: Superadmin accounts cannot be approved." });
+      // Admin can only approve Student or Counselor
+      if (user.role === "SUPER_ADMIN" || user.role === "ADMIN") {
+        return res.status(403).json({ message: "Forbidden: You are only authorized to approve Students and Counselors." });
       }
 
       user.isApproved = true;
       await user.save({ validateBeforeSave: false });
+
+      // Dispatch activation notification
+      try {
+        const Notification = require("../models/Notification");
+        await Notification.create({
+          recipient: user._id,
+          type: "SYSTEM_UPDATE",
+          message: "Your account registration has been approved. Welcome to NexCareer!",
+          priority: "HIGH"
+        });
+      } catch (err) {
+        console.error("Failed to send approval notification:", err);
+      }
 
       // Stub activation notification email
       console.log(`[Email Stub] Account activation notification sent to ${user.email}`);

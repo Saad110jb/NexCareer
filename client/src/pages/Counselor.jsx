@@ -76,6 +76,16 @@ function CounselorMonitoring() {
   ];
 
   const [drawer, setDrawer] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const filteredCohort = cohort.filter((s) => {
+    const q = searchQuery.toLowerCase();
+    return (
+      s.name.toLowerCase().includes(q) ||
+      s.studentId.toLowerCase().includes(q) ||
+      s.major.toLowerCase().includes(q)
+    );
+  });
 
   return (
     <>
@@ -121,7 +131,14 @@ function CounselorMonitoring() {
             <div className="muted">Showing {cohort.length} students in your advising roster.</div>
           </div>
           <div className="tableTools">
-            <input className="tableSearch" placeholder="Name, ID, or Major..." />
+            <input 
+              className="tableSearch" 
+              placeholder="Name, ID, or Major..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              maxLength={100}
+            />
             <Button variant="outline">Filter</Button>
           </div>
         </div>
@@ -131,8 +148,11 @@ function CounselorMonitoring() {
             <div>Student</div><div>Tracked Major</div><div>Alignment</div><div>Recent Activity</div><div>Status</div><div>Actions</div>
           </div>
 
-          {cohort.map((s) => (
-            <button key={s.studentId} className="tr row" onClick={() => setDrawer(s)} type="button">
+          {filteredCohort.length === 0 ? (
+            <div className="tr row"><div className="muted" style={{ padding: "12px 0" }}>No students found matching your search.</div></div>
+          ) : (
+            filteredCohort.map((s) => (
+              <button key={s.studentId} className="tr row" onClick={() => setDrawer(s)} type="button">
               <div>
                 <div className="b">{s.name}</div>
                 <div className="muted tiny">{s.studentId}</div>
@@ -149,7 +169,8 @@ function CounselorMonitoring() {
               <div><Chip tone={s.tone}>{s.status}</Chip></div>
               <div className="muted">⋮</div>
             </button>
-          ))}
+            ))
+          )}
         </div>
       </Card>
 
@@ -232,7 +253,18 @@ function StudentDrawer({ open, student, onClose }) {
             <Card className="cardPad mt16">
               <div className="cardTitle">Mentorship Logs</div>
               <div className="muted mt8">Write notes (mock). Wire to API later.</div>
-              <div className="rte mt12" contentEditable suppressContentEditableWarning>
+              <div 
+                className="rte mt12" 
+                contentEditable 
+                suppressContentEditableWarning
+                onFocus={(e) => {
+                  const range = document.createRange();
+                  range.selectNodeContents(e.target);
+                  const sel = window.getSelection();
+                  sel.removeAllRanges();
+                  sel.addRange(range);
+                }}
+              >
                 Add mentorship notes here...
               </div>
               <div className="rowBetween mt12">
@@ -257,7 +289,18 @@ function CounselorLogs() {
 
       <Card className="cardPad">
         <div className="cardTitle">Log Editor</div>
-        <div className="rte mt12" contentEditable suppressContentEditableWarning>
+        <div 
+          className="rte mt12" 
+          contentEditable 
+          suppressContentEditableWarning
+          onFocus={(e) => {
+            const range = document.createRange();
+            range.selectNodeContents(e.target);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }}
+        >
           Today we discussed roadmap alignment and next actions...
         </div>
         <div className="rowBetween mt12">
