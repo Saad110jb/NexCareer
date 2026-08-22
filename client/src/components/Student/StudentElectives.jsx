@@ -25,10 +25,16 @@ export default function StudentElectives() {
   }, []);
 
   const displayElectives = dbElectives.map(c => {
-    let matchScore = 7.5 + (Math.random() * 2);
+    let hash = 0;
+    const str = c.courseCode || c.title || "";
+    for (let i = 0; i < str.length; i++) {
+      hash = (hash << 5) - hash + str.charCodeAt(i);
+      hash |= 0;
+    }
+    let baseScore = 8.0 + (Math.abs(hash) % 15) / 10;
     const hasMatch = c.interestTags?.some(t => archetype.keywords.includes(t.name.toLowerCase()));
-    if (hasMatch) matchScore += 0.4;
-    if (matchScore > 9.9) matchScore = 9.9;
+    if (hasMatch) baseScore += 0.4;
+    if (baseScore > 9.9) baseScore = 9.9;
 
     return {
       _id: c._id,
@@ -37,7 +43,7 @@ export default function StudentElectives() {
       meta: `${c.creditHours || 3} Credits • ${c.domains?.map(d => d.name).join(", ") || ""}`,
       tags: c.interestTags?.map(t => t.name) || [],
       status: c.status || "Offered",
-      match: matchScore.toFixed(1),
+      match: baseScore.toFixed(1),
       danger: c.status === "Seats Full" || c.status === "Waitlist",
       action: (c.status === "Seats Full" || c.status === "Waitlist") ? "Join Waitlist" : "Enroll Now",
     };

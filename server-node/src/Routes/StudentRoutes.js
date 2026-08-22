@@ -38,6 +38,9 @@ router.post(
 // Trigger Skill Gap Analysis (SRS 3.2.6)
 router.get("/intelligence/skill-gap", StudentController.generateSkillGapReport);
 
+// Trigger XGBoost Career Path Prediction (UC-03)
+router.post("/intelligence/predict-career", StudentController.predictCareerPaths);
+
 // Sync/Refresh Recommendations (UC-03)
 router.get("/intelligence/sync-recommendations", StudentController.refreshRecommendations);
 

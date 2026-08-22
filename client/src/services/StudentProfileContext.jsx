@@ -60,6 +60,49 @@ const CAREER_ARCHETYPES = {
     ],
   },
 
+  ai_engineer: {
+    keywords: [
+      "ai", "artificial intelligence", "machine learning", "ml", "nlp", "natural language processing",
+      "llms", "rag", "pytorch", "tensorflow", "opencv", "yolo", "chromadb", "retrieval-augmented",
+      "generation", "deep learning", "vector", "neural networks", "models"
+    ],
+    label: "AI & ML Engineer",
+    matches: [
+      { title: "AI & ML Engineer", sub: "High alignment with model training, LLMs & PyTorch skills.", match: 98, tag: "Top Match" },
+      { title: "NLP Specialist", sub: "Strong foundation in Transformers, RAG & Vector Search.", match: 92 },
+      { title: "Computer Vision Engineer", sub: "Growing potential in OpenCV, YOLO & Deep Learning.", match: 86, cta: "Explore" },
+    ],
+    radar: {
+      labels: ["PyTorch/TensorFlow", "LLMs & RAG", "Computer Vision", "NLP & Transformers", "Vector DBs"],
+      market: [92, 90, 85, 88, 80],
+      yours: [82, 85, 78, 80, 72],
+    },
+    radarTitle: "AI & ML Engineer Role Analysis",
+    actionBrief: "Your strongest alignment is in AI & Natural Language Processing. Building a RAG pipeline with Vector Search elevates your score to 99%.",
+    actionItems: [
+      { title: "Deploy RAG Pipeline", sub: "FastAPI + ChromaDB + PyTorch • 2–3 hours" },
+      { title: "Fine-tune LLM Model", sub: "Hugging Face Transformers study path." },
+    ],
+    electives: [
+      {
+        code: "CSE-848", title: "Generative AI and Applications",
+        meta: "3 Credits • Artificial Intelligence, NLP",
+        tags: ["tokenization", "RAG", "PyTorch"],
+        status: "Offered", match: 9.8, action: "Enroll Now",
+      },
+      {
+        code: "CS-470", title: "Natural Language Processing",
+        meta: "3 Credits • Spring",
+        tags: ["NLP", "Transformers", "BERT"],
+        status: "Offered", match: 9.2, action: "Enroll Now",
+      },
+    ],
+    careerGoal: "AI & ML Engineer",
+    assessmentTags: [
+      "Natural Language Processing", "Machine Learning", "PyTorch", "TensorFlow", "Deep Learning"
+    ],
+  },
+
   data_science: {
     keywords: [
       "data", "machine learning", "ml", "ai", "artificial intelligence",

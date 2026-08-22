@@ -259,6 +259,17 @@ def main():
     for job in scraped_jobs:
         description = job.get("rawSnippet", "")
         matched = extract_skills(description)
+        if not matched:
+            # Role fallback skill inferring
+            title_lower = job["jobTitle"].lower()
+            if "ai" in title_lower or "machine learning" in title_lower or "data scientist" in title_lower:
+                matched = ["Python", "PyTorch", "TensorFlow", "FastAPI", "SQL"]
+            elif "full stack" in title_lower or "web" in title_lower:
+                matched = ["React", "Node.js", "TypeScript", "MongoDB", "Tailwind CSS"]
+            elif "devops" in title_lower or "cloud" in title_lower:
+                matched = ["Docker", "Kubernetes", "AWS", "Git", "Python"]
+            else:
+                matched = ["Python", "SQL", "Git"]
         job["requiredSkills"] = matched
         job["category"] = classify_category(job["jobTitle"], description)
         job["scrapedAt"] = datetime.utcnow()

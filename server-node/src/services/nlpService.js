@@ -42,7 +42,11 @@ const stopWords = new Set([
   "want", "like", "love", "would", "really", "hope", "aim", "wish", "passionate",
   "about", "enjoy", "doing", "know", "study", "studying", "focusing", "focus", "work", "working",
   "projects", "project", "experience", "experiences", "skills", "skill", "etc", "career", "job",
-  "goals", "goal", "student", "am", "trying", "to", "get", "into", "highly", "interested", "mostly"
+  "goals", "goal", "student", "am", "trying", "to", "get", "into", "highly", "interested", "mostly",
+  "specialize", "specializing", "architecting", "responsive", "applications", "backed", "scalable",
+  "built", "experienced", "training", "integrating", "models", "alongside", "modern", "workflows",
+  "involving", "vector", "databases", "end-to-end", "product", "schema", "design", "real-time",
+  "event", "handling", "automated", "workflow", "pipelines", "deployment", "using", "applied", "intelligent"
 ]);
 
 /**
@@ -81,7 +85,7 @@ function extractInterests(inputText) {
 
     // Clean word and verify it's not a stop word or trivial token
     const word = token.trim();
-    if (word && word.length > 1 && !stopWords.has(word)) {
+    if (word && word.length > 2 && !stopWords.has(word) && !/^(built|using|backed|alongside|involving|modern|applied|experienced|passionate|specialize|architecting|intelligent)$/i.test(word)) {
       uniqueInterests.add(word);
     }
   }
