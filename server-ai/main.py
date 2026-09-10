@@ -15,7 +15,16 @@ app = FastAPI(
 )
 
 # ── 1. Load Trained Artifacts ──────────────────────────────────────────────────
-MODEL_FILE = os.path.join(os.path.dirname(__file__), "venv", "nexcareer_cs_xgb_pipeline.joblib")
+BASE_DIR = os.path.dirname(__file__)
+
+# Helper path selector: check models/ first, then fallback to venv/
+def get_artifact_path(*subpaths):
+    models_path = os.path.join(BASE_DIR, "models", *subpaths)
+    if os.path.exists(models_path):
+        return models_path
+    return os.path.join(BASE_DIR, "venv", *subpaths)
+
+MODEL_FILE = get_artifact_path("nexcareer_cs_xgb_pipeline.joblib")
 
 xgb_model = None
 scaler = None
@@ -31,14 +40,14 @@ if os.path.exists(MODEL_FILE):
         tfidf = pipeline_dict.get("tfidf")
         label_encoder = pipeline_dict.get("label_encoder")
         feature_columns = pipeline_dict.get("feature_columns", [])
-        print(f" Successfully loaded XGBoost pipeline with {len(feature_columns)} features and classes: {list(getattr(label_encoder, 'classes_', []))}")
+        print(f" Successfully loaded XGBoost pipeline from {MODEL_FILE} with {len(feature_columns)} features and classes: {list(getattr(label_encoder, 'classes_', []))}")
     except Exception as e:
         print(f" Error loading XGBoost model pipeline: {e}")
 else:
     print(f" Warning: Model file not found at {MODEL_FILE}")
 
 # Initialize Custom Fine-Tuned SBERT Model
-CUSTOM_SBERT_PATH = os.path.join(os.path.dirname(__file__), "venv")
+CUSTOM_SBERT_PATH = get_artifact_path()
 
 if os.path.exists(os.path.join(CUSTOM_SBERT_PATH, "model.safetensors")):
     print(f"Loading custom fine-tuned SBERT model weights from {CUSTOM_SBERT_PATH}...")
@@ -50,7 +59,7 @@ else:
     print(" Fallback SBERT model loaded successfully.")
 
 # Initialize LoRA Fine-Tuned Chat Model (Qwen2.5 + LoRA)
-LORA_PATH = os.path.join(os.path.dirname(__file__), "venv", "Lora")
+LORA_PATH = get_artifact_path("Lora")
 lora_model = None
 lora_tokenizer = None
 
