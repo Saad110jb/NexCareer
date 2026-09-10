@@ -27,9 +27,10 @@ async function request(endpoint, options = {}, retries = 1) {
   };
 
   try {
-    // 10 second timeout for enterprise resiliency
+    // Custom timeout support (default 15s for API, custom for LLM generation)
+    const timeoutMs = options.timeout || 15000;
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     config.signal = controller.signal;
 
     const response = await fetch(`${BASE_URL}${endpoint}`, config);
@@ -196,6 +197,20 @@ export const api = {
         body: JSON.stringify({ _challengeToken, code }),
       });
     },
+
+    /**
+     * Chat with the NexAI Guide mentor powered by LoRA fine-tuned model.
+     * @param {string} message - User query text
+     * @param {string} careerGoal - Target career path
+     * @param {string[]} skillGaps - Identified skill gaps
+     */
+    chat: async (message, careerGoal, skillGaps = []) => {
+      return await request("/assessment/chat", {
+        method: "POST",
+        body: JSON.stringify({ message, careerGoal, skillGaps }),
+        timeout: 120000,
+      });
+    },
   },
   admin: {
     courses: {
@@ -217,6 +232,38 @@ export const api = {
       },
       delete: async (id) => {
         return await request(`/v1/admin/courses/${id}`, { method: "DELETE" });
+      },
+      enroll: async (courseId) => {
+        return await request("/v1/admin/enroll", {
+          method: "POST",
+          body: JSON.stringify({ courseId }),
+        });
+      },
+      withdraw: async (courseId) => {
+        return await request("/v1/admin/withdraw", {
+          method: "POST",
+          body: JSON.stringify({ courseId }),
+        });
+      },
+      enrollmentAnalytics: async () => {
+        return await request("/v1/admin/enrollment-analytics", { method: "GET" });
+      },
+      updateCapacity: async (courseId, data) => {
+        return await request(`/v1/admin/courses/${courseId}/capacity`, {
+          method: "PUT",
+          body: JSON.stringify(data),
+        });
+      },
+    },
+    policy: {
+      get: async () => {
+        return await request("/v1/admin/policy", { method: "GET" });
+      },
+      update: async (data) => {
+        return await request("/v1/admin/policy", {
+          method: "PUT",
+          body: JSON.stringify(data),
+        });
       },
     },
     domains: {
@@ -481,6 +528,12 @@ export const api = {
     markAllAsRead: async () => {
       return await request("/notifications/read-all", {
         method: "POST",
+      });
+    },
+    broadcast: async (data) => {
+      return await request("/notifications/broadcast", {
+        method: "POST",
+        body: JSON.stringify(data),
       });
     }
   }

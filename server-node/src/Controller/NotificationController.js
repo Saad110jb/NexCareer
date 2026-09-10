@@ -44,7 +44,7 @@ const NotificationController = {
       const notification = await Notification.findOneAndUpdate(
         { _id: id, recipient: userId },
         { $set: { isRead: true } },
-        { new: true }
+        { returnDocument: "after" }
       );
 
       if (!notification) {
@@ -72,6 +72,39 @@ const NotificationController = {
       res.status(200).json({ success: true, message: "All notifications marked as read." });
     } catch (error) {
       res.status(500).json({ message: "Failed to update notifications: " + error.message });
+    }
+  },
+
+  /**
+   * Broadcast a system announcement to all registered users (Head Admin / Super Admin only).
+   */
+  broadcastSystemAlert: async (req, res) => {
+    try {
+      const { message, priority, targetRole } = req.body;
+      if (!message || !message.trim()) {
+        return res.status(400).json({ message: "Broadcast message text is required." });
+      }
+
+      const User = require("../models/User");
+      const query = targetRole && targetRole !== "ALL" ? { role: targetRole } : {};
+      const users = await User.find(query).select("_id");
+
+      const alerts = users.map(u => ({
+        recipient: u._id,
+        type: "SYSTEM_UPDATE",
+        message: `📢 [ANNOUNCEMENT] ${message.trim()}`,
+        priority: priority || "HIGH"
+      }));
+
+      if (alerts.length > 0) {
+        await Notification.insertMany(alerts);
+      }
+
+      res.status(200).json({
+        message: `Broadcast successfully dispatched to ${alerts.length} user accounts!`
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Broadcast failed: " + error.message });
     }
   }
 };

@@ -21,4 +21,11 @@ router.post("/generate", AssessmentLabController.generate);
  */
 router.post("/evaluate", AssessmentLabController.evaluate);
 
+/**
+ * POST /api/assessment/chat
+ * Body: { message: string, careerGoal?: string, skillGaps?: string[] }
+ * Queries the LoRA fine-tuned chat model on python server.
+ */
+router.post("/chat", AssessmentLabController.chat);
+
 module.exports = router;

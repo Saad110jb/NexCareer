@@ -138,6 +138,43 @@ const AssessmentLabController = {
       return res.status(503).json({ message: friendlyError(err, "evaluate") });
     }
   },
+
+  /**
+   * POST /api/assessment/chat
+   * Body: { message: string, careerGoal?: string, skillGaps?: string[] }
+   *
+   * Connects to the LoRA fine-tuned chat model on Python FastAPI engine (port 8000).
+   */
+  chat: async (req, res) => {
+    try {
+      const { message, careerGoal, skillGaps } = req.body;
+      if (!message || !message.trim()) {
+        return res.status(400).json({ message: "Please enter a message for NexAI Guide." });
+      }
+
+      const axios = require("axios");
+      try {
+        const aiRes = await axios.post("http://127.0.0.1:8000/api/chat", {
+          message,
+          careerGoal: careerGoal || "AI & ML Engineer",
+          skillGaps: skillGaps || []
+        }, { timeout: 120000 });
+
+        if (aiRes.data && aiRes.data.reply) {
+          return res.status(200).json({ reply: aiRes.data.reply });
+        }
+      } catch (aiErr) {
+        console.warn("[AssessmentLab] FastAPI chat call failed or timed out, returning fallback:", aiErr.message);
+      }
+
+      // Contextual fallback response
+      return res.status(200).json({
+        reply: `As an aspiring ${careerGoal || "Software Engineer"}, focusing on hands-on project implementations and bridging identified skill gaps will give you the strongest growth leverage.`
+      });
+    } catch (err) {
+      res.status(500).json({ message: err.message });
+    }
+  }
 };
 
 module.exports = AssessmentLabController;

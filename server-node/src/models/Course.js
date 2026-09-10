@@ -77,6 +77,44 @@ const courseSchema = new mongoose.Schema({
     default: "Offered" 
   },
 
+  // --- Enrollment, Waitlist & Gating Controls ---
+  maxCapacity: {
+    type: Number,
+    default: 50
+  },
+  enrolledCount: {
+    type: Number,
+    default: 0
+  },
+  minCgpa: {
+    type: Number,
+    default: 2.0
+  },
+  prerequisiteCourses: [{
+    type: String,
+    trim: true
+  }],
+  enrolledStudents: [{
+    studentId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    studentName: { type: String },
+    studentEmail: { type: String },
+    enrolledAt: { type: Date, default: Date.now }
+  }],
+  waitlistStudents: [{
+    studentId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    studentName: { type: String },
+    studentEmail: { type: String },
+    requestedAt: { type: Date, default: Date.now }
+  }],
+  capacityOverrideLogs: [{
+    adminId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    adminName: { type: String },
+    previousCapacity: { type: Number },
+    newCapacity: { type: Number },
+    reason: { type: String },
+    timestamp: { type: Date, default: Date.now }
+  }],
+
   // --- Governance & Audit ---
   /**
    * Tracks which Admin or Super Admin last updated the syllabus or status[cite: 392, 419].

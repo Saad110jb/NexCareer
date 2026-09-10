@@ -1,8 +1,8 @@
 const express = require("express");
 const router = express.Router();
 const AdminController = require("../Controller/AdminController");
-const { verifyToken, adminOnly } = require("../Middleware/authMiddleware");
-const { authorizeRoles } = require("../Middleware/roleMiddleware");
+const { verifyToken, adminOnly, headAdminOnly } = require("../Middleware/authMiddleware");
+const { authorizeRoles, checkPermission } = require("../Middleware/roleMiddleware");
 const upload = require("../Middleware/uploadMiddleware");
 const { validateUniversityEmail } = require("../Middleware/domainMiddleware");
 /**
@@ -25,6 +25,7 @@ router.post(
   "/courses",
   verifyToken,
   authorizeRoles(["ADMIN"]),
+  checkPermission("canManageCourses"),
   upload.single("syllabus"), // Ensure key name 'syllabus' is used in Postman
   AdminController.addCourse
 );
@@ -34,6 +35,7 @@ router.put(
   "/courses/:courseId",
   verifyToken,
   authorizeRoles(["ADMIN"]),
+  checkPermission("canManageCourses"),
   upload.single("syllabus"), // Support syllabus re-upload/update
   AdminController.updateCourse
 );
@@ -43,6 +45,7 @@ router.delete(
   "/courses/:courseId",
   verifyToken,
   authorizeRoles(["ADMIN"]),
+  checkPermission("canManageCourses"),
   AdminController.deleteCourse
 );
 
@@ -196,6 +199,46 @@ router.put(
   verifyToken,
   adminOnly,
   AdminController.updateUser
+);
+
+// --- Enrollment & Capacity System ---
+router.post(
+  "/enroll",
+  verifyToken,
+  AdminController.requestEnrollment
+);
+
+router.post(
+  "/withdraw",
+  verifyToken,
+  AdminController.withdrawEnrollment
+);
+
+router.get(
+  "/enrollment-analytics",
+  verifyToken,
+  AdminController.getEnrollmentAnalytics
+);
+
+router.put(
+  "/courses/:courseId/capacity",
+  verifyToken,
+  headAdminOnly,
+  AdminController.updateCourseCapacity
+);
+
+// --- Policy Governance Routes ---
+router.get(
+  "/policy",
+  verifyToken,
+  AdminController.getPolicy
+);
+
+router.put(
+  "/policy",
+  verifyToken,
+  headAdminOnly,
+  AdminController.updatePolicy
 );
 
 module.exports = router;

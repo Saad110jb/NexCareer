@@ -37,10 +37,45 @@ if os.path.exists(MODEL_FILE):
 else:
     print(f" Warning: Model file not found at {MODEL_FILE}")
 
-# Initialize SBERT model (cached locally)
-print("Loading SBERT model (all-MiniLM-L6-v2)...")
-sbert_model = SentenceTransformer('all-MiniLM-L6-v2')
-print(" SBERT model loaded successfully.")
+# Initialize Custom Fine-Tuned SBERT Model
+CUSTOM_SBERT_PATH = os.path.join(os.path.dirname(__file__), "venv")
+
+if os.path.exists(os.path.join(CUSTOM_SBERT_PATH, "model.safetensors")):
+    print(f"Loading custom fine-tuned SBERT model weights from {CUSTOM_SBERT_PATH}...")
+    sbert_model = SentenceTransformer(CUSTOM_SBERT_PATH)
+    print(" Custom fine-tuned SBERT model loaded successfully!")
+else:
+    print("Loading fallback pre-trained SBERT model (all-MiniLM-L6-v2)...")
+    sbert_model = SentenceTransformer('all-MiniLM-L6-v2')
+    print(" Fallback SBERT model loaded successfully.")
+
+# Initialize LoRA Fine-Tuned Chat Model (Qwen2.5 + LoRA)
+LORA_PATH = os.path.join(os.path.dirname(__file__), "venv", "Lora")
+lora_model = None
+lora_tokenizer = None
+
+if os.path.exists(LORA_PATH):
+    try:
+        from peft import PeftModel
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        import torch
+        torch.set_num_threads(os.cpu_count() or 4)
+
+        print(f"Loading Qwen2.5-1.5B base model & LoRA adapter weights from {LORA_PATH}...")
+        base_model_name = "Qwen/Qwen2.5-1.5B-Instruct"
+        lora_tokenizer = AutoTokenizer.from_pretrained(LORA_PATH)
+        
+        base_model = AutoModelForCausalLM.from_pretrained(
+            base_model_name,
+            torch_dtype=torch.float16,
+            low_cpu_mem_usage=True
+        )
+        lora_model = PeftModel.from_pretrained(base_model, LORA_PATH)
+        if torch.cuda.is_available():
+            lora_model = lora_model.cuda()
+        print(" Custom LoRA Chat Model loaded successfully!")
+    except Exception as e:
+        print(f" Warning: Could not load LoRA model (using rule-based response): {e}")
 
 # ── 2. Pydantic Request Models ─────────────────────────────────────────────────
 class StudentProfileRequest(BaseModel):
@@ -193,6 +228,61 @@ def recommend_electives(req: RecommendationRequest):
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Recommendation error: {str(e)}")
+
+class ChatRequest(BaseModel):
+    message: str
+    careerGoal: Optional[str] = "AI & ML Engineer"
+    skillGaps: Optional[List[str]] = []
+
+@app.post("/api/chat")
+def chat_guide(req: ChatRequest):
+    """
+    Inference endpoint for NexAI Guide Career Mentor Chat using LoRA fine-tuned model
+    """
+    if lora_model is not None and lora_tokenizer is not None:
+        try:
+            import torch
+            system_prompt = f"You are NexAI, an expert AI Career Mentor for computer science students pursuing {req.careerGoal}. Provide actionable, clear guidance in 2-3 sentences."
+            messages = [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": req.message}
+            ]
+            prompt_text = lora_tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+            inputs = lora_tokenizer(prompt_text, return_tensors="pt")
+            if torch.cuda.is_available():
+                inputs = {k: v.cuda() for k, v in inputs.items()}
+
+            print(f"[LoRA Chat] Generating reply for prompt: '{req.message}'...")
+            with torch.no_grad():
+                outputs = lora_model.generate(
+                    **inputs,
+                    max_new_tokens=45,
+                    do_sample=False
+                )
+
+            response_text = lora_tokenizer.decode(outputs[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+            print(f"[LoRA Chat] Generated reply successfully: '{response_text.strip()}'")
+            if response_text.strip():
+                return {"status": "success", "reply": response_text.strip(), "source": "LoRA-Model"}
+        except Exception as e:
+            print(f"LoRA generation error: {e}")
+
+    # Comprehensive intent matching fallback
+    goal = req.careerGoal or "Data Scientist"
+    msg = req.message.lower()
+
+    if any(k in msg for k in ["hi", "hello", "hey", "greetings"]):
+        reply = f"Hello! I am NexAI, your career guide. How can I help you on your path to becoming a {goal} today?"
+    elif any(k in msg for k in ["subject", "study", "course", "elective", "curriculum"]):
+        reply = f"To excel as a {goal}, you should focus on studying these essential subjects:\n1. **Applied Machine Learning & Data Mining**\n2. **Database Management & Distributed Systems (SQL & NoSQL)**\n3. **Probability, Statistics & Linear Algebra**\n4. **Deep Learning & Natural Language Processing**\n5. **Cloud Computing & MLOps**"
+    elif any(k in msg for k in ["project", "portfolio", "idea"]):
+        reply = f"Here are 3 high-impact project ideas for {goal}:\n1. **Customer Churn Predictor**: Train XGBoost on telecom data, evaluate with ROC-AUC, and build a Streamlit dashboard.\n2. **Sentiment Analysis Pipeline**: Scrape reviews, fine-tune BERT on HuggingFace, and serve REST endpoints with FastAPI.\n3. **Automated EDA Tool**: Build a Python app generating dataset summaries, outlier reports, and correlation heatmaps."
+    elif any(k in msg for k in ["learn", "skill", "path", "roadmap", "start", "guide"]):
+        reply = f"Here is the learning roadmap to become a {goal}:\n1. **Programming**: Master Python, Pandas, NumPy.\n2. **Databases**: Practice writing complex SQL queries and JOINs.\n3. **Machine Learning**: Study Scikit-Learn models, model evaluation metrics, and feature engineering.\n4. **MLOps**: Learn Docker containerization and model deployment with FastAPI."
+    else:
+        reply = f"As an aspiring {goal}, focusing on hands-on project implementations and mastering core technical competencies will give you the highest career impact! Ask me about specific project ideas, subjects to study, or learning roadmaps."
+
+    return {"status": "success", "reply": reply, "source": "Fallback"}
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

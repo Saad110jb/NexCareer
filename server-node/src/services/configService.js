@@ -62,7 +62,7 @@ const updateFlags = async (updates) => {
     let config = await SystemConfig.findOneAndUpdate(
       { key: "default" },
       { $set: filteredUpdates },
-      { new: true, upsert: true }
+      { returnDocument: "after", upsert: true }
     );
 
     flagCache = {

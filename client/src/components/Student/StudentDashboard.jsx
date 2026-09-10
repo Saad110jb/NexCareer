@@ -4,7 +4,7 @@ import { Radar } from "react-chartjs-2";
 import { Card, Chip, Button, ProgressRing } from "../../ui";
 import { useStudentProfile } from "../../services/StudentProfileContext";
 
-export default function StudentDashboard() {
+export default function StudentDashboard({ onExploreRole }) {
   const { archetype } = useStudentProfile();
 
   const matches = archetype.matches;
@@ -72,7 +72,12 @@ export default function StudentDashboard() {
 
               <div className="rowBetween mt16">
                 <ProgressRing value={m.match} />
-                <Button variant="outline">{m.cta ?? "View Path"}</Button>
+                <Button 
+                  variant="outline"
+                  onClick={() => onExploreRole && onExploreRole(m.title)}
+                >
+                  {m.cta ?? "View Path"}
+                </Button>
               </div>
             </Card>
           </motion.div>

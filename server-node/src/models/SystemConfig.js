@@ -30,6 +30,23 @@ const systemConfigSchema = new mongoose.Schema({
     type: Number,
     default: 1,
     required: true
+  },
+  maxElectiveCap: {
+    type: Number,
+    default: 2
+  },
+  domainAllowlist: [{
+    type: String,
+    default: ["nu.edu.pk", "fast.edu.pk"]
+  }],
+  rbacRules: {
+    type: Object,
+    default: {
+      STUDENT: { canEnroll: true, canWithdraw: true, maxElectives: 2 },
+      COUNSELOR: { canViewAnalytics: true, canIntervene: true },
+      ADMIN: { canManageCourses: true, canExportRoster: true, canOverrideCapacity: false },
+      HEAD_ADMIN: { canManageCourses: true, canExportRoster: true, canOverrideCapacity: true, canManageUsers: true }
+    }
   }
 }, {
   timestamps: true

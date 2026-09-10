@@ -59,7 +59,7 @@ function AdminUsers() {
 
   // Current user context (determines permission tiers in the UI)
   const [currentUser, setCurrentUser] = useState(null);
-  const isHeadAdmin = currentUser?.isHeadAdmin === true;
+  const isHeadAdmin = currentUser?.isHeadAdmin === true || currentUser?.role === "SUPER_ADMIN";
 
   // Action status feedback
   const [actionError, setActionError] = useState(null);
@@ -70,10 +70,14 @@ function AdminUsers() {
     setLoading(true);
     setError(null);
     try {
-      const activeList = await api.admin.users.active();
-      const pendingList = await api.admin.users.pending();
+      const [activeList, pendingList, selfUser] = await Promise.all([
+        api.admin.users.active(),
+        api.admin.users.pending(),
+        api.auth.getSelf().catch(() => null)
+      ]);
       setActiveUsers(activeList);
       setPendingUsers(pendingList);
+      if (selfUser) setCurrentUser(selfUser);
     } catch (err) {
       setError(err.message || "Failed to load users directory");
     } finally {
@@ -92,6 +96,11 @@ function AdminUsers() {
   };
 
   const handleDownloadCSV = (users, filename) => {
+    if (filename.includes("admin") && !isHeadAdmin) {
+      toast.error("Forbidden: Only Head Admin accounts can export administrative account CSVs.");
+      return;
+    }
+
     let csvContent = "name,email,role,password\n";
     users.forEach(u => {
       const name = u.fullName ? u.fullName.replace(/"/g, '""') : "";
@@ -315,7 +324,7 @@ function AdminUsers() {
                   <div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
                       <h3 style={{ fontSize: "16px", fontWeight: "600", color: "var(--foreground)" }}>Admins Directory ({admins.length})</h3>
-                      {admins.length > 0 && (
+                      {admins.length > 0 && isHeadAdmin && (
                         <Button 
                           onClick={() => handleDownloadCSV(admins, "admins_directory.csv")}
                           style={{ padding: "6px 14px", fontSize: "12px", background: "var(--brand)", color: "white", border: "none" }}
@@ -688,22 +697,227 @@ function AdminUsers() {
 
 
 function AdminPolicy() {
+  const [currentUser, setCurrentUser] = useState(null);
+  const [maxElectiveCap, setMaxElectiveCap] = useState(2);
+  const [domainAllowlist, setDomainAllowlist] = useState(["nu.edu.pk", "fast.edu.pk"]);
+  const [newDomainInput, setNewDomainInput] = useState("");
+  
+  // RBAC Permission Toggles State
+  const [rbacRules, setRbacRules] = useState({
+    STUDENT: { canEnroll: true, canWithdraw: true, maxElectives: 2 },
+    COUNSELOR: { canViewAnalytics: true, canIntervene: true },
+    ADMIN: { canManageCourses: true, canExportRoster: true, canOverrideCapacity: false },
+    HEAD_ADMIN: { canManageCourses: true, canExportRoster: true, canOverrideCapacity: true, canManageUsers: true }
+  });
+
+  const [savingPolicy, setSavingPolicy] = useState(false);
+  const isHeadAdmin = currentUser?.isHeadAdmin === true || currentUser?.role === "SUPER_ADMIN";
+
+  useEffect(() => {
+    api.auth.getSelf()
+      .then(user => setCurrentUser(user))
+      .catch(console.error);
+
+    api.admin.policy.get()
+      .then(data => {
+        if (data.maxElectiveCap) setMaxElectiveCap(data.maxElectiveCap);
+        if (data.domainAllowlist) setDomainAllowlist(data.domainAllowlist);
+        if (data.rbacRules) setRbacRules(data.rbacRules);
+      })
+      .catch(console.error);
+  }, []);
+
+  const handleSavePolicy = async () => {
+    if (!isHeadAdmin) {
+      toast.error("Forbidden: Only Head Admin accounts can modify system policy configuration.");
+      return;
+    }
+
+    setSavingPolicy(true);
+    try {
+      await api.admin.policy.update({
+        maxElectiveCap,
+        domainAllowlist,
+        rbacRules
+      });
+      toast.success("Institutional Governance Policy saved successfully to MongoDB!");
+    } catch (err) {
+      toast.error(err.message || "Failed to save policy.");
+    } finally {
+      setSavingPolicy(false);
+    }
+  };
+
+  const handleAddDomainRule = (e) => {
+    e.preventDefault();
+    if (!newDomainInput.trim()) return;
+    const clean = newDomainInput.trim().replace("@", "");
+    if (!domainAllowlist.includes(clean)) {
+      setDomainAllowlist(prev => [...prev, clean]);
+      toast.success(`Allowed email domain extension "@${clean}" registered.`);
+    }
+    setNewDomainInput("");
+  };
+
+  const handleRemoveDomainRule = (dom) => {
+    setDomainAllowlist(prev => prev.filter(d => d !== dom));
+    toast.success(`Domain extension "@${dom}" removed from allowlist.`);
+  };
+
+  const toggleRbacPermission = (role, permKey) => {
+    if (!isHeadAdmin) {
+      toast.error("Head Admin permission required to modify RBAC policy rules.");
+      return;
+    }
+    setRbacRules(prev => ({
+      ...prev,
+      [role]: {
+        ...prev[role],
+        [permKey]: !prev[role][permKey]
+      }
+    }));
+  };
+
   return (
     <>
-      <div className="pageHeader">
-        <h2 className="h2">Policy</h2>
-        <p className="muted">Access policy templates and audit rules (mock).</p>
-      </div>
-      <Card className="cardPad">
-        <div className="cardTitle">Role Policy</div>
-        <div className="muted mt8">Define capabilities per role (RBAC). Wire to backend later.</div>
-        <div className="tagRow mt12">
-          <Chip tone="info">read</Chip>
-          <Chip tone="info">write</Chip>
-          <Chip tone="neutral">approve</Chip>
-          <Chip tone="neutral">audit</Chip>
+      <div className="pageHeader rowBetween">
+        <div>
+          <h2 className="h2">Institutional Policy & Access Control (RBAC)</h2>
+          <p className="muted">Configure role-based permission matrices, university email allowlists, and semester allotment caps.</p>
         </div>
-      </Card>
+        <Button onClick={handleSavePolicy} style={{ background: "#166534" }} disabled={!isHeadAdmin || savingPolicy}>
+          {savingPolicy ? "Saving Policy..." : "💾 Save Policy Configuration"}
+        </Button>
+      </div>
+
+      <div className="gridMain">
+        {/* Left Column: Interactive RBAC Matrix */}
+        <Card className="cardPad stack">
+          <div className="cardTitle" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span>Role-Based Access Control Matrix (RBAC)</span>
+            {!isHeadAdmin && <Chip tone="warning">Read-Only View</Chip>}
+          </div>
+          <div className="muted">Configure functional capabilities and authority tiers per system role.</div>
+          <div className="divider mt8" />
+
+          <div className="table mt12">
+            <div className="tr th" style={{ gridTemplateColumns: "1.2fr 1fr 1.5fr 1fr" }}>
+              <div>Role Tier</div>
+              <div>Scope</div>
+              <div>Capabilities Matrix</div>
+              <div>Head Admin Override</div>
+            </div>
+
+            {/* Student Row */}
+            <div className="tr row" style={{ gridTemplateColumns: "1.2fr 1fr 1.5fr 1fr" }}>
+              <div className="b">STUDENT</div>
+              <div><Chip tone="info">Student Portal</Chip></div>
+              <div>
+                <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", cursor: "pointer" }}>
+                  <input type="checkbox" checked={rbacRules.STUDENT.canEnroll} onChange={() => toggleRbacPermission("STUDENT", "canEnroll")} disabled={!isHeadAdmin} />
+                  Self-Enrollment Active
+                </label>
+                <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", cursor: "pointer", marginTop: "4px" }}>
+                  <input type="checkbox" checked={rbacRules.STUDENT.canWithdraw} onChange={() => toggleRbacPermission("STUDENT", "canWithdraw")} disabled={!isHeadAdmin} />
+                  Self-Withdrawal Active
+                </label>
+              </div>
+              <div className="tiny muted">Restricted to 2 Electives</div>
+            </div>
+
+            {/* Admin Row */}
+            <div className="tr row" style={{ gridTemplateColumns: "1.2fr 1fr 1.5fr 1fr" }}>
+              <div className="b">DEPARTMENT ADMIN</div>
+              <div><Chip tone="neutral">Admin Console</Chip></div>
+              <div>
+                <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", cursor: "pointer" }}>
+                  <input type="checkbox" checked={rbacRules.ADMIN.canManageCourses} onChange={() => toggleRbacPermission("ADMIN", "canManageCourses")} disabled={!isHeadAdmin} />
+                  Manage Courses & Syllabi
+                </label>
+                <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", cursor: "pointer", marginTop: "4px" }}>
+                  <input type="checkbox" checked={rbacRules.ADMIN.canExportRoster} onChange={() => toggleRbacPermission("ADMIN", "canExportRoster")} disabled={!isHeadAdmin} />
+                  Export Roster CSVs
+                </label>
+              </div>
+              <div className="tiny muted" style={{ color: "#dc2626" }}>No Seat Override Power</div>
+            </div>
+
+            {/* Head Admin Row */}
+            <div className="tr row" style={{ gridTemplateColumns: "1.2fr 1fr 1.5fr 1fr" }}>
+              <div className="b" style={{ color: "#0284c7" }}>HEAD ADMIN</div>
+              <div><Chip tone="success">Full Governance</Chip></div>
+              <div>
+                <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", cursor: "pointer" }}>
+                  <input type="checkbox" checked={rbacRules.HEAD_ADMIN.canOverrideCapacity} onChange={() => toggleRbacPermission("HEAD_ADMIN", "canOverrideCapacity")} disabled={!isHeadAdmin} />
+                  Emergency Seat Capacity Overrides
+                </label>
+                <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", cursor: "pointer", marginTop: "4px" }}>
+                  <input type="checkbox" checked={rbacRules.HEAD_ADMIN.canManageUsers} onChange={() => toggleRbacPermission("HEAD_ADMIN", "canManageUsers")} disabled={!isHeadAdmin} />
+                  Approve/Delete User Accounts
+                </label>
+              </div>
+              <div className="tiny b" style={{ color: "#166534" }}>Full System Authority</div>
+            </div>
+          </div>
+        </Card>
+
+        {/* Right Column: Email Domain Allowlist & Semester Allotment Policy */}
+        <div className="stack">
+          {/* Semester Allotment Cap Policy */}
+          <Card className="cardPad stack">
+            <div className="cardTitle">Semester Elective Allotment Cap</div>
+            <div className="muted tiny">Maximum number of elective courses allowed per student per term.</div>
+            <div className="divider mt8" />
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", marginTop: "8px" }}>
+              <input
+                type="number"
+                className="input"
+                style={{ width: "80px", textAlign: "center", padding: "8px", fontWeight: "bold", fontSize: "16px" }}
+                value={maxElectiveCap}
+                onChange={(e) => setMaxElectiveCap(Number(e.target.value))}
+                min={1}
+                max={5}
+                disabled={!isHeadAdmin}
+              />
+              <span className="tiny muted">Electives / Student (Default: 2)</span>
+            </div>
+          </Card>
+
+          {/* Email Domain Allowlist Policy Manager */}
+          <Card className="cardPad stack">
+            <div className="cardTitle">University Email Domain Allowlist</div>
+            <div className="muted tiny">Approved email domain extensions permitted for self-registration.</div>
+            <div className="divider mt8" />
+
+            <form onSubmit={handleAddDomainRule} style={{ display: "flex", gap: "8px", marginTop: "8px" }}>
+              <input
+                className="input"
+                style={{ flex: 1, padding: "8px 12px", fontSize: "13px" }}
+                placeholder="e.g. fast.edu.pk"
+                value={newDomainInput}
+                onChange={(e) => setNewDomainInput(e.target.value)}
+                disabled={!isHeadAdmin}
+              />
+              <Button type="submit" variant="dark" style={{ fontSize: "12px" }} disabled={!isHeadAdmin}>
+                Add Domain
+              </Button>
+            </form>
+
+            <div className="tagRow mt12" style={{ gap: "6px" }}>
+              {domainAllowlist.map(dom => (
+                <Chip key={dom} tone="info" style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                  @{dom}
+                  {isHeadAdmin && (
+                    <span onClick={() => handleRemoveDomainRule(dom)} style={{ cursor: "pointer", marginLeft: "4px", color: "#dc2626" }}>
+                      ✕
+                    </span>
+                  )}
+                </Chip>
+              ))}
+            </div>
+          </Card>
+        </div>
+      </div>
     </>
   );
 }
@@ -743,17 +957,28 @@ function AdminCoursesAndDomains() {
   const [newDomain, setNewDomain] = useState({ name: "", description: "" });
   const [newTag, setNewTag] = useState({ name: "", domain: "", description: "" });
 
+  const [systemPolicy, setSystemPolicy] = useState(null);
+  const [currentUser, setCurrentUser] = useState(null);
+  const isHeadAdmin = currentUser?.isHeadAdmin === true || currentUser?.role === "SUPER_ADMIN";
+  
+  // Dynamic RBAC check: if ADMIN has canManageCourses === false, block course management actions
+  const canManageCourses = isHeadAdmin || (systemPolicy?.rbacRules?.ADMIN?.canManageCourses !== false);
+
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [coursesData, domainsData, tagsData] = await Promise.all([
+      const [coursesData, domainsData, tagsData, policyData, selfUser] = await Promise.all([
         api.admin.courses.list(),
         api.admin.domains.list(),
-        api.admin.tags.list()
+        api.admin.tags.list(),
+        api.admin.policy.get().catch(() => null),
+        api.auth.getSelf().catch(() => null)
       ]);
       setCourses(coursesData);
       setDomains(domainsData);
       setTags(tagsData);
+      if (policyData) setSystemPolicy(policyData);
+      if (selfUser) setCurrentUser(selfUser);
       
       // Auto-set first domain as default in tag creation form if available
       if (domainsData.length > 0 && !newTag.domain) {
@@ -966,10 +1191,20 @@ function AdminCoursesAndDomains() {
           </h2>
           <p className="muted">Configure university academic domains, interest tags, and manage RAG-indexed course syllabi.</p>
         </div>
-        <Button onClick={handleOpenAddModal} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <Plus size={18} /> Add Elective Course
-        </Button>
+        {canManageCourses ? (
+          <Button onClick={handleOpenAddModal} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+            <Plus size={18} /> Add Elective Course
+          </Button>
+        ) : (
+          <Chip tone="warning">🔒 Course Management Disabled by Head Admin Policy</Chip>
+        )}
       </div>
+
+      {!canManageCourses && (
+        <div style={{ padding: "12px 16px", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "12px", color: "#92400e", marginBottom: "16px", fontSize: "13px", fontWeight: "600" }}>
+          🔒 Institutional RBAC Policy Enforcement: Standard Admin accounts currently have `canManageCourses: false`. Course additions, updates, and deletions are disabled per Head Admin policy.
+        </div>
+      )}
 
       {error && (
         <div style={{ padding: "12px", background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", borderRadius: "12px", color: "#b91c1c", marginBottom: "16px", fontSize: "14px" }}>
@@ -1071,11 +1306,14 @@ function AdminCoursesAndDomains() {
                     </div>
                     <div>
                       <Chip tone={
-                        course.status === "Offered" ? "success" : 
-                        course.status === "Seats Full" ? "info" : "danger"
+                        (course.enrolledCount >= (course.maxCapacity || 50) || course.status === "Seats Full") ? "danger" : 
+                        course.status === "Offered" ? "success" : "neutral"
                       }>
-                        {course.status}
+                        {(course.enrolledCount >= (course.maxCapacity || 50) || course.status === "Seats Full") ? "Seats Full" : course.status}
                       </Chip>
+                      <div className="muted tiny" style={{ marginTop: "2px", fontWeight: "500" }}>
+                        {course.enrolledCount || 0}/{course.maxCapacity || 50} Enrolled
+                      </div>
                     </div>
                     <div style={{ display: "flex", gap: "6px" }}>
                       <IconButton onClick={() => handleOpenEditModal(course)} title="Edit course metadata">

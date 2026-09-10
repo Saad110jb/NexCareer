@@ -69,6 +69,20 @@ function StudentInner() {
     </Card>
   );
 
+  const [chatPrompt, setChatPrompt] = useState(null);
+
+  const handleExploreRole = (roleTitle) => {
+    setChatPrompt(`Tell me more about the ${roleTitle} career path, key subjects to study, and required projects.`);
+  };
+
+  const handleEnrollPrompt = (courseTitle, statusText) => {
+    if (statusText === "Seats Full") {
+      setChatPrompt(`The elective ${courseTitle} is currently full (50/50 seats). What alternative projects or online courses should I take to learn these concepts?`);
+    } else {
+      setChatPrompt(`I just enrolled in ${courseTitle}! What foundational topics or prerequisite projects should I work on to prepare for this course?`);
+    }
+  };
+
   return (
     <Shell
       accent="blue"
@@ -78,8 +92,8 @@ function StudentInner() {
       rightPane={current === "dashboard" ? rightPane : null}
     >
       <Page>
-        {current === "dashboard" && <StudentDashboard />}
-        {current === "electives" && <StudentElectives />}
+        {current === "dashboard" && <StudentDashboard onExploreRole={handleExploreRole} />}
+        {current === "electives" && <StudentElectives onEnrollPrompt={handleEnrollPrompt} />}
         {current === "assessment" && <StudentAssessment />}
         {current === "profile" && <StudentProfile />}
 
@@ -91,7 +105,7 @@ function StudentInner() {
           <Button variant="ghost" onClick={() => navigate("/student/profile")}>Profile</Button>
         </div>
 
-        <StudentChat />
+        <StudentChat externalPrompt={chatPrompt} onClearExternalPrompt={() => setChatPrompt(null)} />
       </Page>
     </Shell>
   );
@@ -457,11 +471,49 @@ function StudentAssessment() {
 
 
 
-function StudentChat() {
+function StudentChat({ externalPrompt, onClearExternalPrompt }) {
+  const { archetype } = useStudentProfile();
   const [open, setOpen] = useState(true);
   const [text, setText] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [messages, setMessages] = useState([
+    { sender: "ai", text: "Hi! I am your NexAI Career Guide. Ask me anything about your career path, projects, or electives!" }
+  ]);
 
-  const send = () => setText("");
+  const sendQuery = async (queryText) => {
+    if (!queryText || !queryText.trim() || loading) return;
+
+    const userMsg = queryText.trim();
+    setText("");
+    setOpen(true);
+    setMessages((prev) => [...prev, { sender: "user", text: userMsg }]);
+    setLoading(true);
+
+    try {
+      const data = await api.assessment.chat(userMsg, archetype.careerGoal, archetype.keywords);
+      setMessages((prev) => [...prev, { sender: "ai", text: data.reply || "I'm here to help guide your career path!" }]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        { sender: "ai", text: "Sorry, I ran into a network glitch. Ask again or check your project ideas!" }
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (externalPrompt) {
+      sendQuery(externalPrompt);
+      if (onClearExternalPrompt) onClearExternalPrompt();
+    }
+  }, [externalPrompt]);
+
+  const send = () => sendQuery(text);
+
+  const handleKeyPress = (e) => {
+    if (e.key === "Enter") send();
+  };
 
   return (
     <>
@@ -486,15 +538,41 @@ function StudentChat() {
                 <button className="chatClose" onClick={() => setOpen(false)} aria-label="Close">×</button>
               </div>
 
-              <div className="chatBody">
-                <div className="chatBubble">
-                  Want a project idea to improve your SQL skills in 2 days?
-                </div>
+              <div className="chatBody" style={{ maxHeight: "320px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "10px", padding: "12px" }}>
+                {messages.map((m, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      alignSelf: m.sender === "user" ? "flex-end" : "flex-start",
+                      background: m.sender === "user" ? "linear-gradient(135deg, #2563eb, #1d4ed8)" : "#f1f5f9",
+                      color: m.sender === "user" ? "#ffffff" : "#0f172a",
+                      padding: "10px 14px",
+                      borderRadius: m.sender === "user" ? "14px 14px 2px 14px" : "14px 14px 14px 2px",
+                      maxWidth: "85%",
+                      fontSize: "0.88rem",
+                      lineHeight: "1.4",
+                      boxShadow: "0 2px 4px rgba(0,0,0,0.05)"
+                    }}
+                  >
+                    {m.text}
+                  </div>
+                ))}
+                {loading && (
+                  <div style={{ alignSelf: "flex-start", background: "#f1f5f9", padding: "8px 14px", borderRadius: "12px", fontSize: "0.82rem", color: "#64748b" }}>
+                    🤖 Thinking...
+                  </div>
+                )}
               </div>
 
-              <div className="chatInputRow">
-                <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask about your career path..." />
-                <Button className="iconOnly" onClick={send} aria-label="Send">
+              <div className="chatInputRow" style={{ padding: "8px 12px 12px" }}>
+                <Input
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={handleKeyPress}
+                  placeholder="Ask about your career path..."
+                  disabled={loading}
+                />
+                <Button className="iconOnly" onClick={send} aria-label="Send" disabled={loading}>
                   <Send size={16} />
                 </Button>
               </div>

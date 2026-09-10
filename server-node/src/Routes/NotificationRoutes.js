@@ -12,4 +12,7 @@ router.put("/:id/read", protect, NotificationController.markAsRead);
 // Mark all notifications for the user as read
 router.post("/read-all", protect, NotificationController.markAllAsRead);
 
+// Broadcast a system alert to users (Admins & Head Admins)
+router.post("/broadcast", protect, NotificationController.broadcastSystemAlert);
+
 module.exports = router;

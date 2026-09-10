@@ -1127,6 +1127,321 @@ const AdminController = {
     } catch (error) {
       res.status(500).json({ message: "Error updating user: " + error.message });
     }
+  },
+
+  // ==========================================
+  // 5. ENROLLMENT & CAPACITY SYSTEM
+  // ==========================================
+
+  requestEnrollment: async (req, res) => {
+    try {
+      const { courseId } = req.body;
+      const studentId = req.user.id;
+      const studentName = req.user.fullName || req.user.name || "Student";
+      const studentEmail = req.user.email || "";
+
+      if (!courseId) {
+        return res.status(400).json({ message: "Course ID is required for enrollment." });
+      }
+
+      const course = await Course.findById(courseId);
+      if (!course) {
+        return res.status(404).json({ message: "Course not found." });
+      }
+
+      // Feature 2: CGPA & Prerequisite Gating Check
+      const studentUser = await User.findById(studentId);
+      const studentCgpa = studentUser?.cgpa ?? 3.2;
+      const isExempt = studentUser?.isCgpaExempt === true || req.body.hasDeanExemption === true;
+
+      if (!isExempt && course.minCgpa && studentCgpa < course.minCgpa) {
+        return res.status(400).json({
+          message: `Prerequisite/CGPA Gating Error: Minimum CGPA of ${course.minCgpa} required for ${course.courseCode} (Your CGPA: ${studentCgpa}). Contact Head Admin for a Dean Exemption.`
+        });
+      }
+
+      // Enforce max 2 electives per student allotment limit
+      const studentCourses = await Course.find({
+        "enrolledStudents.studentId": studentId
+      });
+
+      if (studentCourses.length >= 2) {
+        return res.status(400).json({
+          message: "Allotment Limit Reached: Students are allowed a maximum of 2 elective course enrollments per semester."
+        });
+      }
+
+      // Check if student already enrolled in this specific course
+      const alreadyEnrolled = course.enrolledStudents.some(
+        (s) => s.studentId && s.studentId.toString() === studentId.toString()
+      );
+      if (alreadyEnrolled) {
+        return res.status(400).json({ message: "You are already enrolled in this elective." });
+      }
+
+      // Check max capacity limit (default 50)
+      const limit = course.maxCapacity || 50;
+      if (course.enrolledCount >= limit || course.status === "Seats Full") {
+        course.status = "Seats Full";
+        
+        // Auto-add to Waitlist if full
+        const alreadyWaitlisted = course.waitlistStudents.some(
+          (s) => s.studentId && s.studentId.toString() === studentId.toString()
+        );
+        if (!alreadyWaitlisted) {
+          course.waitlistStudents.push({ studentId, studentName, studentEmail, requestedAt: new Date() });
+          await course.save();
+        }
+
+        return res.status(400).json({ 
+          message: `Course Full (${limit}/50 seats). You have been automatically added to the Waitlist!`,
+          status: "Seats Full",
+          waitlisted: true
+        });
+      }
+
+      // Record student enrollment
+      course.enrolledStudents.push({
+        studentId,
+        studentName,
+        studentEmail,
+        enrolledAt: new Date()
+      });
+      course.enrolledCount = course.enrolledStudents.length;
+
+      // Remove from waitlist if enrolled
+      course.waitlistStudents = course.waitlistStudents.filter(
+        (s) => s.studentId && s.studentId.toString() !== studentId.toString()
+      );
+
+      // Automatically change status to "Seats Full" if limit reached
+      if (course.enrolledCount >= limit) {
+        course.status = "Seats Full";
+      }
+
+      await course.save();
+
+      // Broadcast notification to admin
+      const admins = await User.find({ role: "ADMIN" }).select("_id");
+      const alerts = admins.map(admin => ({
+        recipient: admin._id,
+        type: "SYSTEM_UPDATE",
+        message: `Student ${studentName} enrolled in ${course.courseCode} (${course.enrolledCount}/${limit} seats filled).`,
+        metadata: { courseId: course._id, studentId }
+      }));
+      if (alerts.length > 0) await Notification.insertMany(alerts);
+
+      res.status(200).json({
+        message: `Successfully enrolled in ${course.title}! (${course.enrolledCount}/${limit} seats filled)`,
+        course
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Enrollment request failed: " + error.message });
+    }
+  },
+
+  // Student Withdraw Endpoint
+  withdrawEnrollment: async (req, res) => {
+    try {
+      const { courseId } = req.body;
+      const studentId = req.user.id;
+      const studentName = req.user.fullName || req.user.name || "Student";
+
+      const course = await Course.findById(courseId);
+      if (!course) {
+        return res.status(404).json({ message: "Course not found." });
+      }
+
+      const initialCount = course.enrolledCount;
+      course.enrolledStudents = course.enrolledStudents.filter(
+        (s) => s.studentId && s.studentId.toString() !== studentId.toString()
+      );
+      course.enrolledCount = course.enrolledStudents.length;
+
+      // Feature 1: Automated Waitlist Engine - Auto-promote next student on waitlist if seat freed up
+      let promotedStudentName = null;
+      if (course.waitlistStudents && course.waitlistStudents.length > 0 && course.enrolledCount < course.maxCapacity) {
+        const nextStudent = course.waitlistStudents.shift(); // First-Come, First-Served
+        course.enrolledStudents.push({
+          studentId: nextStudent.studentId,
+          studentName: nextStudent.studentName,
+          studentEmail: nextStudent.studentEmail,
+          enrolledAt: new Date()
+        });
+        course.enrolledCount = course.enrolledStudents.length;
+        promotedStudentName = nextStudent.studentName;
+
+        // Notify promoted waitlisted student
+        await Notification.create({
+          recipient: nextStudent.studentId,
+          type: "SYSTEM_UPDATE",
+          message: `🎉 Great news! A seat opened up in ${course.courseCode} - ${course.title}. You have been automatically enrolled from the waitlist!`
+        });
+      }
+
+      if (course.enrolledCount < course.maxCapacity && course.status === "Seats Full") {
+        course.status = "Offered";
+      }
+
+      await course.save();
+
+      res.status(200).json({
+        message: promotedStudentName 
+          ? `Withdrawn from ${course.courseCode}. Seat automatically auto-promoted to waitlisted student (${promotedStudentName}).`
+          : `Successfully withdrawn from ${course.title}.`,
+        course
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Withdrawal failed: " + error.message });
+    }
+  },
+
+  getEnrollmentAnalytics: async (req, res) => {
+    try {
+      const courses = await Course.find({})
+        .select("courseCode title status enrolledCount maxCapacity enrolledStudents waitlistStudents minCapacity capacityOverrideLogs updatedAt");
+      
+      const totalEnrolled = courses.reduce((sum, c) => sum + (c.enrolledCount || 0), 0);
+      const totalCapacity = courses.reduce((sum, c) => sum + (c.maxCapacity || 50), 0);
+      const totalWaitlist = courses.reduce((sum, c) => sum + (c.waitlistStudents?.length || 0), 0);
+      const seatsFullCourses = courses.filter(c => c.status === "Seats Full" || c.enrolledCount >= (c.maxCapacity || 50)).length;
+
+      res.status(200).json({
+        totalEnrolled,
+        totalCapacity,
+        totalWaitlist,
+        seatsFullCourses,
+        coursesAnalytics: courses.map(c => ({
+          _id: c._id,
+          courseCode: c.courseCode,
+          title: c.title,
+          status: c.status,
+          enrolledCount: c.enrolledCount || 0,
+          maxCapacity: c.maxCapacity || 50,
+          waitlistCount: c.waitlistStudents?.length || 0,
+          minCgpa: c.minCgpa || 2.0,
+          percentageFilled: Math.round(((c.enrolledCount || 0) / (c.maxCapacity || 50)) * 100),
+          enrolledStudents: c.enrolledStudents || [],
+          waitlistStudents: c.waitlistStudents || [],
+          overrideLogs: c.capacityOverrideLogs || []
+        }))
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Error fetching enrollment analytics: " + error.message });
+    }
+  },
+
+  // Feature 4: Dynamic Seat Allocation Overrides with Emergency Log
+  updateCourseCapacity: async (req, res) => {
+    try {
+      const { courseId } = req.params;
+      const { maxCapacity, status, reason, minCgpa } = req.body;
+      const adminId = req.user.id;
+      const adminName = req.user.fullName || req.user.name || "Head Admin";
+
+      const course = await Course.findById(courseId);
+      if (!course) {
+        return res.status(404).json({ message: "Course not found." });
+      }
+
+      if (minCgpa !== undefined) {
+        course.minCgpa = Number(minCgpa);
+      }
+
+      if (maxCapacity !== undefined && Number(maxCapacity) !== course.maxCapacity) {
+        const prevCap = course.maxCapacity;
+        const newCap = Number(maxCapacity);
+        course.maxCapacity = newCap;
+
+        // Log emergency override
+        course.capacityOverrideLogs.push({
+          adminId,
+          adminName,
+          previousCapacity: prevCap,
+          newCapacity: newCap,
+          reason: reason || "Capacity adjusted by Head Admin override",
+          timestamp: new Date()
+        });
+
+        // Feature 1: If capacity expanded, auto-promote waitlisted students
+        while (course.waitlistStudents.length > 0 && course.enrolledCount < course.maxCapacity) {
+          const nextStudent = course.waitlistStudents.shift();
+          course.enrolledStudents.push({
+            studentId: nextStudent.studentId,
+            studentName: nextStudent.studentName,
+            studentEmail: nextStudent.studentEmail,
+            enrolledAt: new Date()
+          });
+          course.enrolledCount = course.enrolledStudents.length;
+
+          await Notification.create({
+            recipient: nextStudent.studentId,
+            type: "SYSTEM_UPDATE",
+            message: `🎉 Capacity expanded for ${course.courseCode}! You have been auto-enrolled from the waitlist.`
+          });
+        }
+
+        if (course.enrolledCount >= course.maxCapacity) {
+          course.status = "Seats Full";
+        } else if (course.status === "Seats Full" && course.enrolledCount < course.maxCapacity) {
+          course.status = "Offered";
+        }
+      }
+
+      if (status && ["Offered", "Seats Full", "Not Offered"].includes(status)) {
+        course.status = status;
+      }
+
+      await course.save();
+      res.status(200).json({ message: "Course capacity, gating rules, and override logs updated successfully", course });
+    } catch (error) {
+      res.status(500).json({ message: "Error updating course capacity: " + error.message });
+    }
+  },
+
+  // Policy Governance Endpoints
+  getPolicy: async (req, res) => {
+    try {
+      const SystemConfig = require("../models/SystemConfig");
+      let config = await SystemConfig.findOne({ key: "default" });
+      if (!config) {
+        config = await SystemConfig.create({ key: "default" });
+      }
+      res.status(200).json({
+        maxElectiveCap: config.maxElectiveCap || 2,
+        domainAllowlist: config.domainAllowlist || ["nu.edu.pk", "fast.edu.pk"],
+        rbacRules: config.rbacRules || {
+          STUDENT: { canEnroll: true, canWithdraw: true, maxElectives: 2 },
+          COUNSELOR: { canViewAnalytics: true, canIntervene: true },
+          ADMIN: { canManageCourses: true, canExportRoster: true, canOverrideCapacity: false },
+          HEAD_ADMIN: { canManageCourses: true, canExportRoster: true, canOverrideCapacity: true, canManageUsers: true }
+        }
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch system policy: " + error.message });
+    }
+  },
+
+  updatePolicy: async (req, res) => {
+    try {
+      const SystemConfig = require("../models/SystemConfig");
+      const { maxElectiveCap, domainAllowlist, rbacRules } = req.body;
+
+      const updateData = {};
+      if (maxElectiveCap !== undefined) updateData.maxElectiveCap = Number(maxElectiveCap);
+      if (domainAllowlist !== undefined) updateData.domainAllowlist = domainAllowlist;
+      if (rbacRules !== undefined) updateData.rbacRules = rbacRules;
+
+      const config = await SystemConfig.findOneAndUpdate(
+        { key: "default" },
+        { $set: updateData },
+        { returnDocument: "after", upsert: true }
+      );
+
+      res.status(200).json({ message: "Institutional Governance Policy saved successfully!", policy: config });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to save system policy: " + error.message });
+    }
   }
 };
 
