@@ -1,12 +1,13 @@
 import React, { useMemo, useState, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { BookOpen, FlaskConical, LayoutDashboard, MessageSquare, Send, User, Sparkles, Plus, Award, Upload, FileText, Image } from "lucide-react";
+import { BookOpen, FlaskConical, LayoutDashboard, MessageSquare, Send, User, Sparkles, Plus, Award, Upload, FileText, Image, GraduationCap } from "lucide-react";
 import { Button, Card, Chip, Input, Page, ProgressRing, Shell, Skeleton, Spinner } from "../ui";
 import { api } from "../services/api";
 import { StudentProfileProvider, useStudentProfile } from "../services/StudentProfileContext";
 import StudentElectives from "../components/Student/StudentElectives";
 import StudentDashboard from "../components/Student/StudentDashboard";
+import MyCounselor from "../components/Student/MyCounselor";
 
 import { Radar } from "react-chartjs-2";
 import {
@@ -41,6 +42,7 @@ function StudentInner() {
       { to: "/student/dashboard", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
       { to: "/student/electives", label: "Electives", icon: <BookOpen size={18} /> },
       { to: "/student/assessment", label: "Assessment Lab", icon: <FlaskConical size={18} /> },
+      { to: "/student/counselor", label: "My Counselor", icon: <GraduationCap size={18} /> },
       { to: "/student/profile", label: "Profile", icon: <User size={18} /> },
     ],
     []
@@ -95,6 +97,7 @@ function StudentInner() {
         {current === "dashboard" && <StudentDashboard onExploreRole={handleExploreRole} />}
         {current === "electives" && <StudentElectives onEnrollPrompt={handleEnrollPrompt} />}
         {current === "assessment" && <StudentAssessment />}
+        {current === "counselor" && <MyCounselor />}
         {current === "profile" && <StudentProfile />}
 
         {/* tiny footer nav to feel like a real app */}

@@ -1,30 +1,77 @@
-import React, { useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
-import { BookOpen, CalendarDays, Users, X } from "lucide-react";
-import { Button, Card, Chip, Page, Shell } from "../ui";
-
-import { Radar } from "react-chartjs-2";
+import React, { useMemo, useState, useEffect, useCallback } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import {
-  Chart as ChartJS,
-  RadialLinearScale,
-  PointElement,
-  LineElement,
-  Filler,
-  Tooltip,
-  Legend,
-} from "chart.js";
-ChartJS.register(RadialLinearScale, PointElement, LineElement, Filler, Tooltip, Legend);
+  LayoutDashboard,
+  Users,
+  BookOpen,
+  MessageSquare,
+  BarChart3,
+  AlertTriangle,
+  FileText,
+  StickyNote,
+  TrendingDown,
+  TrendingUp,
+  ArrowRight,
+} from "lucide-react";
+import { Button, Card, Chip, Page, Shell, Spinner } from "../ui";
+import { api } from "../services/api";
+import toast from "react-hot-toast";
+
+// Feature components
+import StudentProfileViewer from "../components/Counselor/StudentProfileViewer";
+import RecommendationControl from "../components/Counselor/RecommendationControl";
+import FeedbackNotes from "../components/Counselor/FeedbackNotes";
+import Messaging from "../components/Counselor/Messaging";
+import Analytics from "../components/Counselor/Analytics";
+import AlertSystem from "../components/Counselor/AlertSystem";
+import ReportGenerator from "../components/Counselor/ReportGenerator";
 
 export default function Counselor() {
   const { view } = useParams();
-  const current = view || "monitoring";
+  const navigate = useNavigate();
+  const current = view || "dashboard";
+
+  // Shared student list (loaded once, passed to child components)
+  const [students, setStudents] = useState([]);
+  const [studentsLoaded, setStudentsLoaded] = useState(false);
+
+  // For cross-component navigation (e.g., alert → notes for a specific student)
+  const [targetStudentId, setTargetStudentId] = useState(null);
+
+  useEffect(() => {
+    loadStudents();
+  }, []);
+
+  const loadStudents = async () => {
+    try {
+      const data = await api.counselor.getStudents();
+      setStudents(data.students || []);
+      setStudentsLoaded(true);
+    } catch {
+      // Silently fail — individual components will show their own errors
+      setStudentsLoaded(true);
+    }
+  };
+
+  // Cross-component navigation handler
+  const handleSelectStudent = useCallback(
+    (studentId, targetView) => {
+      setTargetStudentId(studentId);
+      navigate(`/counselor/${targetView}`);
+    },
+    [navigate]
+  );
 
   const navItems = useMemo(
     () => [
-      { to: "/counselor/monitoring", label: "Student Monitoring", icon: <Users size={18} /> },
-      { to: "/counselor/logs", label: "Mentorship Logs", icon: <BookOpen size={18} /> },
-      { to: "/counselor/scheduling", label: "Scheduling", icon: <CalendarDays size={18} /> },
+      { to: "/counselor/dashboard", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
+      { to: "/counselor/students", label: "Students", icon: <Users size={18} /> },
+      { to: "/counselor/recommendations", label: "Recommendations", icon: <BookOpen size={18} /> },
+      { to: "/counselor/notes", label: "Notes", icon: <StickyNote size={18} /> },
+      { to: "/counselor/messages", label: "Messages", icon: <MessageSquare size={18} /> },
+      { to: "/counselor/analytics", label: "Analytics", icon: <BarChart3 size={18} /> },
+      { to: "/counselor/reports", label: "Reports", icon: <FileText size={18} /> },
     ],
     []
   );
@@ -32,302 +79,312 @@ export default function Counselor() {
   return (
     <Shell accent="green" brandSub="Counselor" title="Counselor Portal" navItems={navItems}>
       <Page>
-        {current === "monitoring" && <CounselorMonitoring />}
-        {current === "logs" && <CounselorLogs />}
-        {current === "scheduling" && <CounselorScheduling />}
+        {current === "dashboard" && (
+          <CounselorDashboard
+            students={students}
+            onSelectStudent={handleSelectStudent}
+          />
+        )}
+        {current === "students" && (
+          <StudentProfileViewer onSelectStudent={handleSelectStudent} />
+        )}
+        {current === "recommendations" && (
+          <RecommendationControl
+            studentId={targetStudentId}
+            students={students}
+          />
+        )}
+        {current === "notes" && (
+          <FeedbackNotes
+            studentId={targetStudentId}
+            students={students}
+          />
+        )}
+        {current === "messages" && (
+          <Messaging studentId={targetStudentId} />
+        )}
+        {current === "analytics" && <Analytics />}
+        {current === "alerts" && (
+          <AlertSystem onSelectStudent={handleSelectStudent} />
+        )}
+        {current === "reports" && (
+          <ReportGenerator students={students} />
+        )}
       </Page>
     </Shell>
   );
 }
 
-function CounselorMonitoring() {
-  const alerts = [
-    {
-      id: "a1",
-      name: "Marcus Vance",
-      studentId: "882-104-CS",
-      badge: "At-Risk",
-      alert: "Severe credit deficit for stated 'Computer Science' major track. Missing foundational Math 201 prerequisite.",
-      alignment: 42,
-    },
-    {
-      id: "a2",
-      name: "Sarah Jenkins",
-      studentId: "401-992-BIO",
-      badge: "Flagged",
-      alert: "Extracurricular activities logged do not align with Pre-Med narrative. High risk of weak application portfolio.",
-      alignment: 58,
-    },
-    {
-      id: "a3",
-      name: "David Chen",
-      studentId: "112-405-UND",
-      badge: "Notice",
-      alert: "Student has not logged in to goals in over 45 days. Alignment score decaying.",
-      alignment: 64,
-    },
-  ];
+// ============================================================
+// DASHBOARD — Aggregated overview with live data
+// ============================================================
+function CounselorDashboard({ students, onSelectStudent }) {
+  const [stats, setStats] = useState(null);
+  const [alerts, setAlerts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
 
-  const cohort = [
-    { name: "Liam Patel", studentId: "449-210-B", major: "Architecture", alignment: 94, status: "Aligned", tone: "success", recent: "Portfolio Update", when: "2 hours ago" },
-    { name: "Marcus Vance", studentId: "882-104-CS", major: "Computer Sci.", alignment: 42, status: "At-Risk", tone: "danger", recent: "Dropped Course", when: "1 day ago" },
-    { name: "Emma Kwan", studentId: "331-009-U", major: "Undeclared", alignment: 78, status: "Exploring", tone: "neutral", recent: "Completed Assmt.", when: "3 days ago" },
-    { name: "James Wilson", studentId: "902-334-E", major: "Economics", alignment: 88, status: "Aligned", tone: "success", recent: "Internship App", when: "4 days ago" },
-  ];
+  useEffect(() => {
+    loadDashboard();
+  }, []);
 
-  const [drawer, setDrawer] = useState(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const loadDashboard = async () => {
+    try {
+      setLoading(true);
+      const [statsData, alertsData] = await Promise.all([
+        api.counselor.getStats(),
+        api.counselor.getAlerts(),
+      ]);
+      setStats(statsData);
+      setAlerts(alertsData.students || []);
+    } catch (err) {
+      toast.error("Failed to load dashboard data");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const filteredCohort = cohort.filter((s) => {
-    const q = searchQuery.toLowerCase();
+  if (loading) {
     return (
-      s.name.toLowerCase().includes(q) ||
-      s.studentId.toLowerCase().includes(q) ||
-      s.major.toLowerCase().includes(q)
+      <div className="center" style={{ padding: 60 }}>
+        <Spinner size={32} />
+        <div className="muted mt12">Loading dashboard...</div>
+      </div>
     );
-  });
+  }
 
   return (
     <>
       <div className="pageHeader">
-        <h2 className="h2">Student Progress Monitor</h2>
-        <p className="muted">Review priority alerts quickly to mitigate academic risk.</p>
+        <h2 className="h2">Counselor Dashboard</h2>
+        <p className="muted">Overview of your mentorship activity and student alerts.</p>
       </div>
 
-      <div className="sectionTitle">⚠ Priority Action: Misalignment Alerts</div>
+      {/* Stats Grid */}
+      <div className="grid3">
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0 }}>
+          <Card className="cardPad hoverLift">
+            <div className="muted tiny">ACTIVE STUDENTS</div>
+            <div className="bigNum">{stats?.activeStudents || 0}</div>
+            <Button
+              variant="ghost"
+              style={{ marginTop: 8, fontSize: 12, padding: "6px 10px" }}
+              onClick={() => navigate("/counselor/students")}
+            >
+              View All <ArrowRight size={12} style={{ marginLeft: 4 }} />
+            </Button>
+          </Card>
+        </motion.div>
 
-      <div className="grid3 mt12">
-        {alerts.map((a, i) => (
-          <motion.div
-            key={a.id}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.06, duration: 0.3 }}
-          >
-            <Card className="cardPad hoverLift">
-              <div className="rowBetween">
-                <div>
-                  <div className="cardTitle">{a.name}</div>
-                  <div className="muted tiny">ID: {a.studentId}</div>
-                </div>
-                <Chip tone="danger">{a.badge}</Chip>
-              </div>
-
-              <div className="notice mt12"><b>Alert:</b> {a.alert}</div>
-
-              <div className="rowBetween mt16">
-                <Button variant="outline" onClick={() => setDrawer(a)}>Review File</Button>
-                <Button className="btn-dark" onClick={() => setDrawer(a)}>Schedule Mtg</Button>
-              </div>
-            </Card>
-          </motion.div>
-        ))}
-      </div>
-
-      <Card className="cardPad mt16">
-        <div className="rowBetween">
-          <div>
-            <div className="cardTitle">Active Cohort Monitoring</div>
-            <div className="muted">Showing {cohort.length} students in your advising roster.</div>
-          </div>
-          <div className="tableTools">
-            <input 
-              className="tableSearch" 
-              placeholder="Name, ID, or Major..." 
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onFocus={(e) => e.target.select()}
-              maxLength={100}
-            />
-            <Button variant="outline">Filter</Button>
-          </div>
-        </div>
-
-        <div className="table mt16">
-          <div className="tr th">
-            <div>Student</div><div>Tracked Major</div><div>Alignment</div><div>Recent Activity</div><div>Status</div><div>Actions</div>
-          </div>
-
-          {filteredCohort.length === 0 ? (
-            <div className="tr row"><div className="muted" style={{ padding: "12px 0" }}>No students found matching your search.</div></div>
-          ) : (
-            filteredCohort.map((s) => (
-              <button key={s.studentId} className="tr row" onClick={() => setDrawer(s)} type="button">
-              <div>
-                <div className="b">{s.name}</div>
-                <div className="muted tiny">{s.studentId}</div>
-              </div>
-              <div>{s.major}</div>
-              <div className="score">
-                <div className="scoreNum">{s.alignment}%</div>
-                <div className="scoreBar"><div className="scoreFill" style={{ width: `${s.alignment}%` }} /></div>
-              </div>
-              <div>
-                <div className="b">{s.recent}</div>
-                <div className="muted tiny">{s.when}</div>
-              </div>
-              <div><Chip tone={s.tone}>{s.status}</Chip></div>
-              <div className="muted">⋮</div>
-            </button>
-            ))
-          )}
-        </div>
-      </Card>
-
-      <StudentDrawer open={!!drawer} student={drawer} onClose={() => setDrawer(null)} />
-    </>
-  );
-}
-
-function StudentDrawer({ open, student, onClose }) {
-  const data = {
-    labels: ["Algorithms", "React/UI", "Databases", "Soft Skills", "DevOps", "System Design"],
-    datasets: [
-      {
-        label: "Skill Alignment",
-        data: [72, 84, 70, 66, 62, 74],
-        borderColor: "rgba(34,197,94,1)",
-        backgroundColor: "rgba(34,197,94,0.16)",
-        borderWidth: 2,
-      },
-    ],
-  };
-  const options = {
-    plugins: { legend: { display: false } },
-    scales: { r: { suggestedMax: 100, ticks: { display: false } } },
-  };
-
-  return (
-    <AnimatePresence>
-      {open && student && (
-        <>
-          <motion.div className="drawerOverlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-          <motion.aside
-            className="drawer"
-            initial={{ x: 520, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 520, opacity: 0 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
-          >
-            <div className="rowBetween">
-              <div>
-                <div className="drawerName">{student.name}</div>
-                <div className="muted">B.S. Computer Science • Junior</div>
-              </div>
-              <button className="iconBtn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06 }}>
+          <Card className="cardPad hoverLift" style={{ background: alerts.length > 0 ? "rgba(239,68,68,0.06)" : "rgba(34,197,94,0.06)" }}>
+            <div className="muted tiny">AT-RISK STUDENTS</div>
+            <div className="bigNum" style={{ color: alerts.length > 0 ? "#dc2626" : "#16a34a" }}>
+              {alerts.length}
             </div>
-
-            <div className="drawerStats mt16">
-              <Card className="cardPad">
-                <div className="muted tiny">CURRENT CGPA</div>
-                <div className="statBig">3.84 <span className="muted">/ 4.0</span></div>
-              </Card>
-              <Card className="cardPad">
-                <div className="muted tiny">CREDITS</div>
-                <div className="statBig">86 <span className="muted">Earned</span></div>
-              </Card>
-              <Card className="cardPad" style={{ background: "rgba(34,197,94,0.10)" }}>
-                <div className="muted tiny">STATUS</div>
-                <Chip tone="success">Aligned</Chip>
-              </Card>
-            </div>
-
-            <Card className="cardPad mt16" style={{ background: "rgba(37,99,235,0.10)" }}>
-              <div className="rowBetween">
-                <div className="cardTitle">Predicted Career Path</div>
-                <Chip tone="info">88% Match</Chip>
-              </div>
-              <div className="mt12">
-                <div className="b">Full Stack Engineer</div>
-                <div className="muted">Recommended focus: Backend architecture</div>
-              </div>
-            </Card>
-
-            <Card className="cardPad mt16">
-              <div className="cardTitle">Skill Alignment Matrix</div>
-              <div className="chartWrap" style={{ height: 260 }}>
-                <Radar data={data} options={options} />
-              </div>
-            </Card>
-
-            <Card className="cardPad mt16">
-              <div className="cardTitle">Mentorship Logs</div>
-              <div className="muted mt8">Write notes (mock). Wire to API later.</div>
-              <div 
-                className="rte mt12" 
-                contentEditable 
-                suppressContentEditableWarning
-                onFocus={(e) => {
-                  const range = document.createRange();
-                  range.selectNodeContents(e.target);
-                  const sel = window.getSelection();
-                  sel.removeAllRanges();
-                  sel.addRange(range);
-                }}
+            {alerts.length > 0 && (
+              <Button
+                variant="ghost"
+                style={{ marginTop: 8, fontSize: 12, padding: "6px 10px", color: "#dc2626" }}
+                onClick={() => navigate("/counselor/alerts")}
               >
-                Add mentorship notes here...
+                Review Alerts <AlertTriangle size={12} style={{ marginLeft: 4 }} />
+              </Button>
+            )}
+          </Card>
+        </motion.div>
+
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12 }}>
+          <Card className="cardPad hoverLift">
+            <div className="muted tiny">MENTORSHIP ACTIVITY</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 10 }}>
+              <div>
+                <div className="b" style={{ fontSize: 20 }}>{stats?.totalSessions || 0}</div>
+                <div className="muted tiny">Sessions</div>
               </div>
-              <div className="rowBetween mt12">
-                <Button variant="outline">Cancel</Button>
-                <Button>Save Profile Log</Button>
+              <div>
+                <div className="b" style={{ fontSize: 20 }}>{stats?.totalNotes || 0}</div>
+                <div className="muted tiny">Notes</div>
               </div>
-            </Card>
-          </motion.aside>
+              <div>
+                <div className="b" style={{ fontSize: 20 }}>{stats?.totalMessages || 0}</div>
+                <div className="muted tiny">Messages</div>
+              </div>
+              <div>
+                <div className="b" style={{ fontSize: 20 }}>{stats?.totalRecActions || 0}</div>
+                <div className="muted tiny">Rec. Actions</div>
+              </div>
+            </div>
+          </Card>
+        </motion.div>
+      </div>
+
+      {/* At-Risk Alerts Section */}
+      {alerts.length > 0 && (
+        <>
+          <div className="sectionTitle mt16">
+            <AlertTriangle size={16} style={{ verticalAlign: -2, marginRight: 6, color: "#dc2626" }} />
+            Priority Alerts: At-Risk Students
+          </div>
+
+          <div className="grid3 mt12" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
+            {alerts.slice(0, 6).map((alert, i) => (
+              <motion.div
+                key={alert._id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.06, duration: 0.3 }}
+              >
+                <Card
+                  className="cardPad hoverLift"
+                  style={{
+                    borderLeft: `4px solid ${alert.severity === "HIGH" ? "#dc2626" : "#f59e0b"}`,
+                  }}
+                >
+                  <div className="rowBetween">
+                    <div>
+                      <div className="cardTitle">{alert.fullName}</div>
+                      <div className="muted tiny">{alert.email}</div>
+                    </div>
+                    <Chip tone={alert.severity === "HIGH" ? "danger" : "neutral"}>
+                      {alert.severity === "HIGH" ? "High Risk" : "Medium"}
+                    </Chip>
+                  </div>
+
+                  <div className="notice mt12" style={{ fontSize: 13 }}>
+                    <b>Alert:</b> {alert.reasons[0]}
+                  </div>
+
+                  <div className="rowBetween mt16">
+                    <Button
+                      variant="outline"
+                      style={{ fontSize: 12, padding: "8px 12px" }}
+                      onClick={() => onSelectStudent(alert._id, "students")}
+                    >
+                      Review File
+                    </Button>
+                    <Button
+                      className="btn-dark"
+                      style={{ fontSize: 12, padding: "8px 12px" }}
+                      onClick={() => onSelectStudent(alert._id, "notes")}
+                    >
+                      Add Note
+                    </Button>
+                  </div>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+
+          {alerts.length > 6 && (
+            <div className="center mt12">
+              <Button variant="outline" onClick={() => navigate("/counselor/alerts")}>
+                View All {alerts.length} Alerts
+              </Button>
+            </div>
+          )}
         </>
       )}
-    </AnimatePresence>
-  );
-}
 
-function CounselorLogs() {
-  return (
-    <>
-      <div className="pageHeader">
-        <h2 className="h2">Mentorship Logs</h2>
-        <p className="muted">Write and save mentorship notes (mock UI).</p>
-      </div>
-
-      <Card className="cardPad">
-        <div className="cardTitle">Log Editor</div>
-        <div 
-          className="rte mt12" 
-          contentEditable 
-          suppressContentEditableWarning
-          onFocus={(e) => {
-            const range = document.createRange();
-            range.selectNodeContents(e.target);
-            const sel = window.getSelection();
-            sel.removeAllRanges();
-            sel.addRange(range);
-          }}
-        >
-          Today we discussed roadmap alignment and next actions...
-        </div>
-        <div className="rowBetween mt12">
-          <Button variant="outline">Cancel</Button>
-          <Button>Save</Button>
+      {/* Quick Actions */}
+      <Card className="cardPad mt16">
+        <div className="cardTitle">Quick Actions</div>
+        <div className="muted mt6">Jump to key features of the counselor module.</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }} className="mt12">
+          {[
+            { label: "Student Profiles", view: "students", icon: <Users size={16} />, color: "rgba(37,99,235,0.08)" },
+            { label: "Edit Roadmaps", view: "recommendations", icon: <BookOpen size={16} />, color: "rgba(34,197,94,0.08)" },
+            { label: "Add Notes", view: "notes", icon: <StickyNote size={16} />, color: "rgba(124,58,237,0.08)" },
+            { label: "Messages", view: "messages", icon: <MessageSquare size={16} />, color: "rgba(37,99,235,0.08)" },
+            { label: "Analytics", view: "analytics", icon: <BarChart3 size={16} />, color: "rgba(34,197,94,0.08)" },
+            { label: "Generate Report", view: "reports", icon: <FileText size={16} />, color: "rgba(124,58,237,0.08)" },
+          ].map((action) => (
+            <button
+              key={action.view}
+              onClick={() => navigate(`/counselor/${action.view}`)}
+              type="button"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                padding: "14px 16px",
+                borderRadius: 14,
+                border: "1px solid rgba(11,18,32,0.08)",
+                background: action.color,
+                cursor: "pointer",
+                textAlign: "left",
+                fontWeight: 700,
+                fontSize: 13,
+                transition: "transform 0.15s ease, box-shadow 0.15s ease",
+              }}
+              onMouseEnter={(e) => { e.target.style.transform = "translateY(-2px)"; }}
+              onMouseLeave={(e) => { e.target.style.transform = "translateY(0)"; }}
+            >
+              {action.icon}
+              {action.label}
+            </button>
+          ))}
         </div>
       </Card>
-    </>
-  );
-}
 
-function CounselorScheduling() {
-  return (
-    <>
-      <div className="pageHeader">
-        <h2 className="h2">Scheduling</h2>
-        <p className="muted">Mock calendar UI; connect to real slots later.</p>
-      </div>
+      {/* Recent Students (if available) */}
+      {students.length > 0 && (
+        <Card className="cardPad mt16">
+          <div className="rowBetween">
+            <div className="cardTitle">Recent Students</div>
+            <Button variant="ghost" style={{ fontSize: 12 }} onClick={() => navigate("/counselor/students")}>
+              View All
+            </Button>
+          </div>
 
-      <Card className="cardPad">
-        <div className="cardTitle">Schedule Session</div>
-        <div className="muted mt8">Select an available time and send confirmation.</div>
-        <div className="mt16">
-          <Chip tone="neutral">Selected: <b style={{ marginLeft: 6 }}>Oct 9, 2:00 PM</b></Chip>
-        </div>
-        <Button className="mt16">Confirm Session</Button>
-      </Card>
+          <div className="table mt12">
+            <div className="tr th">
+              <div>Student</div>
+              <div>Major</div>
+              <div>CGPA</div>
+              <div>Skills</div>
+              <div>Status</div>
+            </div>
+
+            {students.slice(0, 5).map((s) => {
+              const cgpa = s.academicRepository?.cgpa;
+              const skillCount = s.aiIntelligenceHub?.verifiedSkills?.length || 0;
+              const gapCount = s.aiIntelligenceHub?.skillGapReport?.identifiedGaps?.length || 0;
+              const isAtRisk = gapCount >= 3 || (cgpa != null && cgpa < 2.0);
+
+              return (
+                <button
+                  key={s._id}
+                  className="tr row"
+                  type="button"
+                  onClick={() => onSelectStudent(s._id, "students")}
+                >
+                  <div>
+                    <div className="b">{s.fullName}</div>
+                    <div className="muted tiny">{s.email}</div>
+                  </div>
+                  <div>{s.major || "CS"}</div>
+                  <div>
+                    <span className="b">{cgpa != null ? cgpa.toFixed(2) : "—"}</span>
+                  </div>
+                  <div>
+                    <Chip tone={gapCount >= 3 ? "danger" : skillCount > 0 ? "success" : "neutral"}>
+                      {skillCount} verified
+                    </Chip>
+                  </div>
+                  <div>
+                    {isAtRisk ? (
+                      <Chip tone="danger"><TrendingDown size={12} /> At Risk</Chip>
+                    ) : (
+                      <Chip tone="success"><TrendingUp size={12} /> On Track</Chip>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+      )}
     </>
   );
 }

@@ -511,6 +511,102 @@ export const api = {
     }
   },
 
+  counselor: {
+    // --- Dashboard ---
+    getStats: async () => {
+      return await request("/v1/counselor/stats", { method: "GET" });
+    },
+
+    // --- Feature #1: Student Profile Viewer ---
+    getStudents: async () => {
+      return await request("/v1/counselor/students", { method: "GET" });
+    },
+    getStudentDetail: async (studentId) => {
+      return await request(`/v1/counselor/students/${studentId}/detail`, { method: "GET" });
+    },
+
+    // --- Feature #2: Recommendation Control ---
+    updateRecommendation: async (data) => {
+      return await request("/v1/counselor/recommendation", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+    },
+    reorderRoadmap: async (data) => {
+      return await request("/v1/counselor/recommendation/reorder", {
+        method: "PUT",
+        body: JSON.stringify(data),
+      });
+    },
+    getStudentRoadmap: async (studentId) => {
+      return await request(`/v1/counselor/students/${studentId}/roadmap`, { method: "GET" });
+    },
+
+    // --- Feature #3: Notes ---
+    addNote: async (data) => {
+      return await request("/v1/counselor/notes", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+    },
+    getStudentNotes: async (studentId) => {
+      return await request(`/v1/counselor/students/${studentId}/notes`, { method: "GET" });
+    },
+
+    // --- Feature #4: Messaging ---
+    sendMessage: async (data) => {
+      return await request("/v1/counselor/messages", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+    },
+    getConversation: async (studentId) => {
+      return await request(`/v1/counselor/messages/${studentId}`, { method: "GET" });
+    },
+    getConversations: async () => {
+      return await request("/v1/counselor/conversations", { method: "GET" });
+    },
+
+    // --- Feature #5: Analytics ---
+    getAnalytics: async () => {
+      return await request("/v1/counselor/analytics", { method: "GET" });
+    },
+
+    // --- Feature #6: Alerts ---
+    getAlerts: async () => {
+      return await request("/v1/counselor/alerts", { method: "GET" });
+    },
+
+    // --- Feature #7: Report ---
+    downloadReport: async (studentId) => {
+      const token = localStorage.getItem("nexcareer_token");
+      const response = await fetch(`http://localhost:5000/api/v1/counselor/students/${studentId}/report`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) throw new Error("Failed to generate report");
+      return response.blob();
+    },
+
+    // --- Feature #8: Student-side ---
+    student: {
+      getMyNotes: async () => {
+        return await request("/v1/counselor/my/notes", { method: "GET" });
+      },
+      getMyMessages: async () => {
+        return await request("/v1/counselor/my/messages", { method: "GET" });
+      },
+      sendMessage: async (text) => {
+        return await request("/v1/counselor/my/messages", {
+          method: "POST",
+          body: JSON.stringify({ text }),
+        });
+      },
+      getMyRoadmap: async () => {
+        return await request("/v1/counselor/my/roadmap", { method: "GET" });
+      },
+    },
+  },
+
   notifications: {
     list: async ({ search = "", unreadOnly = false } = {}) => {
       const qs = new URLSearchParams();
