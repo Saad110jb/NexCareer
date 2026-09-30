@@ -56,6 +56,7 @@ services:
       - sandbox_internal
     volumes:
       - ./backend:/app
+      - ./scripts:/app/scripts:ro
       - uploads:/app/uploads
     healthcheck:
       test: ["CMD", "python", "-c", "import httpx; r = httpx.get('http://localhost:8000/api/v1/health/live'); exit(0 if r.status_code == 200 else 1)"]

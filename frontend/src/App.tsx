@@ -1,33 +1,47 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { api } from './api/client';
+import { AdminAccessPage } from './pages/AdminAccessPage';
+import {
+  ForgotPasswordPage,
+  LoginPage,
+  PendingApprovalPage,
+  RegisterPage,
+  ResetPasswordPage,
+} from './pages/AuthPages';
+import { useAuthStore } from './store/authStore';
 
-function HealthCheck() {
-  return (
-    <div className="flex min-h-screen items-center justify-center">
-      <div className="text-center space-y-4">
-        <h1 className="text-4xl font-bold bg-gradient-to-r from-primary-400 to-primary-600 bg-clip-text text-transparent">
-          NexCareer
-        </h1>
-        <p className="text-surface-200 text-lg">
-          AI-Powered University Career &amp; Skill Development Platform
-        </p>
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-green-500/10 text-green-400 text-sm">
-          <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-          Frontend running
-        </div>
-      </div>
-    </div>
-  );
+function SessionRedirect() {
+  const user = useAuthStore((state) => state.user);
+  return <Navigate to={user ? (user.role === 'admin' || user.role === 'super_admin' ? '/admin/access' : '/dashboard') : '/login'} replace />;
 }
 
 export default function App() {
+  const setSession = useAuthStore((state) => state.setSession);
+  const [sessionReady, setSessionReady] = useState(false);
+
+  useEffect(() => {
+    api.post<{ access_token: string; user: Parameters<typeof setSession>[1] }>('/auth/refresh')
+      .then(({ data }) => setSession(data.access_token, data.user))
+      .catch(() => undefined)
+      .finally(() => setSessionReady(true));
+  }, [setSession]);
+
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<HealthCheck />} />
-      </Routes>
-      <footer className="fixed bottom-0 left-0 right-0 text-center text-xs text-surface-700 py-2">
-        NexCareer provides guidance; it does not guarantee job placement or replace human counselors.
-      </footer>
+      {!sessionReady ? <main className="session-loading" aria-label="Loading session"><span /></main> : (
+        <Routes>
+          <Route path="/" element={<SessionRedirect />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/pending-approval" element={<PendingApprovalPage />} />
+          <Route path="/admin/access" element={<AdminAccessPage />} />
+          <Route path="/dashboard" element={<main className="auth-page"><p>Career dashboard is being initialized.</p></main>} />
+          <Route path="*" element={<SessionRedirect />} />
+        </Routes>
+      )}
     </BrowserRouter>
   );
 }

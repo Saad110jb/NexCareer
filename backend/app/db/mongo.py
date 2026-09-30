@@ -49,6 +49,16 @@ async def create_indexes(db: AsyncIOMotorDatabase) -> None:
     # authorized_users.email unique
     await db["authorized_users"].create_index("email", unique=True)
 
+    # users.roll_no unique when present
+    await db["users"].create_index("roll_no", unique=True, sparse=True)
+
+    # signup request review and counselor access lookups
+    await db["signup_requests"].create_index([("status", 1), ("created_at", -1)])
+    await db["counselor_assignments"].create_index([("counselor_id", 1), ("active", 1)])
+    await db["counselor_assignments"].create_index(
+        [("scope", 1), ("student_id", 1), ("batch", 1), ("department", 1), ("active", 1)]
+    )
+
     # job_postings.hash unique
     await db["job_postings"].create_index("hash", unique=True)
 

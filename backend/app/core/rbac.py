@@ -11,6 +11,7 @@ from typing import Any
 
 from fastapi import Depends, Request
 
+from app.core.deps import get_current_user
 from app.core.errors import Forbidden
 
 
@@ -105,14 +106,17 @@ def role_has_permission(role: Role, perm: Permission) -> bool:
 def require_roles(*roles: Role):  # noqa: ANN201
     """Dependency that checks the current user has one of the allowed roles."""
 
-    async def _check(request: Request) -> dict[str, Any]:
-        user: dict[str, Any] | None = getattr(request.state, "current_user", None)
-        if user is None:
-            from app.core.errors import Unauthorized
-
-            raise Unauthorized("Authentication required.")
+    async def _check(
+        request: Request,
+        user: dict[str, Any] = Depends(get_current_user),
+    ) -> dict[str, Any]:
+        request.state.current_user = user
         user_role = user.get("role", "")
-        if Role(user_role) not in roles:
+        try:
+            role = Role(user_role)
+        except ValueError:
+            raise Forbidden(f"Unknown role '{user_role}'.")
+        if role not in roles:
             raise Forbidden(f"Role '{user_role}' is not authorized for this resource.")
         return user
 
@@ -122,12 +126,11 @@ def require_roles(*roles: Role):  # noqa: ANN201
 def require_perm(perm: Permission):  # noqa: ANN201
     """Dependency that checks the current user's role has a specific permission."""
 
-    async def _check(request: Request) -> dict[str, Any]:
-        user: dict[str, Any] | None = getattr(request.state, "current_user", None)
-        if user is None:
-            from app.core.errors import Unauthorized
-
-            raise Unauthorized("Authentication required.")
+    async def _check(
+        request: Request,
+        user: dict[str, Any] = Depends(get_current_user),
+    ) -> dict[str, Any]:
+        request.state.current_user = user
         user_role_str = user.get("role", "")
         try:
             user_role = Role(user_role_str)

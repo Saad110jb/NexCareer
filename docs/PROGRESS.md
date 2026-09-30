@@ -11,7 +11,7 @@ Scope: repository source, services, infrastructure, docs, scripts, and checked-i
 | Phase | Status | Audit summary |
 |---|---|---|
 | 1. Scaffold & infra | Partial | FastAPI app/config/errors/logging/health, Compose, and CI exist. Readiness was fixed and sandbox network/seccomp wiring added; CI gates remain incomplete and Docker runtime is unavailable to verify. |
-| 2. Auth/RBAC/Access | Partial | RBAC primitives and token/password helpers exist in FastAPI; actual auth/access routes and persistence are only in the separate Express/Mongoose app and do not meet the required contract. |
+| 2. Auth/RBAC/Access | Partial | FastAPI auth/access routes, whitelist/signup-request flows, permission dependencies, counselor assignments, seed-admin script, and admin access UI now exist. Container/Mongo startup is unverified; refresh-CSRF and full browser/role flows remain. |
 | 3. Taxonomy & catalog | Partial | Legacy domain/tag/course models and CRUD exist. No canonical FastAPI models/repositories/routes, syllabus processing, or local/Atlas VectorStore implementation exists. |
 | 4. AI engine core | Partial | A separate FastAPI health-only service exists; an older `server-ai` has model assets/code. The specified `ai-engine` inference, NLP, features, training, registry, and client integration are absent. |
 | 5. Student flow | Partial | Legacy profile/transcript/student endpoints exist. The prescribed API, data version/event workflow, AI-backed flow, confirmation process, and feature-rich frontend do not. |
@@ -47,9 +47,11 @@ No phase qualifies as Done. Related legacy code is counted as Partial only to di
 
 ### Phase 2: Auth/RBAC/Access
 
-- FastAPI has `backend/app/core/security.py` and `rbac.py`, but no `/auth/*`, `/access/*`, or `/admin/counselor-assignments` router, auth/access service, or user/authorized-user/signup-request Pydantic models and repositories.
-- `server-node/src/Routes/AuthRoutes.js`, `server-node/src/Routes/SuperAdminRoutes.js`, and Mongoose user/admin models provide a separate legacy flow. The legacy routes use different prefixes and lack the complete refresh rotation/reuse detection, logout/password reset, whitelist bulk/review contract, and required role/permission dependency coverage.
-- No FastAPI route-scan authorization test or object-level cross-student/counselor assignment test exists. The active Express app enables broad CORS (`cors()` in `server-node/src/app.js`) rather than the specified allowlist.
+- Implemented in `backend/app/api/v1/auth.py`, `access.py`, and `admin_users.py`, supported by `services/auth_service.py`, auth/access Pydantic schemas and records, Mongo indexes, and an idempotent `scripts/create_super_admin.py`. Login/register/forgot-password are rate limited; password hashing, lockout, whitelist-first registration, refresh rotation/reuse revocation, and reset-token handling are covered in code.
+- Admin routes support authorized-user listing/create/revoke/bulk CSV, signup-request review, and counselor student/batch/department assignment. RBAC dependencies now invoke DB-backed `get_current_user`; route-scan and metrics-network tests are present.
+- `frontend/src/pages/AuthPages.tsx` and `AdminAccessPage.tsx` provide public auth/reset screens and admin whitelist/request review, backed by Zustand session state and a single-flight Axios refresh interceptor. Other role-specific pages and CSRF double-submit are still outstanding.
+- Legacy `server-node` remains a separate Express/Mongoose service with incompatible paths and models. It is not used by the new FastAPI routers and still violates the single-backend architecture.
+- The super-admin seed script is mounted into the dev backend container. Its actual Mongo execution and the API lifecycle under Compose could not be checked without Docker.
 
 ### Phase 3: Taxonomy & catalog
 
@@ -67,7 +69,7 @@ No phase qualifies as Done. Related legacy code is counted as Partial only to di
 
 - FastAPI has no profile, transcript, interests, prediction, task-status, or student dashboard routes/services/models. `/profile/me`, `/profile/me/transcript`, `/interests/extract`, `/predictions/run`, `/predictions/current`, and `/predictions/history` are absent.
 - Legacy `server-node/src/Routes/StudentRoutes.js` offers `/profile/setup`, `/profile/transcript`, `/intelligence/predict-career`, `/intelligence/skill-gap`, and a dashboard. These use different contracts/models and are not backed by the required event-driven FastAPI-to-AI flow; transcript confirmation, `data_version`, completeness guard/idempotency, and feature-based prediction response are not demonstrated.
-- `frontend/src/App.tsx` renders only a health screen at `/`. Required student routes, auth store/guards, API client, profile/interests/prediction views, and dashboard do not exist in the prescribed frontend.
+- `frontend/src/App.tsx` now mounts the Phase 2 public auth and admin access pages. Student routes, counselor/admin/super-admin product surfaces, profile/interests/prediction views, and dashboards remain absent.
 
 ### Phase 6: Market pipeline
 
@@ -116,7 +118,7 @@ No phase qualifies as Done. Related legacy code is counted as Partial only to di
 | Area | Current repository | Disposition |
 |---|---|---|
 | Backend architecture | Active legacy REST backend is Express/Mongoose in `server-node`; the required `backend` is FastAPI/Motor and registers only health routes. | Must fix. Consolidate feature workflows into the single FastAPI backend; Node is explicitly rejected by the architecture decision. |
-| Frontend source of truth | Prescribed `frontend` uses React 18/Vite/TypeScript/Router 6 dependencies but renders only a health page. The functional-looking legacy app is `client` (React 19/Router 7/JSX). | Must fix. Implement required UI in `frontend`; do not treat `client` as satisfying the prescribed app without an explicit migration decision. |
+| Frontend source of truth | Prescribed `frontend` uses React 18/Vite/TypeScript/Router 6 and now has auth/access pages; the larger legacy app is `client` (React 19/Router 7/JSX). | Must fix. Continue implementing required UI in `frontend`; do not treat `client` as satisfying the prescribed app without an explicit migration decision. |
 | Data persistence/schema | Active legacy app uses Mongoose schemas (`Profile`, `Course`, etc.); required app specifies Motor repositories and canonical collections/skill IDs. Legacy profile fields include free-text skills/interests and legacy course fields/status values. | Must fix. Migrate required data contracts and references; legacy-only course enrollment/waitlist fields are not substitutes. |
 | Route names and contracts | Legacy paths include `/api/v1/student/intelligence/predict-career`, `/api/assessment`, `/api/v1/courses/external`, `/api/v1/superadmin/model/retrain`; required routes include `/api/v1/predictions/run`, `/assessments/*`, `/external-courses`, and `/superadmin/models/*`. | Must fix. Align routes, methods, payloads, status codes, pagination, and uniform error shape with Section 7. |
 | Auth/access semantics | Legacy exposes overlapping `/api/auth/*`, `/api/v1/auth/*`, and `/api/v1/users/*` routes and role middleware. It does not establish the complete whitelist/refresh-family/cookie contract or route-scan test. | Must fix. Use the prescribed role model, whitelist-first policy, refresh rotation/reuse defense, permission dependencies, and object checks. |
@@ -137,8 +139,7 @@ No phase qualifies as Done. Related legacy code is counted as Partial only to di
 | AI engine main has three unused imports and no feature implementation. | `ruff check engine/` reports 3 errors; all feature directories are initializers only. | Patch imports; implement the service by phase rather than trying to repair nonexistent modules. |
 | AI-engine test environment fails during collection. | `test_health.py` fails with `TypeError: Router.__init__() got an unexpected keyword argument 'on_startup'` when run using the backend virtualenv (FastAPI 0.115.6 / Starlette 0.41.3). | Patch environment isolation/dependency install first, then rerun. No AI-specific environment is present. |
 | Legacy Node integration tests depend on unreachable external MongoDB and have incomplete test configuration. | 15 suites failed, 129 tests failed; repeated `querySrv ENOTFOUND _mongodb._tcp.nexcareer-cluster.bu7x46g.mongodb.net`; `controllers.baseline.test.js` also reports Mongo URI undefined. | Patch tests to use an isolated local/test database for temporary diagnostics; rewrite/port behavior tests to FastAPI as part of the architecture migration. |
-| Official frontend is just a health page; no product routes or tests. | `frontend/src/App.tsx`; Vitest exits 1: `No test files found`. | Rewrite feature UI in the prescribed app; not a small patch. |
-| Official frontend lint is not configured for installed ESLint 9. | `npm run lint` fails: `ESLint couldn't find an eslint.config.(js|mjs|cjs) file.` | Patch config and add it to CI. |
+| Prescribed frontend remains feature-incomplete. | Auth/access routes and one admin access UI test exist; student and counselor product workflows are absent. | Continue feature implementation phase by phase. |
 | Legacy client lint is substantially unhealthy. | `npm run lint` reported 90 errors and 5 warnings, including unused variables, React effect/purity rules, and Fast Refresh violations. | Rewrite/migrate feature modules into the prescribed frontend; patch only if legacy client is deliberately retained. |
 | Sandbox executes untrusted source without active isolation. | `sandbox-runner/runner.py`, `sandbox-runner/Dockerfile`, `docker-compose.yml`; seccomp file is copied but unused and service shares Compose network. | Rewrite/replace execution boundary before use; this is security-critical. |
 | Scraper service does no scraping in Compose. | `scraper/Dockerfile` default command is `echo`; Compose overrides it with another echo; pipeline package is empty. | Rewrite/implement the worker pipeline and source adapters. |
@@ -159,13 +160,22 @@ Commands were run from their component directories where applicable. No service 
 | AI-engine Ruff: `python -m ruff check engine/` | FAIL: 3 unused imports in `engine/main.py`. |
 | Legacy Node tests: `npm test -- --runInBand` | FAIL: 15 suites failed, 129 tests failed. Repeated DNS failure `querySrv ENOTFOUND _mongodb._tcp.nexcareer-cluster.bu7x46g.mongodb.net`; `controllers.baseline.test.js` also reports Mongo URI undefined. |
 | Prescribed frontend install | Completed: 343 packages added; npm reported 7 vulnerabilities (5 moderate, 1 high, 1 critical). No lockfile exists. `npm audit --omit=dev` could not run because npm requires a lockfile (`loadVirtual requires existing shrinkwrap file`). |
-| Prescribed frontend tests: `npm test` | FAIL: `No test files found` (Vitest exit code 1). |
-| Prescribed frontend build: `npm run build` | PASS: TypeScript project build and Vite production build completed. |
-| Prescribed frontend lint: `npm run lint` | FAIL: ESLint 9 cannot find `eslint.config.js`, `.mjs`, or `.cjs`. |
+| Prescribed frontend tests: `npm test` (initial audit) | FAIL: `No test files found` (Vitest exit code 1). |
+| Prescribed frontend build: `npm run build` (initial audit) | PASS: TypeScript project build and Vite production build completed. |
+| Prescribed frontend lint: `npm run lint` (initial audit) | FAIL: ESLint 9 could not find a flat config; fixed during Phase 2. |
 | Legacy client build: `npm run build` | PASS: Vite build completed; emitted chunk-size warning for a 920.32 kB JS bundle (>500 kB threshold). |
 | Legacy client lint: `npm run lint` | FAIL: 90 errors, 5 warnings. |
 | Compose: `docker compose up --build --detach` | BLOCKED before Compose parsing/build: `docker : The term 'docker' is not recognized as the name of a cmdlet...`. No containers were run. |
 | Python runtimes | PATH reports Python 3.13.5; backend has a populated venv, but there is no AI-engine venv. CI specifies Python 3.11. |
+
+### Phase 2: Auth/RBAC/Access (checkpoint)
+
+- Added FastAPI auth lifecycle routes, whitelist and signup-request administration, counselor assignments, typed auth/access records and DTOs, and Mongo indexes. Replaced the super-admin seed stub and mounted root scripts in the backend service.
+- Fixed RBAC dependencies to resolve `get_current_user`; added route scanning and private-network protection for `/metrics`. Added IP rate limits for registration, login, and password-reset requests.
+- Added React auth/register/reset screens, in-memory Zustand identity, single-flight refresh interceptor, admin whitelist/request UI, ESLint 9 configuration, npm lockfile, and a Vitest/Testing Library setup.
+- Tests/checks: backend `pytest app/tests/ -v --tb=short` **32 passed**; frontend Vitest **1 passed**; frontend TypeScript/Vite build **passed**; frontend ESLint **passed**; backend/root-script `compileall` **passed**; Compose YAML, seed mount, and sandbox network assertions **passed**.
+- Deviations/blockers: Compose startup and real Mongo integration remain unverified because Docker is unavailable. Existing global backend Ruff findings remain; the new API code also has style/type-checker findings. No CI wiring for the frontend gates has been added yet. Secure-cookie refresh and forgot-password email delivery were not exercised against MailHog.
+- Files changed: `backend/app/api/v1/{router.py,auth.py,access.py,admin_users.py}`, `backend/app/core/{rbac.py,internal.py}`, `backend/app/db/mongo.py`, `backend/app/models/access.py`, `backend/app/schemas/{auth.py,access.py}`, `backend/app/services/auth_service.py`, `backend/app/tests/unit/{test_access_api.py,test_auth_service.py,test_phase2.py}`, `backend/app/main.py`, `docker-compose.yml`, `scripts/create_super_admin.py`, `frontend/package.json`, `frontend/package-lock.json`, `frontend/eslint.config.js`, `frontend/vitest.config.ts`, `frontend/src/{App.tsx,index.css,api/client.ts,store/authStore.ts,pages/AuthPages.tsx,pages/AdminAccessPage.tsx,pages/AdminAccessPage.test.tsx,test/setup.ts}`.
 
 ## Recommended Next Step
 

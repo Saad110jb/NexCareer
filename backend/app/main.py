@@ -12,7 +12,7 @@ from typing import AsyncGenerator
 import httpx
 import redis.asyncio as aioredis
 import structlog
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_fastapi_instrumentator import Instrumentator
 
@@ -20,6 +20,7 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.errors import AppError, app_error_handler, unhandled_error_handler
 from app.core.logging import RequestIDMiddleware, setup_logging
+from app.core.internal import require_internal_network
 from app.core.rate_limit import limiter
 from app.db.mongo import close_db, connect_db, create_indexes
 
@@ -101,7 +102,10 @@ def create_app() -> FastAPI:
 
     # ── Prometheus ───────────────────────────────────────
     Instrumentator().instrument(app).expose(
-        app, endpoint="/metrics", include_in_schema=False
+        app,
+        endpoint="/metrics",
+        include_in_schema=False,
+        dependencies=[Depends(require_internal_network)],
     )
 
     return app
