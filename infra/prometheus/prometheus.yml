@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  # - "alert_rules.yml"
+
+scrape_configs:
+  - job_name: "nexcareer-backend"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["backend:8000"]
+        labels:
+          service: "backend"
+
+  - job_name: "nexcareer-ai-engine"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["ai-engine:8000"]
+        labels:
+          service: "ai-engine"

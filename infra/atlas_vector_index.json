@@ -1,0 +1,12 @@
+{
+  "mappings": {
+    "dynamic": true,
+    "fields": {
+      "vector": {
+        "type": "knnVector",
+        "dimensions": 384,
+        "similarity": "cosine"
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+    "defaultAction": "SCMP_ACT_ALLOW",
+    "syscalls": [
+        {
+            "names": ["clone", "fork", "vfork"],
+            "action": "SCMP_ACT_ERRNO"
+        },
+        {
+            "names": ["socket"],
+            "action": "SCMP_ACT_ERRNO",
+            "comment": "Prevent network access"
+        }
+    ]
+}
