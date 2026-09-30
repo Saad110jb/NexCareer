@@ -1,0 +1,62 @@
+from __future__ import annotations
+
+import pytest
+from bson import ObjectId
+
+from app.services import transcript_parser
+
+
+@pytest.mark.asyncio
+async def test_transcript_parser_returns_confirmable_rows_without_raw_text(monkeypatch):
+    file_id = ObjectId()
+
+    class Files:
+        async def find_one(self, query):
+            assert query["_id"] == file_id
+            assert query["metadata.owner_id"] == "student-1"
+            return {"_id": file_id}
+
+    class Database:
+        def __getitem__(self, name):
+            assert name == "fs.files"
+            return Files()
+
+    class Stream:
+        async def read(self):
+            return b"pdf data"
+
+    class Bucket:
+        def __init__(self, _database):
+            pass
+
+        async def open_download_stream(self, requested_id):
+            assert requested_id == file_id
+            return Stream()
+
+    class Response:
+        def raise_for_status(self):
+            raise transcript_parser.httpx.ConnectError("AI service unavailable")
+
+    class Client:
+        def __init__(self, **_kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def post(self, *_args, **_kwargs):
+            return Response()
+
+    monkeypatch.setattr("motor.motor_asyncio.AsyncIOMotorGridFSBucket", Bucket)
+    monkeypatch.setattr(transcript_parser, "extract_pdf_text", lambda _content: "CS-101 Intro to Programming A\nCGPA: 3.4")
+    monkeypatch.setattr(transcript_parser.httpx, "AsyncClient", Client)
+
+    result = await transcript_parser.parse_transcript(Database(), "student-1", str(file_id))
+
+    assert result["completed_courses"][0]["course_code"] == "CS-101"
+    assert result["cgpa"] == 3.4
+    assert result["fallback"] == "local_transcript_parser"
+    assert "raw_text" not in result

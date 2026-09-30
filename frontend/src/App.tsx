@@ -4,6 +4,12 @@ import { api } from './api/client';
 import { AdminAccessPage } from './pages/AdminAccessPage';
 import { AdminCatalogPage, AdminSyllabiPage } from './pages/AdminCatalogPage';
 import {
+  StudentCareerPage,
+  StudentDashboardPage,
+  StudentInterestsPage,
+  StudentProfilePage,
+} from './pages/StudentPages';
+import {
   ForgotPasswordPage,
   LoginPage,
   PendingApprovalPage,
@@ -42,7 +48,10 @@ export default function App() {
           <Route path="/admin/courses" element={<AdminCatalogPage />} />
           <Route path="/admin/domains-skills" element={<AdminCatalogPage />} />
           <Route path="/admin/syllabi" element={<AdminSyllabiPage />} />
-          <Route path="/dashboard" element={<main className="auth-page"><p>Career dashboard is being initialized.</p></main>} />
+          <Route path="/dashboard" element={<StudentDashboardPage />} />
+          <Route path="/profile" element={<StudentProfilePage />} />
+          <Route path="/interests" element={<StudentInterestsPage />} />
+          <Route path="/career" element={<StudentCareerPage />} />
           <Route path="*" element={<SessionRedirect />} />
         </Routes>
       )}

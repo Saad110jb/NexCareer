@@ -14,7 +14,7 @@ Scope: repository source, services, infrastructure, docs, scripts, and checked-i
 | 2. Auth/RBAC/Access | Partial | FastAPI auth/access routes, whitelist/signup-request flows, permission dependencies, counselor assignments, seed-admin script, and admin access UI now exist. Container/Mongo startup is unverified; refresh-CSRF and full browser/role flows remain. |
 | 3. Taxonomy & catalog | Partial | Typed FastAPI taxonomy/catalog CRUD, reference validation, bulk CSV/XLSX, GridFS syllabus upload/OCR task, and local/Atlas VectorStore exist. Embedding endpoint is implemented; live Compose/Mongo/GridFS remains unverified. |
 | 4. AI engine core | Partial | Internal API, embeddings/fallbacks, extraction, feature parity, synthetic/real data pipeline, calibrated XGBoost/SHAP, registry, and backend circuit-breaker client exist. Docker startup/weights and production AI evaluation remain unverified. |
-| 5. Student flow | Partial | Legacy profile/transcript/student endpoints exist. The prescribed API, data version/event workflow, AI-backed flow, confirmation process, and feature-rich frontend do not. |
+| 5. Student flow | Partial | FastAPI profile, GridFS transcript/task/confirmation, interests, cached prediction APIs and student dashboard/profile/interests/career pages now exist. Compose integration and full downstream gap/recommendation workflows remain. |
 | 6. Market pipeline | Partial | A generic scraper base and legacy scraper service exist. The prescribed source adapters, ingestion pipeline, snapshots, FastAPI market routes, and UI are missing. |
 | 7. Gap/recommendations/external courses | Partial | Legacy recommendation and external-course code exists. Prescribed FastAPI contracts, canonical skill-based formulas, RAG ranking, overrides/fallbacks, and UI are not implemented end to end. |
 | 8. Assessments | Partial | Legacy assessment endpoints/service and a containerized runner exist. Adaptive assessment workflow, bank, event recomputation, retry/feedback rules, and actual sandbox isolation are absent or incomplete. |
@@ -73,9 +73,11 @@ No phase qualifies as Done. Related legacy code is counted as Partial only to di
 
 ### Phase 5: Student flow
 
-- FastAPI has no profile, transcript, interests, prediction, task-status, or student dashboard routes/services/models. `/profile/me`, `/profile/me/transcript`, `/interests/extract`, `/predictions/run`, `/predictions/current`, and `/predictions/history` are absent.
-- Legacy `server-node/src/Routes/StudentRoutes.js` offers `/profile/setup`, `/profile/transcript`, `/intelligence/predict-career`, `/intelligence/skill-gap`, and a dashboard. These use different contracts/models and are not backed by the required event-driven FastAPI-to-AI flow; transcript confirmation, `data_version`, completeness guard/idempotency, and feature-based prediction response are not demonstrated.
-- `frontend/src/App.tsx` now mounts the Phase 2 public auth and admin access pages. Student routes, counselor/admin/super-admin product surfaces, profile/interests/prediction views, and dashboards remain absent.
+- Implemented FastAPI `GET/PUT /profile/me`, GridFS transcript upload and task status, ownership-checked parsed-row confirmation, `POST /interests/extract`, `PUT /interests/me`, and prediction run/current/history. Profile writes validate typed course/domain/skill references, compute completeness, and increment `data_version`; prediction requires 60%, rate limits runs, caches by version, validates top paths, and maintains one current prediction per user.
+- Transcript PDFs are checked by magic bytes and size, then parsed asynchronously with OCR fallback and AI/local parser fallback. Raw extracted text is not persisted in transcript task results; students confirm parsed courses before they enter the profile.
+- Student UI now includes dashboard, profile/course editing and transcript review, free-text interest extraction/manual domain selection, and career result details with confidence, per-feature explanations, and synthetic-data notice.
+- Tests verify completeness/versioning, invalid references, the prediction gate/cache, transcript ownership/PDF checks/local parse/privacy, interest taxonomy and confirmation, and student UI/profile/transcript review.
+- Remaining gaps: create-profile prediction recomputation is not yet event-driven for every profile save; selection of a career to feed gap/recommendation endpoints awaits Phases 7/8; profile data export/delete is Phase 12; no live Mongo/GridFS/Celery/AI Compose journey could run because Docker is absent. The dashboard still lacks the future market, meeting, messaging, and assessment widgets.
 
 ### Phase 6: Market pipeline
 
@@ -183,6 +185,9 @@ Commands were run from their component directories where applicable. No service 
 | Phase 4 frontend suite/build/lint | PASS: 2 tests, TypeScript/Vite build, and ESLint. |
 | Phase 4 Ruff/compile | PASS: AI-engine Ruff; backend and AI-engine compileall. |
 | Phase 4 seeded training/serving | PASS on local installed packages: 3,000 synthetic rows; active registry promotion; observed holdout accuracy 0.995, macro-F1 0.995, top-3 accuracy 0.9967; serving test verifies top-three, probability sum, 5 explanations, and synthetic-data flag. These synthetic metrics are not a real-data quality claim. |
+| Phase 5 backend tests | PASS: 50 passed, including profile, prediction, interest, transcript fallback/privacy and upload queue tests. |
+| Phase 5 frontend tests/build/lint | PASS: 7 tests; TypeScript/Vite build and ESLint. |
+| Phase 5 syntax | PASS: backend and root scripts `compileall`. |
 
 ### Phase 2: Auth/RBAC/Access (checkpoint)
 
@@ -209,6 +214,15 @@ Commands were run from their component directories where applicable. No service 
 - Tests/checks: AI-engine **23 passed**; backend **43 passed**; frontend **2 passed**; frontend build/lint **passed**; AI Ruff and Python compileall **passed**; live seeded training/promote/serve succeeded locally (synthetic metrics only).
 - Deviations/blockers: model compatibility adapter is required for pinned XGBoost 2.1.3 with scikit-learn 1.6.1. Sentence Transformer image prefetch is configured but image build cannot run without Docker/network build verification. BERT fine-tuning, model monitoring against real outcomes, regression-vs-active promotion coverage, and actual Mongo/vector-service startup remain incomplete. Do not interpret the synthetic holdout metrics as real-world effectiveness.
 - Files changed: `ai-engine/Dockerfile`, `ai-engine/engine/{main.py,security.py,api/routes.py,api/schemas.py,nlp/embeddings.py,nlp/interest_extractor.py,nlp/skill_extractor.py,nlp/transcript_nlp.py,ml/features.py,ml/calibration.py,ml/career_model.py,ml/evaluate.py,ml/drift.py,ml/data/career_labels.py,ml/data/career_labels.json,ml/data/generate_seed_alumni.py,ml/data/seed_alumni.csv,registry/registry.py,training/pipeline.py,training/cli.py,tests/test_api.py,tests/test_features.py,tests/test_nlp.py,tests/test_training_registry.py}`, `ai-engine/pyproject.toml`, `backend/app/services/ai_client.py`, `backend/app/main.py`, `backend/app/tests/unit/test_ai_client.py`, `scripts/import_alumni.py`, `scripts/train_initial_models.py`, `Makefile`, `.gitignore`, `docker-compose.yml`.
+
+### Phase 5: Student flow (checkpoint)
+
+- Added student profile document/schema/service, completeness calculator, typed profile update and transcript-confirm DTOs, domain/skill reference checks, profile version increments and update events.
+- Added GridFS transcript upload with size/signature validation, async Celery transcript parsing, OCR and AI/local fallback, task ownership, parsed-row confirmation, interest extraction/confirmation, and current/history/cached career prediction routes with 60% guard and 10/hour rate limit.
+- Added student dashboard, academic profile/course editor, transcript upload/review/confirm, interests/NLP/manual chips, career cards/confidence/explanations, and synthetic-data banner.
+- Tests/checks: backend **50 passed**; frontend **7 passed**; TypeScript/Vite build, ESLint, and Python compileall **passed**.
+- Deviations/blockers: live Compose path cannot run without Docker; no Mongo/GridFS/Celery/AI integration was exercised end to end. Downstream selected-career gap/recommendation paths, event-driven full recompute, assessment/market widgets, report export/delete, and sensitive field encryption are still to come in their ordered phases.
+- Files changed: `backend/app/api/v1/{router.py,profiles.py,predictions.py,tasks.py}`, `backend/app/models/student.py`, `backend/app/schemas/student.py`, `backend/app/services/{profile_service.py,transcript_parser.py}`, `backend/app/workers/tasks/parse_pdf.py`, `backend/app/db/mongo.py`, `backend/app/tests/unit/{test_profile_service.py,test_student_api.py,test_transcript_parser.py}`, `frontend/src/App.tsx`, `frontend/src/pages/{StudentPages.tsx,StudentPages.test.tsx}`, `frontend/src/index.css`.
 
 ## Recommended Next Step
 

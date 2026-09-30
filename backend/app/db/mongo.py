@@ -83,6 +83,12 @@ async def create_indexes(db: AsyncIOMotorDatabase) -> None:
     await db["career_predictions"].create_index(
         [("student_id", 1), ("is_current", 1)]
     )
+    await db["career_predictions"].create_index(
+        "student_id",
+        unique=True,
+        partialFilterExpression={"is_current": True},
+        name="one_current_prediction_per_student",
+    )
 
     # notifications (user_id, read_at, created_at desc)
     await db["notifications"].create_index(
