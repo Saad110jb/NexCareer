@@ -1,0 +1,172 @@
+# NexCareer Implementation Audit
+
+Audit date: 2026-09-30<br>
+Audited against: [`server-node/MASTER_PROMPT.md`](../server-node/MASTER_PROMPT.md) (Sections 1-20 and acceptance criteria).<br>
+Scope: repository source, services, infrastructure, docs, scripts, and checked-in tests. No application code was changed.
+
+## Phase Status
+
+`Done` means implemented and verified against the specification; `Partial` means there is some related code, but important behavior is absent, broken, or implemented in an incompatible legacy service; `Not started` means no meaningful implementation was found.
+
+| Phase | Status | Audit summary |
+|---|---|---|
+| 1. Scaffold & infra | Partial | FastAPI app/config/errors/logging/health, Compose, and CI exist. Readiness was fixed and sandbox network/seccomp wiring added; CI gates remain incomplete and Docker runtime is unavailable to verify. |
+| 2. Auth/RBAC/Access | Partial | RBAC primitives and token/password helpers exist in FastAPI; actual auth/access routes and persistence are only in the separate Express/Mongoose app and do not meet the required contract. |
+| 3. Taxonomy & catalog | Partial | Legacy domain/tag/course models and CRUD exist. No canonical FastAPI models/repositories/routes, syllabus processing, or local/Atlas VectorStore implementation exists. |
+| 4. AI engine core | Partial | A separate FastAPI health-only service exists; an older `server-ai` has model assets/code. The specified `ai-engine` inference, NLP, features, training, registry, and client integration are absent. |
+| 5. Student flow | Partial | Legacy profile/transcript/student endpoints exist. The prescribed API, data version/event workflow, AI-backed flow, confirmation process, and feature-rich frontend do not. |
+| 6. Market pipeline | Partial | A generic scraper base and legacy scraper service exist. The prescribed source adapters, ingestion pipeline, snapshots, FastAPI market routes, and UI are missing. |
+| 7. Gap/recommendations/external courses | Partial | Legacy recommendation and external-course code exists. Prescribed FastAPI contracts, canonical skill-based formulas, RAG ranking, overrides/fallbacks, and UI are not implemented end to end. |
+| 8. Assessments | Partial | Legacy assessment endpoints/service and a containerized runner exist. Adaptive assessment workflow, bank, event recomputation, retry/feedback rules, and actual sandbox isolation are absent or incomplete. |
+| 9. Counselor module | Partial | Legacy counselor endpoints/models cover some student views, notes, messages, and recommendations. Explicit assignments, alignment/risk/override/report workflows and prescribed access checks are missing. |
+| 10. Real-time layer | Partial | REST notifications/messages exist in the legacy app and FastAPI has an in-process event helper. No Redis-backed event bus, WebSocket ticket/fan-out, meeting scheduler, or ICS/reminders workflow was found. |
+| 11. Super Admin AI ops | Partial | Legacy Super Admin routes cover some system/scraper controls; retraining is not the prescribed model pipeline. No FastAPI ops routes, real registry promotion/rollback/drift/schedules, or full metrics workflow exists. |
+| 12. Hardening | Partial | Some headers, rate limiting, indexes, monitoring config, and docs exist. Encryption/privacy workflows, comprehensive security tests, k6 load test, coverage gate, complete dashboards/runbook, and accurate API/traceability docs are missing. |
+
+No phase qualifies as Done. Related legacy code is counted as Partial only to distinguish it from a total absence; it does not satisfy the single-FastAPI architecture or establish acceptance.
+
+## Phase Execution Log
+
+### Phase 1: Scaffold & infra (checkpoint)
+
+- Updated `backend/app/api/v1/health.py` to probe MongoDB and Redis and return HTTP 503 if either dependency is down.
+- Added healthy/unavailable Redis readiness regression cases to `backend/app/tests/unit/test_phase1.py`.
+- Updated `docker-compose.yml` to load `.env.example` with optional local `.env` overrides, put the sandbox on a private internal network shared with the backend, apply the checked-in seccomp profile, and set CPU/memory limits.
+- Tests/checks: backend suite **22 passed**; backend `compileall` **passed**; Compose YAML parse and sandbox network/seccomp assertions **passed**.
+- Blockers/deviations: cannot run `docker compose up` or build/test containers because Docker CLI is absent. CI still ignores mypy failure and lacks frontend, Playwright, coverage-threshold, and Compose runtime gates. Phase remains Partial until these are verified/fixed.
+- Files changed: `backend/app/api/v1/health.py`, `backend/app/tests/unit/test_phase1.py`, `docker-compose.yml`, `docs/PROGRESS.md`.
+
+## Phase Gaps
+
+### Phase 1: Scaffold & infra
+
+- `backend/app/main.py`, `backend/app/core/`, `backend/app/db/mongo.py`, `backend/app/api/v1/health.py`, `docker-compose.yml`, `.env.example`, and a CI workflow exist. The API router registers health only. Redis readiness is hard-coded as `ok`; `status_code` is calculated but never applied, so the readiness response does not return the documented 503 when Mongo is down.
+- `docker-compose.yml` starts a scraper container whose command only prints a message and exits. It does not configure `sandbox-runner` with `network_mode: none` or apply `sandbox-runner/seccomp.json`; the file is copied into the image but never loaded by the runner. Scraper worker health/processing is absent. There is no `docker-compose.prod.yml`.
+- `.github/workflows/ci.yml` omits frontend tests/lint, Playwright, Docker Compose integration/runtime, and image coverage gates. Mypy is explicitly non-blocking (`|| true`) and backend coverage is not checked against the 75% requirement.
+- Exact phase-one runtime cannot be established in this environment because Docker is not installed (details under Verification).
+
+### Phase 2: Auth/RBAC/Access
+
+- FastAPI has `backend/app/core/security.py` and `rbac.py`, but no `/auth/*`, `/access/*`, or `/admin/counselor-assignments` router, auth/access service, or user/authorized-user/signup-request Pydantic models and repositories.
+- `server-node/src/Routes/AuthRoutes.js`, `server-node/src/Routes/SuperAdminRoutes.js`, and Mongoose user/admin models provide a separate legacy flow. The legacy routes use different prefixes and lack the complete refresh rotation/reuse detection, logout/password reset, whitelist bulk/review contract, and required role/permission dependency coverage.
+- No FastAPI route-scan authorization test or object-level cross-student/counselor assignment test exists. The active Express app enables broad CORS (`cors()` in `server-node/src/app.js`) rather than the specified allowlist.
+
+### Phase 3: Taxonomy & catalog
+
+- `backend/app/models/`, `schemas/`, `db/repositories/`, `services/`, and `api/v1/` have no domain, skill, career, course, syllabus, or embedding implementations beyond package initializers/health. Required taxonomy/catalog CRUD and admin bulk-import routes are absent.
+- Legacy `server-node/src/models/Domain.js`, `Tag.js`, and `Course.js` are not the required Motor/Pydantic collections. `Course.js` uses `courseCode`, string tags, capitalized status values, enrollment/waitlist fields, and an inline vector rather than the specified `code`, `skill_ids`, lowercase enum, availability fields, and separate embeddings.
+- No `VectorStore`, `LocalVectorStore`, `AtlasVectorStore`, syllabus upload/parse/OCR/embedding task, or syllabus status/keyword workflow exists.
+
+### Phase 4: AI engine core
+
+- `ai-engine/engine/main.py` exposes only `/healthz`; `engine/api/`, `nlp/`, `ml/`, `rag/`, `registry/`, and `training/` contain only `__init__.py` files. All specified `/v1/*` routes, internal-key enforcement on feature endpoints, `features.py`, calibrated XGBoost/SHAP pipeline, seed generator/CSV, model registry, drift/evaluation, and train/serve parity tests are missing.
+- Legacy `server-ai/main.py` and `server-ai/models/` are a different service/model setup and are not wired as the specified internal `ai-engine`. There is no backend `ai_client` with retries/circuit breaker/fallbacks.
+- `scripts/train_initial_models.py` exists, but the official trainer is a placeholder and does not provide a runnable phase-four training workflow.
+
+### Phase 5: Student flow
+
+- FastAPI has no profile, transcript, interests, prediction, task-status, or student dashboard routes/services/models. `/profile/me`, `/profile/me/transcript`, `/interests/extract`, `/predictions/run`, `/predictions/current`, and `/predictions/history` are absent.
+- Legacy `server-node/src/Routes/StudentRoutes.js` offers `/profile/setup`, `/profile/transcript`, `/intelligence/predict-career`, `/intelligence/skill-gap`, and a dashboard. These use different contracts/models and are not backed by the required event-driven FastAPI-to-AI flow; transcript confirmation, `data_version`, completeness guard/idempotency, and feature-based prediction response are not demonstrated.
+- `frontend/src/App.tsx` renders only a health screen at `/`. Required student routes, auth store/guards, API client, profile/interests/prediction views, and dashboard do not exist in the prescribed frontend.
+
+### Phase 6: Market pipeline
+
+- `scraper/sources/base.py` is the only source implementation; `scraper/pipeline/__init__.py` is empty. Rozee, disabled LinkedIn adapter, CSV/API sources, selectors, fetch/parse/clean/dedupe/normalize, seeded postings, blocked/degraded handling, and targeted scrape are absent.
+- No FastAPI market routes, job-posting/market-snapshot/scrape-run/schedule models or repositories, snapshot builder, AI skill extraction integration, or tests with saved HTML fixtures exist. Legacy `server-node/src/services/marketScraper.js` is not the prescribed scraper worker/pipeline.
+- Compose's `scraper-worker` does not run a worker or pipeline; it exits after printing `Scraper worker ready`.
+
+### Phase 7: Gap, recommendations & external courses
+
+- No FastAPI `skill_gap.py`, `recommendations.py`, `external_courses.py`, their services/models, or formulas/tests for skill evidence, priority, coverage, eligibility, semantic course ranking, and explanations exist.
+- No embeddings/RAG path or counselor override merge/orphan semantics exists in the prescribed app. The legacy recommendation code and `externalCourseService.js` are separate schemas/routes and do not implement the entire required fallback ladder and semantic ranking contract.
+- `backend/app/integrations/` has no Coursera/Udemy provider implementations, provider cache/circuit breaker, or refresh task. The official frontend has no course/recommendation/availability alternatives UI.
+
+### Phase 8: Assessments
+
+- No FastAPI assessment/question-bank routes, schemas, services, grading/skill-score services, event handlers, or assessment tasks exist. There is no `scripts/seed/questions/` bank with the required approved questions/coding problems.
+- Legacy assessment APIs (`/api/assessment` and student quiz routes) do not establish the specified start/autosave/submit/result/history contract, adaptive selection, server timer/cooldown/feedback gate, partial retry, or `assessment.graded` recompute chain.
+- `sandbox-runner/runner.py` runs submitted code using `subprocess.run` in the runner process environment. It has a wall-clock timeout/output cap but no per-execution CPU/memory limits, no working-directory confinement, and creates a temporary file with `delete=False`. Compose does not isolate its network or apply the copied seccomp profile. It must not be treated as a safe code sandbox.
+
+### Phase 9: Counselor module
+
+- No FastAPI counselor router/service/models exist for explicit `counselor_assignments`, scoped student listing/overview, enrollment alignment, risk flags/scans, versioned overrides, shared/private notes, asynchronous reports/download, or availability.
+- Legacy counselor routes cover some student views/notes/messages/recommendation mutation, but not the specified `/counselor/students/{id}/overview`, `/alignment`, risk-flag lifecycle, assignment object checks, override history/superseding, or report-task contract. The `Counsler.js` spelling and legacy schema differ from the specified collection models.
+- No tests establish that counselors cannot read unassigned students or that `counselor_only` notes never leak.
+
+### Phase 10: Real-time layer
+
+- `backend/app/core/events.py` is an in-process handler registry, not the specified Redis Streams/event bus; it has no durable delivery or dedupe key. No worker task handlers are implemented.
+- FastAPI lacks notification preferences, conversation/message, meeting, counselor availability, and WebSocket ticket/routes. No Redis pub/sub delivery, heartbeat, client reconnect, multi-replica test, email fallback/digest, meeting conflict/slot/reminder/ICS workflow was found.
+- Legacy notifications and counselor messages are REST-based. No actual WebSocket implementation or meeting model/routes were found.
+
+### Phase 11: Super Admin AI ops
+
+- FastAPI has no `/superadmin/models`, training-runs/schedules/metrics/rollback, scraper schedules/runs/toggles, system health, audit/error logs, or settings routers/services/models.
+- Legacy `server-node/src/Routes/SuperAdminRoutes.js` includes some similarly named controls, but its controller reports/simulates the legacy pipeline rather than invoking a registered XGBoost/skill model training lifecycle. No AI-engine model registry, atomic activation/rollback, fixed-holdout guard, PSI drift, real progress stream, recomputation, or training tests exist.
+- No FastAPI audit/error-log data retention and feature-flag management workflow meets the specification.
+
+### Phase 12: Hardening
+
+- `backend/app/core/security.py` and middleware/config provide partial primitives, but refresh-cookie CSRF/reuse behavior, field encryption, upload magic-byte/AV handling, account lockout wiring, profile export/delete/anonymization, idempotency, dead-letter visibility, and complete auditing are not implemented as end-to-end FastAPI workflows.
+- `infra/grafana/dashboards/` contains only `api_overview.json`; the required AI/workers/scraper dashboards and alert rules are absent. No k6 200-user load script or p95 result exists.
+- `docs/API.md`, `docs/ERD.md`, `docs/RUNBOOK.md`, and `docs/MODEL_CARDS.md` are stubs/phase notes; `docs/TRACEABILITY.md` is absent. CI does not enforce required coverage, mypy, frontend lint/tests, Playwright, or load/security acceptance criteria.
+
+## Deviations From Specification
+
+| Area | Current repository | Disposition |
+|---|---|---|
+| Backend architecture | Active legacy REST backend is Express/Mongoose in `server-node`; the required `backend` is FastAPI/Motor and registers only health routes. | Must fix. Consolidate feature workflows into the single FastAPI backend; Node is explicitly rejected by the architecture decision. |
+| Frontend source of truth | Prescribed `frontend` uses React 18/Vite/TypeScript/Router 6 dependencies but renders only a health page. The functional-looking legacy app is `client` (React 19/Router 7/JSX). | Must fix. Implement required UI in `frontend`; do not treat `client` as satisfying the prescribed app without an explicit migration decision. |
+| Data persistence/schema | Active legacy app uses Mongoose schemas (`Profile`, `Course`, etc.); required app specifies Motor repositories and canonical collections/skill IDs. Legacy profile fields include free-text skills/interests and legacy course fields/status values. | Must fix. Migrate required data contracts and references; legacy-only course enrollment/waitlist fields are not substitutes. |
+| Route names and contracts | Legacy paths include `/api/v1/student/intelligence/predict-career`, `/api/assessment`, `/api/v1/courses/external`, `/api/v1/superadmin/model/retrain`; required routes include `/api/v1/predictions/run`, `/assessments/*`, `/external-courses`, and `/superadmin/models/*`. | Must fix. Align routes, methods, payloads, status codes, pagination, and uniform error shape with Section 7. |
+| Auth/access semantics | Legacy exposes overlapping `/api/auth/*`, `/api/v1/auth/*`, and `/api/v1/users/*` routes and role middleware. It does not establish the complete whitelist/refresh-family/cookie contract or route-scan test. | Must fix. Use the prescribed role model, whitelist-first policy, refresh rotation/reuse defense, permission dependencies, and object checks. |
+| Course model | Legacy status values are `Offered`, `Seats Full`, `Not Offered`; fields include `courseCode`, string tags and waitlists. Required values are lowercase enums and canonical skill IDs with separate syllabus/embedding/availability structures. | Must fix for spec workflows. Preserve legacy enrollment/waitlist behavior only if separately approved; it is not a substitute for catalog/recommendation behavior. |
+| AI/model stack | `server-ai` contains legacy XGBoost/SBERT/LoRA artifacts/service. The required internal AI service is `ai-engine` with the specified `/v1/*` API, shared features, synthetic alumni pipeline, SHAP and registry. | Must fix. Reuse artifacts only after verifying compatibility, provenance, and evaluation; do not count their presence as implementation. |
+| Scraper architecture | Legacy Node scraper plus only `scraper/sources/base.py`; required independent Selenium scraper worker with Rozee/CSV/API sources and normalized snapshot pipeline. | Must fix. The current worker exits without work and cannot satisfy fallback/source-governance requirements. |
+| Sandbox confinement | Compose uses read-only root, dropped capabilities, memory/PID limits, but leaves runner on the default network and never applies its seccomp file; per-process resource limits are absent. | Must fix before accepting untrusted code. Container settings do not meet the explicit no-network/CPU/memory/time isolation contract. |
+| Docs source location | The audited prompt exists at `server-node/MASTER_PROMPT.md`; the requested future canonical `docs/MASTER_PROMPT.md` is absent. | Must reconcile before phase implementation so there is one canonical source. No prompt copy/move was made during this audit. |
+| CI/acceptance | CI has Python/TypeScript/backend test/image-build jobs but ignores mypy failures and omits frontend tests/lint, Playwright, coverage threshold and runtime compose. | Must fix. These are required merge/phase gates, not optional tooling choices. |
+| Extra legacy enrollment/product behavior | `README.md` describes elective seat allotment, waitlists, overrides and legacy admin roles not specified by the target data/API contract. | Acceptable only as explicitly retained product scope; otherwise remove during migration. It must not displace the target requirements. |
+
+## Broken or Low-Quality Areas
+
+| Finding | Evidence / impact | Cheaper path |
+|---|---|---|
+| FastAPI readiness reports Redis healthy without checking it and does not apply its computed 503 status. | `backend/app/api/v1/health.py`; readiness can report ready while Redis is unavailable. | Patch. |
+| FastAPI backend has 35 Ruff errors; several are unused imports/variables, import/type-checking style, and exception-chain issues. | `ruff check app/` reports 35 errors (12 auto-fixable). | Patch locally; avoid broad formatting churn. |
+| AI engine main has three unused imports and no feature implementation. | `ruff check engine/` reports 3 errors; all feature directories are initializers only. | Patch imports; implement the service by phase rather than trying to repair nonexistent modules. |
+| AI-engine test environment fails during collection. | `test_health.py` fails with `TypeError: Router.__init__() got an unexpected keyword argument 'on_startup'` when run using the backend virtualenv (FastAPI 0.115.6 / Starlette 0.41.3). | Patch environment isolation/dependency install first, then rerun. No AI-specific environment is present. |
+| Legacy Node integration tests depend on unreachable external MongoDB and have incomplete test configuration. | 15 suites failed, 129 tests failed; repeated `querySrv ENOTFOUND _mongodb._tcp.nexcareer-cluster.bu7x46g.mongodb.net`; `controllers.baseline.test.js` also reports Mongo URI undefined. | Patch tests to use an isolated local/test database for temporary diagnostics; rewrite/port behavior tests to FastAPI as part of the architecture migration. |
+| Official frontend is just a health page; no product routes or tests. | `frontend/src/App.tsx`; Vitest exits 1: `No test files found`. | Rewrite feature UI in the prescribed app; not a small patch. |
+| Official frontend lint is not configured for installed ESLint 9. | `npm run lint` fails: `ESLint couldn't find an eslint.config.(js|mjs|cjs) file.` | Patch config and add it to CI. |
+| Legacy client lint is substantially unhealthy. | `npm run lint` reported 90 errors and 5 warnings, including unused variables, React effect/purity rules, and Fast Refresh violations. | Rewrite/migrate feature modules into the prescribed frontend; patch only if legacy client is deliberately retained. |
+| Sandbox executes untrusted source without active isolation. | `sandbox-runner/runner.py`, `sandbox-runner/Dockerfile`, `docker-compose.yml`; seccomp file is copied but unused and service shares Compose network. | Rewrite/replace execution boundary before use; this is security-critical. |
+| Scraper service does no scraping in Compose. | `scraper/Dockerfile` default command is `echo`; Compose overrides it with another echo; pipeline package is empty. | Rewrite/implement the worker pipeline and source adapters. |
+| Seeder/admin/trainer scripts are placeholders. | Root `scripts/seed_db.py`, `create_super_admin.py`, `train_initial_models.py` contain phase notes/no-op behavior. | Rewrite to match the real data/model contracts; current stubs cannot be patched into useful functionality. |
+| API/ERD/runbook/model documentation is not generated from implementation. | `docs/API.md`, `ERD.md`, `RUNBOOK.md`, `MODEL_CARDS.md` contain placeholders or forward references. | Patch after route/models and workflows exist; do not hand-document absent behavior as complete. |
+
+## Verification Log
+
+Commands were run from their component directories where applicable. No service dependencies were started because Docker is unavailable. Frontend dependency installation used `npm install --no-package-lock --ignore-scripts`; no manifest or lockfile was changed.
+
+| Check | Result |
+|---|---|
+| Backend tests: `backend/.venv/Scripts/python.exe -m pytest app/tests/ -v --tb=short` | PASS: 20 passed, 3 deprecation warnings. This is one Phase 1 unit-test module, not feature/acceptance coverage. |
+| Backend syntax: `python -m compileall -q app` | PASS. |
+| Backend Ruff: `python -m ruff check app/` | FAIL: 35 errors; 12 reported auto-fixable. |
+| AI-engine tests: `python -m pytest engine/tests/ -v --tb=short` using backend virtualenv | FAIL during collection: `TypeError: Router.__init__() got an unexpected keyword argument 'on_startup'`; 0 tests collected. |
+| AI-engine syntax: `python -m compileall -q engine` | PASS. |
+| AI-engine Ruff: `python -m ruff check engine/` | FAIL: 3 unused imports in `engine/main.py`. |
+| Legacy Node tests: `npm test -- --runInBand` | FAIL: 15 suites failed, 129 tests failed. Repeated DNS failure `querySrv ENOTFOUND _mongodb._tcp.nexcareer-cluster.bu7x46g.mongodb.net`; `controllers.baseline.test.js` also reports Mongo URI undefined. |
+| Prescribed frontend install | Completed: 343 packages added; npm reported 7 vulnerabilities (5 moderate, 1 high, 1 critical). No lockfile exists. `npm audit --omit=dev` could not run because npm requires a lockfile (`loadVirtual requires existing shrinkwrap file`). |
+| Prescribed frontend tests: `npm test` | FAIL: `No test files found` (Vitest exit code 1). |
+| Prescribed frontend build: `npm run build` | PASS: TypeScript project build and Vite production build completed. |
+| Prescribed frontend lint: `npm run lint` | FAIL: ESLint 9 cannot find `eslint.config.js`, `.mjs`, or `.cjs`. |
+| Legacy client build: `npm run build` | PASS: Vite build completed; emitted chunk-size warning for a 920.32 kB JS bundle (>500 kB threshold). |
+| Legacy client lint: `npm run lint` | FAIL: 90 errors, 5 warnings. |
+| Compose: `docker compose up --build --detach` | BLOCKED before Compose parsing/build: `docker : The term 'docker' is not recognized as the name of a cmdlet...`. No containers were run. |
+| Python runtimes | PATH reports Python 3.13.5; backend has a populated venv, but there is no AI-engine venv. CI specifies Python 3.11. |
+
+## Recommended Next Step
+
+Work on **Phase 1: Scaffold & infra** first. It is the prerequisite for verifying any later phase and the acceptance rule requires a runnable Compose stack at every phase boundary. Resolve the canonical prompt location, make Compose services genuinely start (including scraper worker and isolated sandbox), correct readiness checks, and make CI enforce executable gates. Then validate on a machine with Docker available before moving to Phase 2. Do not begin product-feature migration until this foundation has a repeatable green test/Compose path.

@@ -45,6 +45,41 @@ class TestConfig:
         assert s.SCRAPER_LINKEDIN_ENABLED is False
         assert s.SCRAPER_ROZEE_ENABLED is True
 
+    @pytest.mark.parametrize("redis_available, expected_status", [(True, 200), (False, 503)])
+    def test_readiness_checks_redis(self, redis_available, expected_status):
+        from app.api.v1.health import router
+        from app.core.deps import get_db, get_redis
+        from app.main import app
+
+        class FakeDatabase:
+            async def command(self, command):
+                return {"ok": 1.0}
+
+        class FakeRedis:
+            async def ping(self):
+                if not redis_available:
+                    raise ConnectionError("Redis unavailable")
+                return True
+
+        async def fake_database():
+            return FakeDatabase()
+
+        async def fake_redis():
+            return FakeRedis()
+
+        app.dependency_overrides[get_db] = fake_database
+        app.dependency_overrides[get_redis] = fake_redis
+        try:
+            client = TestClient(app)
+            response = client.get("/api/v1/health/ready")
+            assert response.status_code == expected_status
+            assert response.json()["checks"]["redis"] == (
+                "ok" if redis_available else "down"
+            )
+        finally:
+            app.dependency_overrides.pop(get_db, None)
+            app.dependency_overrides.pop(get_redis, None)
+
     def test_domain_parsing_from_string(self):
         s = Settings(
             _env_file=None,

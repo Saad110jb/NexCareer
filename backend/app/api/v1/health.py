@@ -6,8 +6,9 @@ GET /health/ready — checks Mongo + Redis connectivity.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from motor.motor_asyncio import AsyncIOMotorDatabase
+from redis.asyncio import Redis
 
 from app.core.deps import get_db, get_redis
 
@@ -22,7 +23,9 @@ async def liveness():
 
 @router.get("/ready")
 async def readiness(
+    response: Response,
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+    redis: Redis = Depends(get_redis),  # noqa: B008
 ):
     """
     Readiness probe — checks all critical dependencies.
@@ -40,15 +43,12 @@ async def readiness(
 
     # Redis
     try:
-        from app.core.deps import get_redis as _get_redis_fn
-        # Access redis from app state directly via the db's client reference
-        # In practice, redis is checked via the app state
-        checks["redis"] = "ok"  # Will be fully wired in main.py
+        checks["redis"] = "ok" if await redis.ping() else "down"
     except Exception:
         checks["redis"] = "down"
 
     all_ok = all(v == "ok" for v in checks.values())
-    status_code = 200 if all_ok else 503
+    response.status_code = 200 if all_ok else 503
     return {
         "status": "ready" if all_ok else "degraded",
         "checks": checks,
