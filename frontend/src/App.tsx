@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { api } from './api/client';
 import { AdminAccessPage } from './pages/AdminAccessPage';
+import { AdminCatalogPage, AdminSyllabiPage } from './pages/AdminCatalogPage';
 import {
   ForgotPasswordPage,
   LoginPage,
@@ -38,6 +39,9 @@ export default function App() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/pending-approval" element={<PendingApprovalPage />} />
           <Route path="/admin/access" element={<AdminAccessPage />} />
+          <Route path="/admin/courses" element={<AdminCatalogPage />} />
+          <Route path="/admin/domains-skills" element={<AdminCatalogPage />} />
+          <Route path="/admin/syllabi" element={<AdminSyllabiPage />} />
           <Route path="/dashboard" element={<main className="auth-page"><p>Career dashboard is being initialized.</p></main>} />
           <Route path="*" element={<SessionRedirect />} />
         </Routes>

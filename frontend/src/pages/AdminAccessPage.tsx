@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Check, LogOut, Plus, ShieldCheck, Upload, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../api/client';
@@ -94,7 +94,7 @@ export function AdminAccessPage() {
     <main className="admin-shell">
       <header className="admin-header">
         <div className="brand-lockup"><span className="brand-mark">N</span><span>NexCareer</span><span className="crumb">ADMIN / ACCESS</span></div>
-        <button className="icon-button" onClick={() => void signOut()} aria-label="Sign out" title="Sign out"><LogOut size={18} /></button>
+        <nav className="admin-nav"><Link to="/admin/courses">Catalog</Link><Link to="/admin/syllabi">Syllabi</Link><button className="icon-button" onClick={() => void signOut()} aria-label="Sign out" title="Sign out"><LogOut size={18} /></button></nav>
       </header>
       <section className="admin-content">
         <div className="page-heading"><div><p className="eyebrow">IDENTITY &amp; PERMISSIONS</p><h1>Access control</h1></div><span className="role-chip"><ShieldCheck size={15} /> {user.role.replace('_', ' ')}</span></div>

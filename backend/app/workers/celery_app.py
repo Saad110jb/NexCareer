@@ -13,6 +13,7 @@ celery_app = Celery(
     "nexcareer",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
+    include=["app.workers.tasks.parse_pdf"],
 )
 
 celery_app.conf.update(

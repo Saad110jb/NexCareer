@@ -72,6 +72,7 @@ class Settings(BaseSettings):
 
     # ── Uploads ──────────────────────────────────────────
     MAX_UPLOAD_MB: int = 10
+    UPLOAD_DIR: str = "uploads"
 
     # ── Logging ──────────────────────────────────────────
     LOG_LEVEL: str = "INFO"

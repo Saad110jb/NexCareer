@@ -12,8 +12,8 @@ Scope: repository source, services, infrastructure, docs, scripts, and checked-i
 |---|---|---|
 | 1. Scaffold & infra | Partial | FastAPI app/config/errors/logging/health, Compose, and CI exist. Readiness was fixed and sandbox network/seccomp wiring added; CI gates remain incomplete and Docker runtime is unavailable to verify. |
 | 2. Auth/RBAC/Access | Partial | FastAPI auth/access routes, whitelist/signup-request flows, permission dependencies, counselor assignments, seed-admin script, and admin access UI now exist. Container/Mongo startup is unverified; refresh-CSRF and full browser/role flows remain. |
-| 3. Taxonomy & catalog | Partial | Legacy domain/tag/course models and CRUD exist. No canonical FastAPI models/repositories/routes, syllabus processing, or local/Atlas VectorStore implementation exists. |
-| 4. AI engine core | Partial | A separate FastAPI health-only service exists; an older `server-ai` has model assets/code. The specified `ai-engine` inference, NLP, features, training, registry, and client integration are absent. |
+| 3. Taxonomy & catalog | Partial | Typed FastAPI taxonomy/catalog CRUD, reference validation, bulk CSV/XLSX, GridFS syllabus upload/OCR task, and local/Atlas VectorStore exist. Syllabus indexing depends on Phase 4 `/v1/embed`; live Compose/Mongo remains unverified. |
+| 4. AI engine core | Partial | The health service and local/Atlas VectorStore now exist; an older `server-ai` has model assets/code. Embedding/interest/prediction routes, NLP, features, training, registry, and backend AI client remain absent. |
 | 5. Student flow | Partial | Legacy profile/transcript/student endpoints exist. The prescribed API, data version/event workflow, AI-backed flow, confirmation process, and feature-rich frontend do not. |
 | 6. Market pipeline | Partial | A generic scraper base and legacy scraper service exist. The prescribed source adapters, ingestion pipeline, snapshots, FastAPI market routes, and UI are missing. |
 | 7. Gap/recommendations/external courses | Partial | Legacy recommendation and external-course code exists. Prescribed FastAPI contracts, canonical skill-based formulas, RAG ranking, overrides/fallbacks, and UI are not implemented end to end. |
@@ -55,13 +55,16 @@ No phase qualifies as Done. Related legacy code is counted as Partial only to di
 
 ### Phase 3: Taxonomy & catalog
 
-- `backend/app/models/`, `schemas/`, `db/repositories/`, `services/`, and `api/v1/` have no domain, skill, career, course, syllabus, or embedding implementations beyond package initializers/health. Required taxonomy/catalog CRUD and admin bulk-import routes are absent.
-- Legacy `server-node/src/models/Domain.js`, `Tag.js`, and `Course.js` are not the required Motor/Pydantic collections. `Course.js` uses `courseCode`, string tags, capitalized status values, enrollment/waitlist fields, and an inline vector rather than the specified `code`, `skill_ids`, lowercase enum, availability fields, and separate embeddings.
-- No `VectorStore`, `LocalVectorStore`, `AtlasVectorStore`, syllabus upload/parse/OCR/embedding task, or syllabus status/keyword workflow exists.
+- Implemented typed Pydantic documents/DTOs and Motor repositories for domains, tags, skills, careers, and courses, plus admin CRUD routes, reference checks, safe referenced-record deletion, unique indexes, pagination, CSV/XLSX bulk dry-run/insert, and availability-change events.
+- Syllabus upload validates PDF magic bytes and size, stores binaries in GridFS, records metadata, queues Celery parse/index work, extracts text with OCR fallback, chunks text, and writes 384-dimensional embeddings/status. Manual keywords/status and task-owner checks are implemented.
+- `ai-engine/engine/rag/vector_store.py` provides `LocalVectorStore` cosine search and `AtlasVectorStore`; Atlas index fields and tests are present. Local/Atlas vector tests pass.
+- Remaining blocker: the syllabus worker calls `/v1/embed`, which is not implemented until Phase 4. A live Celery/Mongo/GridFS pipeline could not be executed without Docker/Mongo/Redis. Frontend supplies course/taxonomy and syllabus admin pages but not bulk-file preview, syllabus manual-keyword editing, or complete empty/error/loading polish.
+- Legacy `server-node/src/models/Domain.js`, `Tag.js`, and `Course.js` remain incompatible Mongoose schemas and are not used by the new routes; the Express service still violates the single-backend architecture.
 
 ### Phase 4: AI engine core
 
 - `ai-engine/engine/main.py` exposes only `/healthz`; `engine/api/`, `nlp/`, `ml/`, `rag/`, `registry/`, and `training/` contain only `__init__.py` files. All specified `/v1/*` routes, internal-key enforcement on feature endpoints, `features.py`, calibrated XGBoost/SHAP pipeline, seed generator/CSV, model registry, drift/evaluation, and train/serve parity tests are missing.
+- Exception: `engine/rag/vector_store.py` now implements the local and Atlas store interface as Phase 3 groundwork; the AI endpoint that produces SBERT vectors is not yet wired.
 - Legacy `server-ai/main.py` and `server-ai/models/` are a different service/model setup and are not wired as the specified internal `ai-engine`. There is no backend `ai_client` with retries/circuit breaker/fallbacks.
 - `scripts/train_initial_models.py` exists, but the official trainer is a placeholder and does not provide a runnable phase-four training workflow.
 
@@ -167,6 +170,11 @@ Commands were run from their component directories where applicable. No service 
 | Legacy client lint: `npm run lint` | FAIL: 90 errors, 5 warnings. |
 | Compose: `docker compose up --build --detach` | BLOCKED before Compose parsing/build: `docker : The term 'docker' is not recognized as the name of a cmdlet...`. No containers were run. |
 | Python runtimes | PATH reports Python 3.13.5; backend has a populated venv, but there is no AI-engine venv. CI specifies Python 3.11. |
+| Phase 3 backend tests: `pytest app/tests/ -q` | PASS: 40 passed. |
+| Phase 3 AI-engine tests: `pytest engine/tests/ -q` | PASS: 4 passed (health plus local and Atlas vector-store tests). |
+| Phase 3 frontend tests: `npm test` | PASS: 2 passed. |
+| Phase 3 frontend build/lint | PASS: TypeScript/Vite build and ESLint. |
+| Phase 3 static configuration | PASS: Python `compileall`, Compose YAML parse, Atlas vector index JSON/384 dimensions, and Celery syllabus task registration. |
 
 ### Phase 2: Auth/RBAC/Access (checkpoint)
 
@@ -176,6 +184,15 @@ Commands were run from their component directories where applicable. No service 
 - Tests/checks: backend `pytest app/tests/ -v --tb=short` **32 passed**; frontend Vitest **1 passed**; frontend TypeScript/Vite build **passed**; frontend ESLint **passed**; backend/root-script `compileall` **passed**; Compose YAML, seed mount, and sandbox network assertions **passed**.
 - Deviations/blockers: Compose startup and real Mongo integration remain unverified because Docker is unavailable. Existing global backend Ruff findings remain; the new API code also has style/type-checker findings. No CI wiring for the frontend gates has been added yet. Secure-cookie refresh and forgot-password email delivery were not exercised against MailHog.
 - Files changed: `backend/app/api/v1/{router.py,auth.py,access.py,admin_users.py}`, `backend/app/core/{rbac.py,internal.py}`, `backend/app/db/mongo.py`, `backend/app/models/access.py`, `backend/app/schemas/{auth.py,access.py}`, `backend/app/services/auth_service.py`, `backend/app/tests/unit/{test_access_api.py,test_auth_service.py,test_phase2.py}`, `backend/app/main.py`, `docker-compose.yml`, `scripts/create_super_admin.py`, `frontend/package.json`, `frontend/package-lock.json`, `frontend/eslint.config.js`, `frontend/vitest.config.ts`, `frontend/src/{App.tsx,index.css,api/client.ts,store/authStore.ts,pages/AuthPages.tsx,pages/AdminAccessPage.tsx,pages/AdminAccessPage.test.tsx,test/setup.ts}`.
+
+### Phase 3: Taxonomy & catalog (checkpoint)
+
+- Added typed Pydantic taxonomy/catalog models and request schemas; Motor repositories and services for domains, tags, skills, careers, and courses; unique indexes; protected catalog CRUD; CSV/XLSX dry-run and import; availability events; and reference-aware deletion.
+- Added PDF magic-byte/size validation, GridFS upload/metadata, syllabus/task status and manual-keyword APIs, OCR-aware Celery parsing/chunking/indexing, plus admin course/taxonomy and syllabus pages.
+- Added `VectorStore`, `LocalVectorStore` brute-force cosine search, `AtlasVectorStore`, Atlas index definition, and local/Atlas tests. NumPy and OpenPyXL are pinned in project dependencies.
+- Tests/checks: backend **40 passed**; AI-engine **4 passed**; frontend **2 passed**; frontend build/lint **passed**; compileall/Compose YAML/Atlas JSON/Celery task registration **passed**.
+- Deviations/blockers: syllabus indexing awaits the Phase 4 internal `/v1/embed` endpoint, so that end-to-end task cannot succeed yet. Docker is still unavailable; Mongo GridFS and Celery were tested through mocks/import/config checks, not live services. Phase remains Partial until embedding integration and compose startup are verified.
+- Files changed: `backend/app/{api/v1/admin_catalog.py,api/v1/admin_syllabus.py,api/v1/tasks.py,db/repositories/catalog.py,models/catalog.py,schemas/catalog.py,services/catalog_service.py,services/syllabus_service.py,workers/tasks/parse_pdf.py,tests/unit/test_catalog_api.py,tests/unit/test_catalog_service.py,tests/unit/test_syllabus_api.py}`, `backend/app/api/v1/router.py`, `backend/app/core/config.py`, `backend/app/db/mongo.py`, `backend/pyproject.toml`, `ai-engine/engine/rag/vector_store.py`, `ai-engine/engine/tests/test_vector_store.py`, `ai-engine/pyproject.toml`, `infra/atlas_vector_index.json`, `frontend/src/{App.tsx,index.css,pages/AdminCatalogPage.tsx,pages/AdminCatalogPage.test.tsx,pages/AdminAccessPage.tsx}`.
 
 ## Recommended Next Step
 

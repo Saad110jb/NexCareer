@@ -1,12 +1,18 @@
 {
-  "mappings": {
-    "dynamic": true,
-    "fields": {
-      "vector": {
-        "type": "knnVector",
-        "dimensions": 384,
-        "similarity": "cosine"
-      }
+  "fields": [
+    {
+      "type": "vector",
+      "path": "vector",
+      "numDimensions": 384,
+      "similarity": "cosine"
+    },
+    {
+      "type": "filter",
+      "path": "owner_type"
+    },
+    {
+      "type": "filter",
+      "path": "owner_id"
     }
-  }
+  ]
 }

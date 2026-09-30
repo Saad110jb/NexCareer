@@ -49,6 +49,18 @@ async def create_indexes(db: AsyncIOMotorDatabase) -> None:
     # authorized_users.email unique
     await db["authorized_users"].create_index("email", unique=True)
 
+    # Taxonomy and catalog natural keys
+    await db["domains"].create_index("slug", unique=True)
+    await db["tags"].create_index("slug", unique=True)
+    await db["skills"].create_index("slug", unique=True)
+    await db["careers"].create_index("slug", unique=True)
+    await db["courses"].create_index("code", unique=True)
+    await db["syllabi"].create_index([("course_id", 1), ("updated_at", -1)])
+    await db["tasks"].create_index("task_id", unique=True)
+    await db["embeddings"].create_index(
+        [("owner_type", 1), ("owner_id", 1), ("chunk_index", 1)], unique=True
+    )
+
     # users.roll_no unique when present
     await db["users"].create_index("roll_no", unique=True, sparse=True)
 
