@@ -9,7 +9,6 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
-import httpx
 import redis.asyncio as aioredis
 import structlog
 from fastapi import Depends, FastAPI
@@ -23,6 +22,7 @@ from app.core.logging import RequestIDMiddleware, setup_logging
 from app.core.internal import require_internal_network
 from app.core.rate_limit import limiter
 from app.db.mongo import close_db, connect_db, create_indexes
+from app.services.ai_client import AIEngineClient
 
 logger = structlog.get_logger("nexcareer.main")
 
@@ -50,11 +50,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     limiter.storage_uri = settings.REDIS_URL
 
     # AI Engine HTTP client
-    app.state.ai_client = httpx.AsyncClient(
-        base_url=settings.AI_ENGINE_URL,
-        timeout=httpx.Timeout(settings.AI_TIMEOUT_S),
-        headers={"X-Internal-Key": settings.AI_INTERNAL_KEY},
-    )
+    app.state.ai_client = AIEngineClient()
     logger.info("ai_client_initialized", url=settings.AI_ENGINE_URL)
 
     logger.info("startup_complete")
@@ -62,7 +58,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # ── Shutdown ─────────────────────────────────────────
     logger.info("shutdown_begin")
-    await app.state.ai_client.aclose()
+    await app.state.ai_client.close()
     await app.state.redis.aclose()
     await close_db()
     logger.info("shutdown_complete")

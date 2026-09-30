@@ -4,6 +4,7 @@ FROM python:3.11-slim AS base
 RUN groupadd -r nexcareer && useradd -r -g nexcareer -d /app -s /sbin/nologin nexcareer
 
 WORKDIR /app
+ENV HF_HOME=/opt/huggingface
 
 # Build deps for numpy, xgboost, etc.
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -13,12 +14,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY pyproject.toml ./
 RUN pip install --no-cache-dir -e ".[dev]"
 
-# Download spaCy model at build time
-RUN python -m spacy download en_core_web_sm || true
+# Pre-fetch the configured sentence encoder for offline service startup.
+RUN mkdir -p /opt/huggingface && python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
 
 COPY . .
 
 RUN chown -R nexcareer:nexcareer /app
+RUN chown -R nexcareer:nexcareer /opt/huggingface
 USER nexcareer
 
 EXPOSE 8000

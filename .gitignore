@@ -56,7 +56,6 @@ docker-compose.override.yml
 *.pth
 *.bin
 ai-engine/engine/registry/versions/*/
-ai-engine/engine/ml/data/seed_alumni.csv
 !ai-engine/engine/ml/data/career_labels.json
 
 # --- Uploads & Data ---

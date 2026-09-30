@@ -1,0 +1,12 @@
+{
+  "software_engineer": "Software Engineer",
+  "data_scientist": "Data Scientist",
+  "ai_ml_engineer": "AI/ML Engineer",
+  "cybersecurity_analyst": "Cybersecurity Analyst",
+  "cloud_devops_engineer": "Cloud/DevOps Engineer",
+  "product_manager": "Product Manager",
+  "ux_designer": "UX Designer",
+  "business_analyst": "Business Analyst",
+  "database_administrator": "Database Administrator",
+  "network_engineer": "Network Engineer"
+}

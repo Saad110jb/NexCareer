@@ -7,30 +7,32 @@ from __future__ import annotations
 
 import os
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
 
 import structlog
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI
+from motor.motor_asyncio import AsyncIOMotorClient
+
+from engine.api.routes import router as ai_router
+from engine.rag.vector_store import create_vector_store
 
 logger = structlog.get_logger("nexcareer.ai_engine")
-
-INTERNAL_KEY = os.getenv("AI_INTERNAL_KEY", "change-me")
-
-
-async def verify_internal_key(x_internal_key: str = Header(...)) -> None:
-    """Validate internal API key on every request."""
-    if x_internal_key != INTERNAL_KEY:
-        raise HTTPException(status_code=403, detail="Invalid internal key.")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    """AI Engine lifecycle — load models, taxonomy, etc."""
+    """Connect the taxonomy/vector store and release database resources."""
     logger.info("ai_engine_startup")
-    # Phase 4: load models, embeddings, taxonomy here
-    yield
-    logger.info("ai_engine_shutdown")
+    mongo_client = AsyncIOMotorClient(os.getenv("MONGO_URI", "mongodb://mongo:27017"))
+    database = mongo_client[os.getenv("MONGO_DB", "nexcareer")]
+    await database.command("ping")
+    app.state.db = database
+    app.state.vector_store = create_vector_store(database)
+    try:
+        yield
+    finally:
+        mongo_client.close()
+        logger.info("ai_engine_shutdown")
 
 
 def create_app() -> FastAPI:
@@ -46,8 +48,7 @@ def create_app() -> FastAPI:
     async def healthz():
         return {"status": "ok", "service": "ai-engine"}
 
-    # Phase 4+: include routers for predict, interests, skills, gap, etc.
-    # All will use Depends(verify_internal_key)
+    app.include_router(ai_router)
 
     return app
 

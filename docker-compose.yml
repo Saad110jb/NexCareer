@@ -78,7 +78,10 @@ services:
     environment:
       - AI_INTERNAL_KEY=${AI_INTERNAL_KEY:-change-me}
     depends_on:
-      - redis
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     volumes:
       - ./ai-engine:/app
       - model_registry:/app/engine/registry/versions

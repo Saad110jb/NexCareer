@@ -47,7 +47,7 @@ lint-frontend:
 
 # Train initial models
 train:
-	docker compose exec ai-engine python -m scripts.train_initial_models
+	docker compose exec ai-engine python -m engine.training.cli
 
 # View logs
 logs:
