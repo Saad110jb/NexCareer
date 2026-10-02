@@ -48,7 +48,7 @@ export function StudentDashboardPage() {
   const primary = prediction?.top_paths?.[0];
 
   return <StudentShell active="dashboard">
-    <div className="student-heading"><div><p className="eyebrow">YOUR CAREER ROADMAP</p><h1>Good to see you, {user.full_name.split(' ')[0]}</h1><p>Academic progress, career direction, and your next step.</p></div><Link className="button-primary" to="/career">View career paths <ArrowRight size={16} /></Link></div>
+    <div className="student-heading"><div><p className="eyebrow">YOUR CAREER ROADMAP</p><h1>Good to see you, {user.full_name.split(' ')[0]}</h1><p>Academic progress, career direction, and your next step.</p></div><div className="market-heading-actions"><Link className="text-link" to="/market">Market intelligence <ArrowRight size={14} /></Link><Link className="button-primary" to="/career">View career paths <ArrowRight size={16} /></Link></div></div>
     {prediction?.data_quality_flag === 'based_on_limited_data' && <div className="quality-banner"><Sparkles size={16} /><span>Your career estimate is based on limited synthetic training data. Treat it as a starting point for exploration.</span></div>}
     {loading ? <div className="student-loading" aria-label="Loading student dashboard" /> : <div className="student-grid">
       <section className="student-section career-summary"><div className="section-kicker"><BrainCircuit size={16} /> CURRENT DIRECTION</div>{primary ? <><p className="career-name">{formatCareer(primary.career_id)}</p><div className="confidence-row"><span>{Math.round(primary.calibrated_confidence * 100)}% confidence</span><span>Model {prediction.model_version}</span></div><div className="confidence-meter"><span style={{ width: `${Math.round(primary.calibrated_confidence * 100)}%` }} /></div><Link className="text-link" to="/career">Explore all paths <ArrowRight size={14} /></Link></> : <><p className="section-empty">Your first career prediction is ready when your profile is at least 60% complete.</p><Link className="text-link" to="/profile">Complete your profile <ArrowRight size={14} /></Link></>}</section>
@@ -229,6 +229,40 @@ export function StudentCareerPage() {
   }
 
   return <StudentShell active="career"><div className="student-heading"><div><p className="eyebrow">CAREER MATCHES</p><h1>Possible career paths</h1><p>Compare your strongest matches and what contributed to each one.</p></div><button className="button-primary" onClick={() => void run()} disabled={loading}><BrainCircuit size={16} /> {loading ? 'Updating…' : 'Run prediction'}</button></div>{prediction?.data_quality_flag === 'based_on_limited_data' && <div className="quality-banner"><Sparkles size={16} /><span>Based on limited synthetic training data. Career matches are exploratory guidance, not a guarantee.</span></div>}{message && <div className="quality-banner warning-banner">{message}</div>}{prediction?.stale && <div className="quality-banner warning-banner">Showing your previous prediction while the AI service is unavailable.</div>}{prediction ? <div className="career-results">{prediction.top_paths.map((career, index) => <article className={`career-result ${index === 0 ? 'primary-result' : ''}`} key={career.career_id}><div className="career-rank">0{index + 1}</div><div className="career-result-main"><div className="career-result-heading"><div><span className="eyebrow">{index === 0 ? 'STRONGEST MATCH' : 'ALTERNATIVE PATH'}</span><h2>{formatCareer(career.career_id)}</h2></div><strong className="career-probability">{Math.round(career.probability * 100)}<small>%</small></strong></div><div className="confidence-meter"><span style={{ width: `${Math.round(career.probability * 100)}%` }} /></div><p className="section-caption">Calibrated confidence {Math.round(career.calibrated_confidence * 100)}%</p><div className="explanation-list"><h3>Features influencing this match</h3>{career.shap_top_features.map((feature) => <div className="explanation-row" key={feature.name}><span>{humanize(feature.name)}</span><i><b style={{ width: `${Math.min(100, Math.max(4, Math.abs(feature.contribution) * 100))}%` }} /></i><strong>{feature.contribution >= 0 ? '+' : '−'}{Math.abs(feature.contribution).toFixed(2)}</strong></div>)}</div></div></article>)}</div> : <section className="student-section empty-career"><BrainCircuit size={22} /><h2>No prediction yet</h2><p>Complete your academic profile and confirm interests, then run a prediction.</p><Link className="button-secondary" to="/profile">Review profile <ArrowRight size={15} /></Link></section>}</StudentShell>;
+}
+
+type MarketSkill = { skill_id: string; name: string; posting_count: number };
+type MarketSnapshot = {
+  generated_at?: string;
+  posting_count: number;
+  per_career: Record<string, { skill_id: string; demand_freq: number; trend_delta_30d: number }[]>;
+  salary_stats_per_career: Record<string, { min: number | null; median: number | null; max: number | null }>;
+};
+
+export function StudentMarketPage() {
+  const user = useAuthStore((state) => state.user);
+  const [snapshot, setSnapshot] = useState<MarketSnapshot | null>(null);
+  const [skills, setSkills] = useState<MarketSkill[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    Promise.all([
+      api.get('/market/snapshots/latest').then(({ data }) => setSnapshot(data.snapshot ?? data)),
+      api.get('/market/skills/top?limit=12').then(({ data }) => setSkills(data.items ?? [])),
+    ]).catch(() => setError(true)).finally(() => setLoading(false));
+  }, []);
+  if (!user) return <Navigate to="/login" replace />;
+  const careers = Object.entries(snapshot?.per_career ?? {});
+  return <StudentShell active="market"><div className="student-heading"><div><p className="eyebrow">LABOUR MARKET</p><h1>Market intelligence</h1><p>Recent job demand and salary ranges from configured sources.</p></div><span className="role-chip">{snapshot?.posting_count ?? 0} postings</span></div>
+    {loading ? <div className="student-loading" aria-label="Loading market data" /> : error ? <div className="market-empty" role="alert">Market data is temporarily unavailable.</div> : !snapshot || !snapshot.posting_count ? <div className="market-empty"><strong>No market snapshot yet</strong><span>New data appears after the scraper completes its first source run.</span></div> : <div className="market-layout">
+      <section className="student-section market-demand"><div className="section-heading"><div><h2>In-demand skills</h2><p>Ranked by posting frequency</p></div><span className="market-date">Updated {snapshot.generated_at ? new Date(snapshot.generated_at).toLocaleDateString() : 'recently'}</span></div>
+        {skills.length ? <ol className="market-skill-list">{skills.map((skill, index) => <li key={skill.skill_id}><span className="market-rank">{String(index + 1).padStart(2, '0')}</span><span className="market-skill-name">{skill.name}</span><span className="market-count">{skill.posting_count} posts</span><span className="market-bar"><i style={{ width: `${Math.max(5, skill.posting_count / Math.max(1, skills[0]?.posting_count ?? 1) * 100)}%` }} /></span></li>)}</ol> : <p className="section-empty">No skill extractions are available yet.</p>}
+      </section>
+      <section className="student-section market-careers"><div className="section-heading"><div><h2>Career demand</h2><p>Skill coverage by normalized career</p></div></div>
+        {careers.length ? <div className="market-career-list">{careers.map(([careerId, items]) => { const salary = snapshot.salary_stats_per_career[careerId]; return <article key={careerId}><div><strong>{formatCareer(careerId)}</strong><span>{items.length} skills identified</span></div><div className="salary-range"><span>Monthly PKR</span><strong>{salary?.median ? `${Math.round(salary.min ?? salary.median).toLocaleString()} - ${Math.round(salary.max ?? salary.median).toLocaleString()}` : 'Not reported'}</strong></div></article>; })}</div> : <p className="section-empty">Career-level demand will appear when postings match the career taxonomy.</p>}
+      </section>
+    </div>}
+  </StudentShell>;
 }
 
 function StudentShell({ active, children }: { active: string; children: ReactNode }) {

@@ -14,9 +14,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+COPY . ./scraper
 RUN chown -R scraper:scraper /app
 USER scraper
 
-# No healthcheck needed — runs as a Celery worker
-CMD ["echo", "Scraper worker ready — started via Celery"]
+CMD ["python", "-m", "scraper.pipeline.runner"]

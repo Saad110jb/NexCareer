@@ -15,7 +15,7 @@ Scope: repository source, services, infrastructure, docs, scripts, and checked-i
 | 3. Taxonomy & catalog | Partial | Typed FastAPI taxonomy/catalog CRUD, reference validation, bulk CSV/XLSX, GridFS syllabus upload/OCR task, and local/Atlas VectorStore exist. Embedding endpoint is implemented; live Compose/Mongo/GridFS remains unverified. |
 | 4. AI engine core | Partial | Internal API, embeddings/fallbacks, extraction, feature parity, synthetic/real data pipeline, calibrated XGBoost/SHAP, registry, and backend circuit-breaker client exist. Docker startup/weights and production AI evaluation remain unverified. |
 | 5. Student flow | Partial | FastAPI profile, GridFS transcript/task/confirmation, interests, cached prediction APIs and student dashboard/profile/interests/career pages now exist. Compose integration and full downstream gap/recommendation workflows remain. |
-| 6. Market pipeline | Partial | A generic scraper base and legacy scraper service exist. The prescribed source adapters, ingestion pipeline, snapshots, FastAPI market routes, and UI are missing. |
+| 6. Market pipeline | Partial | Rozee, CSV, and REST API adapters, a persistent Redis-queued worker, normalized/deduped Mongo ingestion, AI skill/role enrichment, accumulated market snapshots, protected market APIs, and a student market view are implemented and locally tested. Compose runtime verification remains blocked by dependency/registry timeouts. |
 | 7. Gap/recommendations/external courses | Partial | Legacy recommendation and external-course code exists. Prescribed FastAPI contracts, canonical skill-based formulas, RAG ranking, overrides/fallbacks, and UI are not implemented end to end. |
 | 8. Assessments | Partial | Legacy assessment endpoints/service and a containerized runner exist. Adaptive assessment workflow, bank, event recomputation, retry/feedback rules, and actual sandbox isolation are absent or incomplete. |
 | 9. Counselor module | Partial | Legacy counselor endpoints/models cover some student views, notes, messages, and recommendations. Explicit assignments, alignment/risk/override/report workflows and prescribed access checks are missing. |
@@ -81,9 +81,10 @@ No phase qualifies as Done. Related legacy code is counted as Partial only to di
 
 ### Phase 6: Market pipeline
 
-- `scraper/sources/base.py` is the only source implementation; `scraper/pipeline/__init__.py` is empty. Rozee, disabled LinkedIn adapter, CSV/API sources, selectors, fetch/parse/clean/dedupe/normalize, seeded postings, blocked/degraded handling, and targeted scrape are absent.
-- No FastAPI market routes, job-posting/market-snapshot/scrape-run/schedule models or repositories, snapshot builder, AI skill extraction integration, or tests with saved HTML fixtures exist. Legacy `server-node/src/services/marketScraper.js` is not the prescribed scraper worker/pipeline.
-- Compose's `scraper-worker` does not run a worker or pipeline; it exits after printing `Scraper worker ready`.
+- `scraper/sources/` now contains a Selenium Rozee adapter with external YAML selectors, a watched-directory CSV adapter, and a configurable REST API adapter. `scraper/pipeline/runner.py` is a persistent scheduled/Redis-queued worker; it records runs, handles blocked/degraded results, normalizes HTML/text/salary, deduplicates on title/company/location/date, enriches skills and careers through the internal AI API with fallbacks, and writes Mongo postings plus accumulated snapshots and demand deltas.
+- Development seeding creates 2,000 deterministic postings after taxonomy exists. Backend market reads expose latest snapshot, career trends, top skills, and salary ranges behind `market:read`; `frontend/` now includes a student market page and dashboard link.
+- Added scraper normalization/CSV tests, backend market API tests, and frontend market rendering coverage. The old Node scraper remains unused and is not counted as implementation.
+- Runtime verification: Docker is installed and Compose configuration parses, but `docker compose up --build -d` did not complete. Dependency downloads timed out from Docker Hub/PyPI; one pip attempt specifically failed resolving/downloading `pymongo` after network timeouts. No Compose services started. Retry when registry access is stable.
 
 ### Phase 7: Gap, recommendations & external courses
 
@@ -188,6 +189,11 @@ Commands were run from their component directories where applicable. No service 
 | Phase 5 backend tests | PASS: 50 passed, including profile, prediction, interest, transcript fallback/privacy and upload queue tests. |
 | Phase 5 frontend tests/build/lint | PASS: 7 tests; TypeScript/Vite build and ESLint. |
 | Phase 5 syntax | PASS: backend and root scripts `compileall`. |
+| Phase 6 backend + scraper tests | PASS: 53 tests. |
+| Phase 6 frontend tests | PASS: 8 tests. |
+| Phase 6 frontend lint/build | PASS: ESLint and TypeScript/Vite production build. |
+| Phase 6 Ruff/syntax/Compose config | PASS: Ruff on changed Python files, Python compileall, and `docker compose config -q`. |
+| Phase 6 Compose runtime | BLOCKED: Docker available, but full image build failed during pip/Docker registry downloads (timeouts; no services started). |
 
 ### Phase 2: Auth/RBAC/Access (checkpoint)
 
@@ -226,4 +232,4 @@ Commands were run from their component directories where applicable. No service 
 
 ## Recommended Next Step
 
-Work on **Phase 1: Scaffold & infra** first. It is the prerequisite for verifying any later phase and the acceptance rule requires a runnable Compose stack at every phase boundary. Resolve the canonical prompt location, make Compose services genuinely start (including scraper worker and isolated sandbox), correct readiness checks, and make CI enforce executable gates. Then validate on a machine with Docker available before moving to Phase 2. Do not begin product-feature migration until this foundation has a repeatable green test/Compose path.
+Continue with **Phase 7: Gap, recommendations & external courses**. Implement the canonical skill evidence/gap formulas, eligibility-filtered RAG elective ranking and explanations, override-aware recommendation output, and provider/cache/search-link fallbacks in `backend/` and `frontend/`. Keep the Phase 6 Compose build failure visible as an infrastructure verification blocker; do not treat it as a passing runtime check.

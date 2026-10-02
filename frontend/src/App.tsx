@@ -7,6 +7,7 @@ import {
   StudentCareerPage,
   StudentDashboardPage,
   StudentInterestsPage,
+  StudentMarketPage,
   StudentProfilePage,
 } from './pages/StudentPages';
 import {
@@ -52,6 +53,7 @@ export default function App() {
           <Route path="/profile" element={<StudentProfilePage />} />
           <Route path="/interests" element={<StudentInterestsPage />} />
           <Route path="/career" element={<StudentCareerPage />} />
+          <Route path="/market" element={<StudentMarketPage />} />
           <Route path="*" element={<SessionRedirect />} />
         </Routes>
       )}

@@ -49,3 +49,17 @@ class JobSource(ABC):
             "url": raw.url,
             "source": self.name,
         }
+
+
+def raw_job_from_mapping(item: dict[str, Any], source: str) -> RawJob:
+    return RawJob(
+        title=str(item.get("title") or ""),
+        company=str(item.get("company") or ""),
+        location=str(item.get("location") or ""),
+        description=str(item.get("description") or ""),
+        salary_text=str(item.get("salary") or item.get("salary_text") or ""),
+        posted_at=str(item.get("posted_at") or ""),
+        url=str(item.get("url") or ""),
+        source=source,
+        raw_data=item,
+    )

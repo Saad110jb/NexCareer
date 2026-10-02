@@ -73,6 +73,9 @@ async def create_indexes(db: AsyncIOMotorDatabase) -> None:
 
     # job_postings.hash unique
     await db["job_postings"].create_index("hash", unique=True)
+    await db["job_postings"].create_index([("normalized_role", 1), ("posted_at", -1)])
+    await db["market_snapshots"].create_index([("generated_at", -1)])
+    await db["scrape_runs"].create_index([("source", 1), ("started_at", -1)])
 
     # assessments (student_id, skill_id, created_at desc)
     await db["assessments"].create_index(

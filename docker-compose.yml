@@ -140,15 +140,33 @@ services:
     build:
       context: ./scraper
       dockerfile: Dockerfile
-    command: echo "Scraper worker ready"
+    command: python -m scraper.pipeline.runner
     env_file:
       - path: .env.example
         required: true
       - path: .env
         required: false
+    environment:
+      - MONGO_URI=mongodb://mongo:27017
+      - MONGO_DB=nexcareer
+      - REDIS_URL=redis://redis:6379/0
+      - AI_ENGINE_URL=http://ai-engine:8000
+      - AI_INTERNAL_KEY=${AI_INTERNAL_KEY:-change-me}
+      - SCRAPER_ROZEE_ENABLED=${SCRAPER_ROZEE_ENABLED:-true}
+      - SCRAPER_MIN_INTERVAL_MIN=${SCRAPER_MIN_INTERVAL_MIN:-360}
+      - JOBS_CSV_DIR=/data/jobs
+      - CHROME_BINARY=/usr/bin/chromium
     depends_on:
+      mongo:
+        condition: service_healthy
       redis:
         condition: service_healthy
+      ai-engine:
+        condition: service_healthy
+    volumes:
+      - ./data/jobs:/data/jobs
+    tmpfs:
+      - /tmp:size=256M
 
   # ── Sandbox Runner (isolated) ────────────────────────────────────────────
   sandbox-runner:

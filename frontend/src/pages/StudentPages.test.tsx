@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { StudentCareerPage, StudentDashboardPage, StudentInterestsPage, StudentProfilePage } from './StudentPages';
+import { StudentCareerPage, StudentDashboardPage, StudentInterestsPage, StudentMarketPage, StudentProfilePage } from './StudentPages';
 import { api } from '../api/client';
 import { useAuthStore } from '../store/authStore';
 
@@ -102,5 +102,19 @@ describe('student career flow', () => {
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/interests/me', expect.objectContaining({
       interest_tags: [{ domain_id: 'domain-1', tag: 'Machine Learning', confidence: 0.9, source: 'manual' }],
     })));
+  });
+
+  it('shows current market demand and salary data', async () => {
+    vi.mocked(api.get).mockImplementation(async (url) => ({
+      data: url.includes('/market/skills')
+        ? { items: [{ skill_id: 'skill-1', name: 'Python', posting_count: 120 }] }
+        : { generated_at: '2026-10-01T00:00:00Z', posting_count: 2000, per_career: { 'career-1': [{ skill_id: 'skill-1' }] }, salary_stats_per_career: { 'career-1': { min: 80000, median: 120000, max: 180000 } } },
+    }) as never);
+    render(<MemoryRouter><StudentMarketPage /></MemoryRouter>);
+
+    expect(await screen.findByRole('heading', { name: 'Market intelligence' })).toBeInTheDocument();
+    expect(await screen.findByText('Python')).toBeInTheDocument();
+    expect(screen.getByText('80,000 - 180,000')).toBeInTheDocument();
+    expect(api.get).toHaveBeenCalledWith('/market/snapshots/latest');
   });
 });

@@ -1,0 +1,8 @@
+card: "[data-job-id], .job-listing, .job"
+title: "h2 a, h3 a, .job-title a"
+company: ".company-name, .company"
+location: ".job-location, .location"
+description: ".job-description, .description"
+salary: ".salary, .job-salary"
+posted_at: "time, .posted-date"
+url: "h2 a, h3 a, .job-title a"
