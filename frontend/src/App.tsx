@@ -22,11 +22,16 @@ import {
   RegisterPage,
   ResetPasswordPage,
 } from './pages/AuthPages';
+import {
+  SuperAdminModelsPage,
+  SuperAdminScraperPage,
+  SuperAdminSystemPage,
+} from './pages/SuperAdminPages';
 import { useAuthStore } from './store/authStore';
 
 function SessionRedirect() {
   const user = useAuthStore((state) => state.user);
-  return <Navigate to={user ? (user.role === 'admin' || user.role === 'super_admin' ? '/admin/access' : user.role === 'counselor' ? '/counselor' : '/dashboard') : '/login'} replace />;
+  return <Navigate to={user ? (user.role === 'super_admin' ? '/super/models' : user.role === 'admin' ? '/admin/access' : user.role === 'counselor' ? '/counselor' : '/dashboard') : '/login'} replace />;
 }
 
 export default function App() {
@@ -66,6 +71,9 @@ export default function App() {
           <Route path="/notifications" element={<NotificationPage />} />
           <Route path="/messages" element={<MessagesPage />} />
           <Route path="/meetings" element={<MeetingsPage />} />
+          <Route path="/super/models" element={<SuperAdminModelsPage />} />
+          <Route path="/super/scraper" element={<SuperAdminScraperPage />} />
+          <Route path="/super/system" element={<SuperAdminSystemPage />} />
           <Route path="*" element={<SessionRedirect />} />
         </Routes>
       )}

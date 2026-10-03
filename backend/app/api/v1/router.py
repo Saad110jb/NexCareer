@@ -26,6 +26,9 @@ from app.api.v1.realtime import router as realtime_router
 from app.api.v1.profiles import router as profiles_router
 from app.api.v1.predictions import router as predictions_router
 from app.api.v1.tasks import router as tasks_router
+from app.api.v1.superadmin_ai import router as superadmin_ai_router
+from app.api.v1.superadmin_scraper import router as superadmin_scraper_router
+from app.api.v1.superadmin_system import router as superadmin_system_router
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(health_router)
@@ -45,3 +48,6 @@ api_router.include_router(assessments_router)
 api_router.include_router(admin_questions_router)
 api_router.include_router(counselor_router)
 api_router.include_router(realtime_router)
+api_router.include_router(superadmin_ai_router)
+api_router.include_router(superadmin_scraper_router)
+api_router.include_router(superadmin_system_router)
