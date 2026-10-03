@@ -1,0 +1,353 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from bson import ObjectId
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import Response
+from motor.motor_asyncio import AsyncIOMotorDatabase  # noqa: TC002
+
+from app.core.deps import get_current_user, get_db
+from app.core.errors import NotFound, ValidationFailed
+from app.core.events import event_bus
+from app.core.rbac import Permission, Role, require_perm, require_roles
+from app.schemas.counselor import (
+    CounselorFlagCreate,  # noqa: TC001
+    CounselorNoteCreate,  # noqa: TC001
+    CounselorOverrideCreate,  # noqa: TC001
+    CounselorReportCreate,  # noqa: TC001
+)
+from app.services import counselor_service
+from app.services.learning_path_service import serialize
+from app.workers.tasks.counselor_reports import generate_counselor_report
+
+router = APIRouter(prefix="/counselor", tags=["counselor"])
+view_assigned = [require_perm(Permission.COUNSELOR_VIEW_ASSIGNED), require_roles(Role.COUNSELOR)]
+manage_flags = [require_perm(Permission.COUNSELOR_FLAG), require_roles(Role.COUNSELOR)]
+manage_overrides = [require_perm(Permission.COUNSELOR_OVERRIDE), require_roles(Role.COUNSELOR)]
+manage_notes = [require_perm(Permission.COUNSELOR_NOTE), require_roles(Role.COUNSELOR)]
+
+
+@router.get("/students", dependencies=view_assigned)
+async def list_students(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=25, ge=1, le=100),
+    batch: str | None = None,
+    department: str | None = None,
+    risk: str | None = None,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    students = await counselor_service.assigned_students(db, user["id"])
+    if batch:
+        students = [item for item in students if item.get("batch") == batch]
+    if department:
+        students = [item for item in students if item.get("department") == department]
+    if risk:
+        flagged = {
+            item["student_id"]
+            async for item in db.risk_flags.find({"status": "open", "severity": risk})
+        }
+        students = [item for item in students if str(item["_id"]) in flagged]
+    total = len(students)
+    page_items = students[(page - 1) * page_size : page * page_size]
+    return {
+        "items": [
+            {
+                "id": str(item["_id"]),
+                "full_name": item.get("full_name"),
+                "batch": item.get("batch"),
+                "department": item.get("department"),
+            }
+            for item in page_items
+        ],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+@router.get("/students/{student_id}/overview", dependencies=view_assigned)
+async def student_overview(
+    student_id: str,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    return await counselor_service.overview(db, user["id"], student_id)
+
+
+@router.get("/students/{student_id}/alignment", dependencies=view_assigned)
+async def student_alignment(
+    student_id: str,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    return await counselor_service.alignment(db, user["id"], student_id)
+
+
+@router.get("/risk-flags", dependencies=view_assigned)
+async def list_risk_flags(
+    status_filter: str = Query(default="open", alias="status"),
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    students = {
+        str(item["_id"]) for item in await counselor_service.assigned_students(db, user["id"])
+    }
+    rows = [
+        item
+        async for item in db.risk_flags.find({"status": status_filter})
+        if item.get("student_id") in students
+    ]
+    return {"items": [serialize(item) for item in rows]}
+
+
+@router.post("/students/{student_id}/flags", dependencies=manage_flags)
+async def create_risk_flag(
+    student_id: str,
+    payload: CounselorFlagCreate,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    await counselor_service.assert_counselor_can_access(db, user["id"], student_id)
+    existing = await db.risk_flags.find_one(
+        {"student_id": student_id, "types": payload.type, "status": "open"}
+    )
+    if existing:
+        return serialize(existing)
+    counselors = await _assigned_counselors(db, student_id)
+    document = {
+        "student_id": student_id,
+        "counselor_ids": counselors,
+        "types": [payload.type],
+        "severity": payload.severity,
+        "score": {"low": 30, "med": 50, "high": 70}[payload.severity],
+        "details": payload.details,
+        "status": "open",
+        "created_at": datetime.now(UTC),
+    }
+    document["_id"] = (await db.risk_flags.insert_one(document)).inserted_id
+    await event_bus.emit(
+        "risk.flag_created", {"student_id": student_id, "risk_flag_id": str(document["_id"])}
+    )
+    return serialize(document)
+
+
+@router.post("/risk-scan/{student_id}", dependencies=manage_flags)
+async def scan_student_risks(
+    student_id: str,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    await counselor_service.assert_counselor_can_access(db, user["id"], student_id)
+    return {"items": await counselor_service.scan_student_risks(db, student_id)}
+
+
+@router.post("/risk-flags/{flag_id}/acknowledge", dependencies=manage_flags)
+async def acknowledge_flag(
+    flag_id: str,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):  # noqa: B008
+    return await _update_flag(db, flag_id, user["id"], "acknowledged")
+
+
+@router.post("/risk-flags/{flag_id}/resolve", dependencies=manage_flags)
+async def resolve_flag(
+    flag_id: str,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):  # noqa: B008
+    return await _update_flag(db, flag_id, user["id"], "resolved")
+
+
+@router.post("/students/{student_id}/overrides", dependencies=manage_overrides)
+async def create_override(
+    student_id: str,
+    payload: CounselorOverrideCreate,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    result = await counselor_service.create_override(
+        db, user["id"], student_id, payload.model_dump()
+    )
+    await event_bus.emit(
+        "override.created", {"student_id": student_id, "override_id": result["id"]}
+    )
+    return result
+
+
+@router.get("/students/{student_id}/overrides", dependencies=view_assigned)
+async def override_history(
+    student_id: str,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):  # noqa: B008
+    await counselor_service.assert_counselor_can_access(db, user["id"], student_id)
+    rows = [
+        item
+        async for item in db.recommendation_overrides.find({"student_id": student_id}).sort(
+            "version", -1
+        )
+    ]
+    return {"items": [serialize(item) for item in rows]}
+
+
+@router.delete("/overrides/{override_id}", dependencies=manage_overrides)
+async def supersede_override(
+    override_id: str,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):  # noqa: B008
+    override = await db.recommendation_overrides.find_one({"_id": _object_id(override_id)})
+    if override is None:
+        raise NotFound("Override not found.")
+    await counselor_service.assert_counselor_can_access(db, user["id"], override["student_id"])
+    await db.recommendation_overrides.update_one(
+        {"_id": override["_id"]}, {"$set": {"status": "superseded"}}
+    )
+    return {"id": override_id, "status": "superseded"}
+
+
+@router.get("/students/{student_id}/notes", dependencies=view_assigned)
+async def list_notes(
+    student_id: str,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):  # noqa: B008
+    await counselor_service.assert_counselor_can_access(db, user["id"], student_id)
+    rows = [
+        item
+        async for item in db.student_notes.find({"student_id": student_id}).sort("created_at", -1)
+    ]
+    return {"items": [serialize(item) for item in rows]}
+
+
+@router.post("/students/{student_id}/notes", dependencies=manage_notes)
+async def create_note(
+    student_id: str,
+    payload: CounselorNoteCreate,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):  # noqa: B008
+    return await counselor_service.add_note(
+        db, user["id"], student_id, payload.body, payload.visibility, payload.tags
+    )
+
+
+@router.post(
+    "/reports",
+    status_code=202,
+    dependencies=[require_perm(Permission.COUNSELOR_REPORT), require_roles(Role.COUNSELOR)],
+)
+async def create_report(
+    payload: CounselorReportCreate,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    students = await counselor_service.assigned_students(db, user["id"])
+    if payload.student_id:
+        await counselor_service.assert_counselor_can_access(db, user["id"], payload.student_id)
+        selected = [payload.student_id]
+    elif payload.batch:
+        selected = [str(item["_id"]) for item in students if item.get("batch") == payload.batch]
+        if not selected:
+            raise NotFound("No assigned students in this batch.")
+    else:
+        raise ValidationFailed("A student_id or assigned batch is required.")
+    document = {
+        "created_by": user["id"],
+        "type": payload.type,
+        "format": payload.format,
+        "student_ids": selected,
+        "batch": payload.batch,
+        "status": "queued",
+        "created_at": datetime.now(UTC),
+    }
+    document["_id"] = (await db.reports.insert_one(document)).inserted_id
+    generate_counselor_report.apply_async(
+        args=[str(document["_id"]), payload.type, payload.format, selected, payload.batch]
+    )
+    return {"id": str(document["_id"]), "status": "queued"}
+
+
+@router.get(
+    "/reports/{report_id}/download",
+    dependencies=[require_perm(Permission.COUNSELOR_REPORT), require_roles(Role.COUNSELOR)],
+)
+async def download_report(
+    report_id: str,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    report = await db.reports.find_one({"_id": _object_id(report_id), "created_by": user["id"]})
+    if report is None:
+        raise NotFound("Report not found.")
+    if report.get("status") != "completed" or not report.get("content"):
+        return {"id": report_id, "status": report.get("status", "queued")}
+    return Response(
+        content=report["content"],
+        media_type=report.get("content_type", "application/octet-stream"),
+        headers={
+            "Content-Disposition": f'attachment; filename="{report.get("filename", "report.csv")}"'
+        },
+    )
+
+
+@router.get(
+    "/reports/{report_id}/status",
+    dependencies=[require_perm(Permission.COUNSELOR_REPORT), require_roles(Role.COUNSELOR)],
+)
+async def report_status(
+    report_id: str,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    report = await db.reports.find_one(
+        {"_id": _object_id(report_id), "created_by": user["id"]}, {"status": 1, "row_count": 1}
+    )
+    if report is None:
+        raise NotFound("Report not found.")
+    return {
+        "id": report_id,
+        "status": report.get("status", "queued"),
+        "row_count": report.get("row_count"),
+    }
+
+
+async def _update_flag(
+    db: AsyncIOMotorDatabase, flag_id: str, counselor_id: str, status_value: str
+):
+    flag = await db.risk_flags.find_one({"_id": _object_id(flag_id)})
+    if flag is None:
+        raise NotFound("Risk flag not found.")
+    await counselor_service.assert_counselor_can_access(db, counselor_id, flag["student_id"])
+    await db.risk_flags.update_one(
+        {"_id": flag["_id"]}, {"$set": {"status": status_value, "resolved_by": counselor_id}}
+    )
+    flag.update({"status": status_value, "resolved_by": counselor_id})
+    return serialize(flag)
+
+
+async def _assigned_counselors(db: AsyncIOMotorDatabase, student_id: str) -> list[str]:
+    student = await db.users.find_one({"_id": _object_id(student_id)})
+    assignments = [item async for item in db.counselor_assignments.find({"active": True})]
+    return list(
+        dict.fromkeys(
+            item["counselor_id"]
+            for item in assignments
+            if (item.get("scope") == "student" and item.get("student_id") == student_id)
+            or (item.get("scope") == "batch" and item.get("batch") == (student or {}).get("batch"))
+            or (
+                item.get("scope") == "department"
+                and item.get("department") == (student or {}).get("department")
+            )
+        )
+    )
+
+
+def _object_id(value: str):
+    try:
+        return ObjectId(value)
+    except Exception as exc:
+        raise ValidationFailed("Invalid identifier.") from exc

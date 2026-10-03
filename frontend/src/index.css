@@ -214,6 +214,43 @@ td { padding: 12px 9px; border-top: 1px solid #edf0ed; color: #43524c; white-spa
 .assessment-submit { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; }
 .assessment-submit .button-secondary { margin-right: auto; }
 .assessment-session textarea { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); background: #fbfcfa; font: 12px/1.6 Consolas, monospace; }
+.counselor-shell { min-height: 100vh; padding-bottom: 55px; color: var(--ink); }
+.counselor-header { min-height: 62px; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 0 clamp(18px, 4vw, 58px); border-bottom: 1px solid var(--line); background: #fff; }
+.counselor-header > div { display: flex; align-items: center; gap: 15px; color: var(--muted); font-size: 11px; }
+.counselor-header strong { color: var(--green-dark); }
+.counselor-content { max-width: 1320px; margin: 0 auto; padding: 34px 24px 60px; }
+.counselor-content .page-heading { margin-bottom: 22px; }
+.counselor-content .page-heading .eyebrow { margin: 0 0 7px; }
+.counselor-content .page-heading h1 { margin: 0; font: 800 27px Manrope, sans-serif; }
+.counselor-layout { display: grid; grid-template-columns: 255px minmax(0, 1fr); align-items: start; gap: 18px; }
+.counselor-roster { position: sticky; top: 16px; display: grid; gap: 5px; padding: 16px; border: 1px solid var(--line); border-radius: 5px; background: #fff; }
+.counselor-roster h2 { margin: 0 0 8px; font: 700 15px Manrope, sans-serif; }
+.counselor-roster button { display: grid; gap: 4px; padding: 11px 10px; border: 0; border-left: 2px solid transparent; text-align: left; color: var(--ink); background: transparent; }
+.counselor-roster button.selected { border-left-color: var(--coral); background: #f8f4ef; }
+.counselor-roster button strong { font-size: 12px; }
+.counselor-roster button span { color: var(--muted); font-size: 10px; }
+.counselor-student { min-width: 0; padding: 21px; border: 1px solid var(--line); border-radius: 5px; background: #fff; }
+.counselor-student-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
+.counselor-student-heading > div { display: grid; gap: 5px; }
+.counselor-student-heading span:not(.role-chip) { color: var(--muted); font-size: 10px; }
+.counselor-student-heading h2 { margin: 0; font: 700 20px Manrope, sans-serif; }
+.counselor-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 18px 0; }
+.counselor-metrics > div { display: grid; gap: 8px; padding: 13px; border-top: 2px solid var(--green); background: #f3f7f3; }
+.counselor-metrics span { color: var(--muted); font-size: 9px; font-weight: 800; }
+.counselor-metrics strong { color: var(--ink); font: 700 20px Manrope, sans-serif; }
+.counselor-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.counselor-columns > section { min-width: 0; }
+.counselor-columns h3 { margin: 20px 0 9px; font: 700 13px Manrope, sans-serif; }
+.counselor-columns h3:first-child { margin-top: 0; }
+.counselor-actions, .note-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.note-actions select { min-height: 37px; border: 1px solid var(--line); border-radius: 4px; padding: 0 8px; color: var(--ink); background: #fff; font-size: 11px; }
+.counselor-recommendation { display: grid; grid-template-columns: minmax(0, 1fr) 34px 34px; align-items: center; gap: 5px; padding: 10px 0; border-top: 1px solid #edf0ed; }
+.counselor-recommendation > div { display: grid; gap: 4px; }
+.counselor-recommendation strong { font-size: 11px; }
+.counselor-recommendation span { color: var(--muted); font-size: 10px; }
+.counselor-note { padding: 11px 0; border-top: 1px solid #edf0ed; }
+.counselor-note p { margin: 0 0 5px; color: #43524c; font-size: 12px; line-height: 1.6; white-space: pre-wrap; }
+.counselor-note span { color: var(--muted); font-size: 10px; }
 .gap-workspace { padding: 0 22px 12px; }
 .gap-summary { display: flex; align-items: center; gap: 32px; padding: 21px 0; border-bottom: 1px solid var(--line); }
 .gap-summary > div { display: grid; gap: 6px; }
@@ -303,6 +340,10 @@ td { padding: 12px 9px; border-top: 1px solid #edf0ed; color: #43524c; white-spa
   .market-heading-actions { align-items: flex-start; flex-direction: column; gap: 12px; }
   .assessment-selectors { grid-template-columns: 1fr; }
   .assessment-submit { flex-wrap: wrap; }
+  .counselor-layout { grid-template-columns: 1fr; }
+  .counselor-roster { position: static; }
+  .counselor-columns { grid-template-columns: 1fr; }
+  .counselor-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gap-summary { align-items: flex-start; flex-direction: column; gap: 16px; }
   .gap-summary .button-primary { margin-left: 0; }
   .student-aside { position: static; }

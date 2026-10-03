@@ -110,6 +110,18 @@ async def create_indexes(db: AsyncIOMotorDatabase) -> None:
     await db["risk_flags"].create_index(
         [("status", 1), ("severity", 1)]
     )
+    await db["risk_flags"].create_index(
+        [("student_id", 1), ("status", 1), ("types", 1)]
+    )
+    await db["student_notes"].create_index(
+        [("student_id", 1), ("counselor_id", 1), ("created_at", -1)]
+    )
+    await db["reports"].create_index(
+        [("created_by", 1), ("created_at", -1)]
+    )
+    await db["enrollments"].create_index(
+        [("student_id", 1), ("course_code", 1)]
+    )
 
     # Text index on courses(title, description)
     await db["courses"].create_index(

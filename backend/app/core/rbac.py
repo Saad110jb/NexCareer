@@ -42,6 +42,7 @@ class Permission(StrEnum):
     COUNSELOR_MESSAGE = "counselor:message"
     COUNSELOR_SCHEDULE = "counselor:schedule"
     COUNSELOR_REPORT = "counselor:report"
+    COUNSELOR_NOTE = "counselor:note"
 
     # Admin
     CATALOG_MANAGE = "catalog:manage"
@@ -79,6 +80,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.COUNSELOR_MESSAGE,
             Permission.COUNSELOR_SCHEDULE,
             Permission.COUNSELOR_REPORT,
+            Permission.COUNSELOR_NOTE,
             Permission.MARKET_READ,
             Permission.ANALYTICS_READ,
         }

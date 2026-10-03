@@ -18,7 +18,7 @@ Scope: repository source, services, infrastructure, docs, scripts, and checked-i
 | 6. Market pipeline | Partial | Rozee, CSV, and REST API adapters, a persistent Redis-queued worker, normalized/deduped Mongo ingestion, AI skill/role enrichment, accumulated market snapshots, protected market APIs, and a student market view are implemented and locally tested. Compose runtime verification remains blocked by dependency/registry timeouts. |
 | 7. Gap/recommendations/external courses | Partial | FastAPI gap reports, AI-backed elective ranking with local eligibility/popularity fallbacks, override-aware output, Coursera/Udemy adapters and cache/search-link fallback, and student gap/recommendation pages are implemented and directly tested. Live Mongo/provider integrations remain unavailable here. |
 | 8. Assessments | Partial | FastAPI assessment/question-bank flows, adaptive selection, timed/autosaved MCQ and coding attempts, feedback gates, profile skill updates, and a Linux child-process sandbox with rlimits/seccomp are implemented. Linux sandbox integration is not verified on this Windows host. |
-| 9. Counselor module | Partial | Legacy counselor endpoints/models cover some student views, notes, messages, and recommendations. Explicit assignments, alignment/risk/override/report workflows and prescribed access checks are missing. |
+| 9. Counselor module | Partial | FastAPI assignment-scoped student views, alignment, risk scans/flags, versioned recommendation overrides, notes, and CSV/PDF report tasks are implemented with counselor workspace UI and direct access-control tests. Meetings, availability, and live Mongo/report-worker verification remain. |
 | 10. Real-time layer | Partial | REST notifications/messages exist in the legacy app and FastAPI has an in-process event helper. No Redis-backed event bus, WebSocket ticket/fan-out, meeting scheduler, or ICS/reminders workflow was found. |
 | 11. Super Admin AI ops | Partial | Legacy Super Admin routes cover some system/scraper controls; retraining is not the prescribed model pipeline. No FastAPI ops routes, real registry promotion/rollback/drift/schedules, or full metrics workflow exists. |
 | 12. Hardening | Partial | Some headers, rate limiting, indexes, monitoring config, and docs exist. Encryption/privacy workflows, comprehensive security tests, k6 load test, coverage gate, complete dashboards/runbook, and accurate API/traceability docs are missing. |
@@ -108,9 +108,9 @@ No phase qualifies as Done. Related legacy code is counted as Partial only to di
 
 ### Phase 9: Counselor module
 
-- No FastAPI counselor router/service/models exist for explicit `counselor_assignments`, scoped student listing/overview, enrollment alignment, risk flags/scans, versioned overrides, shared/private notes, asynchronous reports/download, or availability.
-- Legacy counselor routes cover some student views/notes/messages/recommendation mutation, but not the specified `/counselor/students/{id}/overview`, `/alignment`, risk-flag lifecycle, assignment object checks, override history/superseding, or report-task contract. The `Counsler.js` spelling and legacy schema differ from the specified collection models.
-- No tests establish that counselors cannot read unassigned students or that `counselor_only` notes never leak.
+- Added assignment-aware counselor listing, student overview, enrollment alignment/freshness, scoped manual/rules-based risk scanning with open-flag upserts, acknowledge/resolve, versioned recommendation approve/modify/add/reject, override history/superseding, and counselor-only/shared notes. Each student-specific route checks assignment scope; notes are served only through counselor routes.
+- Added retriable batch risk-scan and report tasks, CSV and generated PDF report artifacts, owner-checked report status/download, and query indexes. The counselor workspace supports roster selection, overview/alignment/risks, note visibility, recommendation actions, and progress CSV export.
+- Tests cover student and department assignment checks, unassigned-counselor denial, idempotent risk flags, override version/supersede behavior, note and flag APIs, report ownership/download, and report artifact generation. Meetings, availability, and assignment-targeted integration with real Mongo remain for Phase 10/runtime verification.
 
 ### Phase 10: Real-time layer
 
@@ -210,6 +210,10 @@ Commands were run from their component directories where applicable. No service 
 | Phase 8 frontend tests/lint/build | PASS: 11 Vitest tests, ESLint, and TypeScript/Vite production build. |
 | Phase 8 scoped Ruff/mypy | PASS: changed runner/assessment/seeder Ruff clean; mypy reports no issues in the assessment API/service/task and seed command. |
 | Phase 8 runtime sandbox | NOT VERIFIED: host is Windows, MongoDB endpoint is unavailable, and no Docker/container command was run. |
+| Phase 9 backend tests | PASS: full backend/scraper/sandbox suite 74 passed, 1 Linux-only skip; includes counselor access/risk/override/report tests. |
+| Phase 9 frontend tests/build | PASS: 12 Vitest tests, ESLint, and TypeScript/Vite production build. |
+| Phase 9 scoped Ruff/mypy | PASS: counselor routes/services/report/risk tasks and tests are Ruff-clean; mypy reports no issues in 4 counselor source files. |
+| Phase 9 process integration | NOT VERIFIED: MongoDB is unreachable from this machine, so API/report workers could not be started against a live database. |
 
 ### Phase 2: Auth/RBAC/Access (checkpoint)
 
@@ -248,4 +252,4 @@ Commands were run from their component directories where applicable. No service 
 
 ## Current Checkpoint
 
-Phase 8 local verification is complete; Phase 9 is next. Implement counselor-assignment-scoped views, alignment, risk flags, versioned recommendation overrides, notes, and report tasks in the FastAPI backend and prescribed frontend.
+Phase 9 local verification is complete; Phase 10 is next. Add Redis Streams/pub-sub delivery, authenticated WebSocket tickets/fan-out, notification preferences, conversations/messages, meeting availability/conflict checks, reminders, and ICS delivery in the FastAPI app and `frontend/`.

@@ -120,7 +120,7 @@ def merge_overrides(
         if action == "reject":
             visible.pop(item_ref, None)
         elif action in {"modify", "approve"} and item_ref in visible:
-            visible[item_ref] = visible[item_ref] | {
+            visible[item_ref] = visible[item_ref] | override.get("payload", {}) | {
                 "counselor_override": action,
                 "override_note": override.get("note", ""),
             }

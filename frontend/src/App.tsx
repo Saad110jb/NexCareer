@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { api } from './api/client';
 import { AdminAccessPage } from './pages/AdminAccessPage';
 import { AdminCatalogPage, AdminSyllabiPage } from './pages/AdminCatalogPage';
+import { CounselorDashboardPage } from './pages/CounselorPages';
 import {
   StudentCareerPage,
   StudentDashboardPage,
@@ -24,7 +25,7 @@ import { useAuthStore } from './store/authStore';
 
 function SessionRedirect() {
   const user = useAuthStore((state) => state.user);
-  return <Navigate to={user ? (user.role === 'admin' || user.role === 'super_admin' ? '/admin/access' : '/dashboard') : '/login'} replace />;
+  return <Navigate to={user ? (user.role === 'admin' || user.role === 'super_admin' ? '/admin/access' : user.role === 'counselor' ? '/counselor' : '/dashboard') : '/login'} replace />;
 }
 
 export default function App() {
@@ -60,6 +61,7 @@ export default function App() {
           <Route path="/skill-gap/:careerId" element={<StudentSkillGapPage />} />
           <Route path="/recommendations" element={<StudentRecommendationsPage />} />
           <Route path="/assessments" element={<StudentAssessmentsPage />} />
+          <Route path="/counselor" element={<CounselorDashboardPage />} />
           <Route path="*" element={<SessionRedirect />} />
         </Routes>
       )}
