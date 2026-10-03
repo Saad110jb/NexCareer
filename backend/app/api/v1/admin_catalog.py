@@ -58,6 +58,15 @@ async def list_domains(
 ):
     return await _read_page("domains", db, page, page_size)
 
+@router.get("/skills", tags=["taxonomy"])
+async def list_skills(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(100, ge=1, le=200),
+    user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    return await _read_page("skills", db, page, page_size)
+
 
 @router.get("/admin/domains", dependencies=[catalog_admin])
 async def admin_domains(

@@ -130,11 +130,21 @@ async def create_indexes(db: AsyncIOMotorDatabase) -> None:
     await db["skill_gap_reports"].create_index(
         [("student_id", 1), ("is_current", 1)]
     )
+    await db["skill_gap_reports"].create_index(
+        [("student_id", 1), ("career_id", 1), ("generated_at", -1)]
+    )
 
     # recommendations (student_id, is_current)
     await db["recommendations"].create_index(
         [("student_id", 1), ("is_current", 1)]
     )
+    await db["recommendation_overrides"].create_index(
+        [("student_id", 1), ("status", 1), ("version", 1)]
+    )
+    await db["external_courses"].create_index(
+        [("provider", 1), ("external_id", 1)], unique=True
+    )
+    await db["external_courses"].create_index("expires_at", expireAfterSeconds=0)
 
     # counselor_assignments (counselor_id, active)
     await db["counselor_assignments"].create_index(

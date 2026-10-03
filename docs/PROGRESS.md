@@ -16,7 +16,7 @@ Scope: repository source, services, infrastructure, docs, scripts, and checked-i
 | 4. AI engine core | Partial | Internal API, embeddings/fallbacks, extraction, feature parity, synthetic/real data pipeline, calibrated XGBoost/SHAP, registry, and backend circuit-breaker client exist. Docker startup/weights and production AI evaluation remain unverified. |
 | 5. Student flow | Partial | FastAPI profile, GridFS transcript/task/confirmation, interests, cached prediction APIs and student dashboard/profile/interests/career pages now exist. Compose integration and full downstream gap/recommendation workflows remain. |
 | 6. Market pipeline | Partial | Rozee, CSV, and REST API adapters, a persistent Redis-queued worker, normalized/deduped Mongo ingestion, AI skill/role enrichment, accumulated market snapshots, protected market APIs, and a student market view are implemented and locally tested. Compose runtime verification remains blocked by dependency/registry timeouts. |
-| 7. Gap/recommendations/external courses | Partial | Legacy recommendation and external-course code exists. Prescribed FastAPI contracts, canonical skill-based formulas, RAG ranking, overrides/fallbacks, and UI are not implemented end to end. |
+| 7. Gap/recommendations/external courses | Partial | FastAPI gap reports, AI-backed elective ranking with local eligibility/popularity fallbacks, override-aware output, Coursera/Udemy adapters and cache/search-link fallback, and student gap/recommendation pages are implemented and directly tested. Live Mongo/provider integrations remain unavailable here. |
 | 8. Assessments | Partial | Legacy assessment endpoints/service and a containerized runner exist. Adaptive assessment workflow, bank, event recomputation, retry/feedback rules, and actual sandbox isolation are absent or incomplete. |
 | 9. Counselor module | Partial | Legacy counselor endpoints/models cover some student views, notes, messages, and recommendations. Explicit assignments, alignment/risk/override/report workflows and prescribed access checks are missing. |
 | 10. Real-time layer | Partial | REST notifications/messages exist in the legacy app and FastAPI has an in-process event helper. No Redis-backed event bus, WebSocket ticket/fan-out, meeting scheduler, or ICS/reminders workflow was found. |
@@ -84,13 +84,20 @@ No phase qualifies as Done. Related legacy code is counted as Partial only to di
 - `scraper/sources/` now contains a Selenium Rozee adapter with external YAML selectors, a watched-directory CSV adapter, and a configurable REST API adapter. `scraper/pipeline/runner.py` is a persistent scheduled/Redis-queued worker; it records runs, handles blocked/degraded results, normalizes HTML/text/salary, deduplicates on title/company/location/date, enriches skills and careers through the internal AI API with fallbacks, and writes Mongo postings plus accumulated snapshots and demand deltas.
 - Development seeding creates 2,000 deterministic postings after taxonomy exists. Backend market reads expose latest snapshot, career trends, top skills, and salary ranges behind `market:read`; `frontend/` now includes a student market page and dashboard link.
 - Added scraper normalization/CSV tests, backend market API tests, and frontend market rendering coverage. The old Node scraper remains unused and is not counted as implementation.
-- Runtime verification: Docker is installed and Compose configuration parses, but `docker compose up --build -d` did not complete. Dependency downloads timed out from Docker Hub/PyPI; one pip attempt specifically failed resolving/downloading `pymongo` after network timeouts. No Compose services started. Retry when registry access is stable.
+- Earlier Compose build attempts stopped during Docker Hub/PyPI dependency downloads; no services started. Compose is not re-attempted under the current no-Docker-work instruction.
 
 ### Phase 7: Gap, recommendations & external courses
 
-- No FastAPI `skill_gap.py`, `recommendations.py`, `external_courses.py`, their services/models, or formulas/tests for skill evidence, priority, coverage, eligibility, semantic course ranking, and explanations exist.
-- No embeddings/RAG path or counselor override merge/orphan semantics exists in the prescribed app. The legacy recommendation code and `externalCourseService.js` are separate schemas/routes and do not implement the entire required fallback ladder and semantic ranking contract.
-- `backend/app/integrations/` has no Coursera/Udemy provider implementations, provider cache/circuit breaker, or refresh task. The official frontend has no course/recommendation/availability alternatives UI.
+- Added `/skill-gap/run` and `/skill-gap/current` with assessment > course > self-report evidence precedence, capped evidence levels, weighted demand priority/coverage, stale-market metadata, related-career fallback, and targeted scraper queueing when Redis is enabled. Reports are scoped to the authenticated student.
+- Added recommendation generation/current endpoints with student-owned gap validation, semester/prerequisite/availability filtering, AI vector ranking, popularity-by-skill fallback, explanations, counselor override merge, and orphaned override reporting. Added Coursera/Udemy HTTP adapters, provider timeout/retry/circuit-breaker behavior, expiring Mongo cache, async cache refresh task, and generic search URLs when results are absent.
+- Added student skill-gap and elective pages with evidence/coverage, counselor badges, availability alternatives, loading/error/empty states, and career-to-gap navigation. Added focused formula, eligibility, ownership, recommendation generation, cache, and empty-provider fallback tests.
+- Runtime caveat: MongoDB ping to the configured URI timed out; no service processes were started. **Compose not verified on this machine**; no Docker command was run for this checkpoint per user instruction.
+
+### Local development mode
+
+- Added `scripts/dev_local.ps1` and `docs/LOCAL_DEV.md`. The launcher starts backend, AI engine, and frontend in separate PowerShell windows and optionally starts Celery with `--pool=solo` via `-StartWorker`.
+- `LOCAL_DEV=1` skips backend Redis connection, uses in-memory rate limiting, reports Redis as skipped in readiness, enables eager Celery execution, and forces `VECTOR_BACKEND=local`. MongoDB remains required and is supplied with `MONGO_URI` (local or Atlas). Starting a separate Celery worker still requires Redis; it is intentionally opt-in because eager tasks need no worker.
+- PowerShell parser validation passed; direct settings check confirmed eager mode and local vector selection. Vite started and its root endpoint returned HTTP 200. Configured Mongo ping timed out, so backend and AI-engine process health endpoints could not be exercised.
 
 ### Phase 8: Assessments
 
@@ -193,7 +200,11 @@ Commands were run from their component directories where applicable. No service 
 | Phase 6 frontend tests | PASS: 8 tests. |
 | Phase 6 frontend lint/build | PASS: ESLint and TypeScript/Vite production build. |
 | Phase 6 Ruff/syntax/Compose config | PASS: Ruff on changed Python files, Python compileall, and `docker compose config -q`. |
-| Phase 6 Compose runtime | BLOCKED: Docker available, but full image build failed during pip/Docker registry downloads (timeouts; no services started). |
+| Phase 6 Compose runtime | BLOCKED: earlier image build stopped during pip/Docker registry downloads; no services started. |
+| Phase 7 backend + scraper tests | PASS: 60 tests, including gap evidence/coverage, eligibility, ownership, recommendation generation, cache, and provider-empty search-link fallback. |
+| Phase 7 frontend tests/lint/build | PASS: 10 Vitest tests, ESLint, and TypeScript/Vite production build. |
+| Phase 7 scoped Ruff/mypy | PASS: changed Phase 7 modules and tests are Ruff-clean; mypy reports no issues in 9 Phase 7 source files. Existing unrelated backend Ruff debt remains for Phase 12. |
+| Local development mode | PASS: PowerShell script parses; `LOCAL_DEV=1` forces local vectors and Celery eager mode; local readiness regression passes without Redis. Mongo ping timed out, so process-level health was not verified. |
 
 ### Phase 2: Auth/RBAC/Access (checkpoint)
 
@@ -230,6 +241,6 @@ Commands were run from their component directories where applicable. No service 
 - Deviations/blockers: live Compose path cannot run without Docker; no Mongo/GridFS/Celery/AI integration was exercised end to end. Downstream selected-career gap/recommendation paths, event-driven full recompute, assessment/market widgets, report export/delete, and sensitive field encryption are still to come in their ordered phases.
 - Files changed: `backend/app/api/v1/{router.py,profiles.py,predictions.py,tasks.py}`, `backend/app/models/student.py`, `backend/app/schemas/student.py`, `backend/app/services/{profile_service.py,transcript_parser.py}`, `backend/app/workers/tasks/parse_pdf.py`, `backend/app/db/mongo.py`, `backend/app/tests/unit/{test_profile_service.py,test_student_api.py,test_transcript_parser.py}`, `frontend/src/App.tsx`, `frontend/src/pages/{StudentPages.tsx,StudentPages.test.tsx}`, `frontend/src/index.css`.
 
-## Recommended Next Step
+## Current Checkpoint
 
-Continue with **Phase 7: Gap, recommendations & external courses**. Implement the canonical skill evidence/gap formulas, eligibility-filtered RAG elective ranking and explanations, override-aware recommendation output, and provider/cache/search-link fallbacks in `backend/` and `frontend/`. Keep the Phase 6 Compose build failure visible as an infrastructure verification blocker; do not treat it as a passing runtime check.
+Phase 7 local verification is complete; Phase 8 is next. Continue with the assessment bank/workflow and replace the existing runner with per-process resource limits, no network, tmpfs working directories, and no `delete=False` temporary files. Keep Compose untouched and rely on direct tests and local-process checks when MongoDB becomes reachable.

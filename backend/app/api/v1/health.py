@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Response
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from redis.asyncio import Redis
 
+from app.core.config import settings
 from app.core.deps import get_db, get_redis
 
 router = APIRouter(prefix="/health", tags=["health"])
@@ -25,7 +26,7 @@ async def liveness():
 async def readiness(
     response: Response,
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
-    redis: Redis = Depends(get_redis),  # noqa: B008
+    redis: Redis | None = Depends(get_redis),  # noqa: B008
 ):
     """
     Readiness probe — checks all critical dependencies.
@@ -41,13 +42,15 @@ async def readiness(
     except Exception:
         checks["mongo"] = "down"
 
-    # Redis
-    try:
-        checks["redis"] = "ok" if await redis.ping() else "down"
-    except Exception:
-        checks["redis"] = "down"
+    if settings.LOCAL_DEV:
+        checks["redis"] = "skipped"
+    else:
+        try:
+            checks["redis"] = "ok" if redis is not None and await redis.ping() else "down"
+        except Exception:
+            checks["redis"] = "down"
 
-    all_ok = all(v == "ok" for v in checks.values())
+    all_ok = checks["mongo"] == "ok" and (settings.LOCAL_DEV or checks["redis"] == "ok")
     response.status_code = 200 if all_ok else 503
     return {
         "status": "ready" if all_ok else "degraded",

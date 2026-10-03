@@ -80,6 +80,33 @@ class TestConfig:
             app.dependency_overrides.pop(get_db, None)
             app.dependency_overrides.pop(get_redis, None)
 
+    def test_local_dev_readiness_skips_redis(self, monkeypatch):
+        from app.core import config
+        from app.core.deps import get_db, get_redis
+        from app.main import app
+
+        monkeypatch.setattr(config.settings, "LOCAL_DEV", True)
+
+        class FakeDatabase:
+            async def command(self, command):
+                return {"ok": 1.0}
+
+        async def fake_database():
+            return FakeDatabase()
+
+        async def no_redis():
+            return None
+
+        app.dependency_overrides[get_db] = fake_database
+        app.dependency_overrides[get_redis] = no_redis
+        try:
+            response = TestClient(app).get("/api/v1/health/ready")
+            assert response.status_code == 200
+            assert response.json()["checks"]["redis"] == "skipped"
+        finally:
+            app.dependency_overrides.pop(get_db, None)
+            app.dependency_overrides.pop(get_redis, None)
+
     def test_domain_parsing_from_string(self):
         s = Settings(
             _env_file=None,

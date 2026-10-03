@@ -40,14 +40,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     await create_indexes(db)
 
     # Redis
-    app.state.redis = aioredis.from_url(
+    app.state.redis = None if settings.LOCAL_DEV else aioredis.from_url(
         settings.REDIS_URL,
         decode_responses=True,
     )
-    logger.info("redis_connected")
+    logger.info("redis_skipped" if settings.LOCAL_DEV else "redis_connected")
 
     # Rate limiter storage
-    limiter.storage_uri = settings.REDIS_URL
+    limiter.storage_uri = None if settings.LOCAL_DEV else settings.REDIS_URL
 
     # AI Engine HTTP client
     app.state.ai_client = AIEngineClient()
@@ -59,7 +59,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # ── Shutdown ─────────────────────────────────────────
     logger.info("shutdown_begin")
     await app.state.ai_client.close()
-    await app.state.redis.aclose()
+    if app.state.redis is not None:
+        await app.state.redis.aclose()
     await close_db()
     logger.info("shutdown_complete")
 

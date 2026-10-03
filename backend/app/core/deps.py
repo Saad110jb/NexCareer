@@ -24,9 +24,9 @@ async def get_db(request: Request) -> AsyncIOMotorDatabase:
     return request.app.state.db
 
 
-async def get_redis(request: Request) -> aioredis.Redis:
-    """Return the async Redis client attached at startup."""
-    return request.app.state.redis
+async def get_redis(request: Request) -> aioredis.Redis | None:
+    """Return the async Redis client, or None in local development mode."""
+    return getattr(request.app.state, "redis", None)
 
 
 async def get_current_user(

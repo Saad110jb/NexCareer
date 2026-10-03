@@ -9,6 +9,8 @@ import {
   StudentInterestsPage,
   StudentMarketPage,
   StudentProfilePage,
+  StudentRecommendationsPage,
+  StudentSkillGapPage,
 } from './pages/StudentPages';
 import {
   ForgotPasswordPage,
@@ -54,6 +56,8 @@ export default function App() {
           <Route path="/interests" element={<StudentInterestsPage />} />
           <Route path="/career" element={<StudentCareerPage />} />
           <Route path="/market" element={<StudentMarketPage />} />
+          <Route path="/skill-gap/:careerId" element={<StudentSkillGapPage />} />
+          <Route path="/recommendations" element={<StudentRecommendationsPage />} />
           <Route path="*" element={<SessionRedirect />} />
         </Routes>
       )}

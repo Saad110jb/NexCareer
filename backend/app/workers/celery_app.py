@@ -27,6 +27,8 @@ celery_app.conf.update(
     worker_prefetch_multiplier=1,
     task_default_retry_delay=30,
     task_max_retries=3,
+    task_always_eager=settings.LOCAL_DEV,
+    task_eager_propagates=settings.LOCAL_DEV,
     beat_schedule={},  # Populated dynamically from DB in Phase 10
 )
 

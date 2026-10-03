@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowRight, BookOpen, BrainCircuit, FileUp, LogOut, Plus, Sparkles, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../api/client';
@@ -48,7 +48,7 @@ export function StudentDashboardPage() {
   const primary = prediction?.top_paths?.[0];
 
   return <StudentShell active="dashboard">
-    <div className="student-heading"><div><p className="eyebrow">YOUR CAREER ROADMAP</p><h1>Good to see you, {user.full_name.split(' ')[0]}</h1><p>Academic progress, career direction, and your next step.</p></div><div className="market-heading-actions"><Link className="text-link" to="/market">Market intelligence <ArrowRight size={14} /></Link><Link className="button-primary" to="/career">View career paths <ArrowRight size={16} /></Link></div></div>
+    <div className="student-heading"><div><p className="eyebrow">YOUR CAREER ROADMAP</p><h1>Good to see you, {user.full_name.split(' ')[0]}</h1><p>Academic progress, career direction, and your next step.</p></div><div className="market-heading-actions"><Link className="text-link" to="/market">Market intelligence <ArrowRight size={14} /></Link>{primary && <Link className="text-link" to={`/skill-gap/${primary.career_id.replaceAll('_', '-')}`}>Skill gap <ArrowRight size={14} /></Link>}<Link className="text-link" to="/recommendations">Recommendations <ArrowRight size={14} /></Link><Link className="button-primary" to="/career">View career paths <ArrowRight size={16} /></Link></div></div>
     {prediction?.data_quality_flag === 'based_on_limited_data' && <div className="quality-banner"><Sparkles size={16} /><span>Your career estimate is based on limited synthetic training data. Treat it as a starting point for exploration.</span></div>}
     {loading ? <div className="student-loading" aria-label="Loading student dashboard" /> : <div className="student-grid">
       <section className="student-section career-summary"><div className="section-kicker"><BrainCircuit size={16} /> CURRENT DIRECTION</div>{primary ? <><p className="career-name">{formatCareer(primary.career_id)}</p><div className="confidence-row"><span>{Math.round(primary.calibrated_confidence * 100)}% confidence</span><span>Model {prediction.model_version}</span></div><div className="confidence-meter"><span style={{ width: `${Math.round(primary.calibrated_confidence * 100)}%` }} /></div><Link className="text-link" to="/career">Explore all paths <ArrowRight size={14} /></Link></> : <><p className="section-empty">Your first career prediction is ready when your profile is at least 60% complete.</p><Link className="text-link" to="/profile">Complete your profile <ArrowRight size={14} /></Link></>}</section>
@@ -262,6 +262,98 @@ export function StudentMarketPage() {
         {careers.length ? <div className="market-career-list">{careers.map(([careerId, items]) => { const salary = snapshot.salary_stats_per_career[careerId]; return <article key={careerId}><div><strong>{formatCareer(careerId)}</strong><span>{items.length} skills identified</span></div><div className="salary-range"><span>Monthly PKR</span><strong>{salary?.median ? `${Math.round(salary.min ?? salary.median).toLocaleString()} - ${Math.round(salary.max ?? salary.median).toLocaleString()}` : 'Not reported'}</strong></div></article>; })}</div> : <p className="section-empty">Career-level demand will appear when postings match the career taxonomy.</p>}
       </section>
     </div>}
+  </StudentShell>;
+}
+
+type GapReport = {
+  id: string;
+  career_id: string;
+  required: { skill_id: string; required_level: number; student_level: number; gap: number; priority: number; evidence: string }[];
+  coverage_pct: number;
+  confidence_note: string;
+  market_data_stale: boolean;
+};
+
+export function StudentSkillGapPage() {
+  const { careerId = '' } = useParams();
+  const user = useAuthStore((state) => state.user);
+  const [report, setReport] = useState<GapReport | null>(null);
+  const [skills, setSkills] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    Promise.all([
+      api.get('/skills?page=1&page_size=100').then(({ data }) => setSkills(Object.fromEntries(data.items.map((item: { id: string; name: string }) => [item.id, item.name])))).catch(() => undefined),
+      api.get(`/skill-gap/current?career_id=${encodeURIComponent(careerId)}`).then(({ data }) => setReport(data)).catch(() => undefined),
+    ]).finally(() => setLoading(false));
+  }, [careerId]);
+  if (!user) return <Navigate to="/login" replace />;
+
+  async function runGap() {
+    setBusy(true);
+    setError('');
+    try {
+      const { data } = await api.post('/skill-gap/run', { career_id: careerId });
+      setReport(data);
+    } catch { setError('Skill-gap analysis could not be completed.'); }
+    finally { setBusy(false); }
+  }
+
+  async function generateRecommendations() {
+    if (!report) return;
+    setBusy(true);
+    try {
+      await api.post('/recommendations/generate', { gap_report_id: report.id });
+      window.location.assign('/recommendations');
+    } catch { setError('Recommendations could not be generated.'); }
+    finally { setBusy(false); }
+  }
+
+  return <StudentShell active="career"><div className="student-heading"><div><p className="eyebrow">SKILL GAP</p><h1>{formatCareer(careerId)}</h1><p>Compare your evidence-backed skill levels with this career's requirements.</p></div><button className="button-primary" disabled={busy} onClick={() => void runGap()}><Sparkles size={15} /> {busy ? 'Calculating…' : 'Refresh analysis'}</button></div>
+    {error && <div className="quality-banner warning-banner" role="alert">{error}</div>}
+    {report?.market_data_stale && <div className="quality-banner warning-banner">Market data is older than 14 days. This report uses the latest available snapshot while a targeted refresh is queued.</div>}
+    {loading ? <div className="student-loading" aria-label="Loading skill gap" /> : report ? <div className="student-section gap-workspace"><div className="gap-summary"><div><span>SKILL COVERAGE</span><strong>{Math.round(report.coverage_pct)}<small>%</small></strong></div><div><span>EVIDENCE QUALITY</span><strong className="gap-confidence">{report.confidence_note === 'assessment_based' ? 'Assessment-based' : 'Course title only'}</strong></div><button className="button-primary" disabled={busy} onClick={() => void generateRecommendations()}>Find matching electives <ArrowRight size={15} /></button></div>
+      <div className="table-wrap"><table><thead><tr><th>Skill</th><th>Current</th><th>Required</th><th>Gap</th><th>Priority</th><th>Evidence</th></tr></thead><tbody>{report.required.map((item) => <tr key={item.skill_id}><td>{skills[item.skill_id] ?? item.skill_id}</td><td>{Math.round(item.student_level)}%</td><td>{Math.round(item.required_level)}%</td><td><span className={item.gap > 0 ? 'gap-value' : 'gap-value met'}>{Math.round(item.gap)}%</span></td><td>{item.priority.toFixed(1)}</td><td>{item.evidence}</td></tr>)}</tbody></table></div>
+    </div> : <div className="market-empty"><strong>No skill-gap report yet</strong><span>Calculate a report to see skill evidence and market-weighted priorities.</span><button className="button-primary compact" disabled={busy} onClick={() => void runGap()}>{busy ? 'Calculating…' : 'Calculate skill gap'}</button></div>}
+  </StudentShell>;
+}
+
+type RecommendationItem = {
+  course_id: string;
+  code?: string;
+  title: string;
+  score: number;
+  explanation?: { why_text?: string; matched_keywords?: string[] };
+  availability_snapshot?: { status: string; seats_total: number; seats_taken: number };
+  counselor_override?: string;
+};
+
+export function StudentRecommendationsPage() {
+  const user = useAuthStore((state) => state.user);
+  const [items, setItems] = useState<RecommendationItem[]>([]);
+  const [fallback, setFallback] = useState('');
+  const [alternatives, setAlternatives] = useState<Record<string, { items: { title: string; url: string; provider: string }[]; links: Record<string, string> }>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    api.get('/recommendations/current').then(({ data }) => {
+      setItems(data.effective_items ?? data.items ?? []);
+      setFallback(data.fallback ?? '');
+    }).catch(() => setError('No recommendations are available. Run a skill-gap analysis first.')).finally(() => setLoading(false));
+  }, []);
+  if (!user) return <Navigate to="/login" replace />;
+
+  async function findAlternatives(courseId: string) {
+    try {
+      const { data } = await api.get(`/recommendations/electives/${courseId}/availability`);
+      setAlternatives({ ...alternatives, [courseId]: { items: data.alternatives ?? [], links: data.fallback_search_urls ?? {} } });
+    } catch { setError('External alternatives are temporarily unavailable.'); }
+  }
+
+  return <StudentShell active="career"><div className="student-heading"><div><p className="eyebrow">CURRICULUM MATCHES</p><h1>Recommended electives</h1><p>Courses ranked by skill coverage and curriculum relevance.</p></div><Link className="button-secondary" to="/career">Choose another career</Link></div>
+    {fallback && <div className="quality-banner">Recommendations are using the {fallback.replaceAll('_', ' ')} fallback.</div>}{error && <div className="quality-banner warning-banner" role="status">{error}</div>}
+    {loading ? <div className="student-loading" aria-label="Loading recommendations" /> : items.length ? <div className="recommendation-list">{items.map((item) => <article className="recommendation-row" key={item.course_id}><div className="recommendation-rank">{Math.round(item.score * 100)}</div><div className="recommendation-main"><div className="recommendation-title"><div><span>{item.code ?? 'ELECTIVE'}</span><h2>{item.title}</h2></div>{item.counselor_override && <span className="role-chip">{item.counselor_override === 'modify' ? 'Modified by counselor' : 'Approved by counselor'}</span>}</div><p>{item.explanation?.why_text ?? 'A relevant course for your current learning path.'}</p>{item.explanation?.matched_keywords?.length ? <div className="matched-skills">{item.explanation.matched_keywords.map((skill) => <span key={skill}>{skill}</span>)}</div> : null}<div className="recommendation-actions"><span className={`status-pill ${item.availability_snapshot?.status === 'offered' ? '' : 'revoked'}`}>{item.availability_snapshot?.status ?? 'Availability unknown'}</span>{item.availability_snapshot?.status !== 'offered' && <button className="button-secondary compact" onClick={() => void findAlternatives(item.course_id)}>External alternatives</button>}</div>{alternatives[item.course_id] && <div className="alternative-list">{alternatives[item.course_id]?.items.map((course) => <a key={`${course.provider}-${course.title}`} href={course.url} target="_blank" rel="noreferrer">{course.title} <span>{course.provider}</span></a>)}{Object.entries(alternatives[item.course_id]?.links ?? {}).map(([provider, url]) => <a key={provider} href={url} target="_blank" rel="noreferrer">Search {provider} <ArrowRight size={13} /></a>)}</div>}</div></article>)}</div> : <div className="market-empty"><strong>No current recommendations</strong><span>Generate a skill-gap report first, then rank suitable electives.</span><Link className="text-link" to="/career">View career paths <ArrowRight size={14} /></Link></div>}
   </StudentShell>;
 }
 

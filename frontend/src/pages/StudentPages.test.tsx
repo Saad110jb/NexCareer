@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { StudentCareerPage, StudentDashboardPage, StudentInterestsPage, StudentMarketPage, StudentProfilePage } from './StudentPages';
+import { StudentCareerPage, StudentDashboardPage, StudentInterestsPage, StudentMarketPage, StudentProfilePage, StudentRecommendationsPage, StudentSkillGapPage } from './StudentPages';
 import { api } from '../api/client';
 import { useAuthStore } from '../store/authStore';
 
@@ -116,5 +116,37 @@ describe('student career flow', () => {
     expect(await screen.findByText('Python')).toBeInTheDocument();
     expect(screen.getByText('80,000 - 180,000')).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith('/market/snapshots/latest');
+  });
+
+  it('calculates and displays an evidence-backed skill gap', async () => {
+    const report = {
+      id: 'gap-1', career_id: 'career-1', coverage_pct: 72,
+      confidence_note: 'assessment_based', market_data_stale: false,
+      required: [{ skill_id: 'skill-1', required_level: 80, student_level: 60, gap: 20, priority: 8, evidence: 'assessment' }],
+    };
+    vi.mocked(api.get).mockImplementation(async (url) => {
+      if (url.startsWith('/skills')) return { data: { items: [{ id: 'skill-1', name: 'Python' }] } } as never;
+      return Promise.reject(new Error('No report'));
+    });
+    vi.mocked(api.post).mockResolvedValue({ data: report } as never);
+    render(<MemoryRouter initialEntries={['/skill-gap/data-engineer']}><Routes><Route path="/skill-gap/:careerId" element={<StudentSkillGapPage />} /></Routes></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole('button', { name: /calculate skill gap/i }));
+    expect(await screen.findByText('Python')).toBeInTheDocument();
+    expect(screen.getByText('72')).toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledWith('/skill-gap/run', { career_id: 'data-engineer' });
+  });
+
+  it('loads external alternatives for an unavailable elective', async () => {
+    vi.mocked(api.get).mockImplementation(async (url) => ({
+      data: url.includes('/availability')
+        ? { alternatives: [{ title: 'Python project course', provider: 'coursera', url: 'https://example.test/python' }], fallback_search_urls: {} }
+        : { items: [{ course_id: 'course-1', title: 'Intro to Python', score: 0.8, availability_snapshot: { status: 'seats_full', seats_total: 30, seats_taken: 30 } }] },
+    }) as never);
+    render(<MemoryRouter><StudentRecommendationsPage /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole('button', { name: /external alternatives/i }));
+    expect(await screen.findByText('Python project course')).toBeInTheDocument();
+    expect(api.get).toHaveBeenCalledWith('/recommendations/electives/course-1/availability');
   });
 });

@@ -12,6 +12,8 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     """Application settings loaded from env / .env file."""
 
+    LOCAL_DEV: bool = False
+
     # ── MongoDB ──────────────────────────────────────────
     MONGO_URI: str = "mongodb://mongo:27017"
     MONGO_DB: str = "nexcareer"
@@ -112,3 +114,5 @@ class Settings(BaseSettings):
 
 # Singleton — import this everywhere
 settings = Settings()
+if settings.LOCAL_DEV:
+    settings.VECTOR_BACKEND = "local"
