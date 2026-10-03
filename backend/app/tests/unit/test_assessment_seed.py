@@ -1,8 +1,14 @@
 from __future__ import annotations
 
+import sys
+import os
 from collections import Counter
 
-from scripts.seed.questions.seed_questions import QUESTION_FACTS, build_questions
+# Allow importing seed script which is outside the backend/app package
+_SCRIPTS_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "..", "..", "scripts")
+sys.path.insert(0, os.path.abspath(_SCRIPTS_PATH))
+
+from seed.questions.seed_questions import QUESTION_FACTS, build_questions  # noqa: E402
 
 
 def test_seed_generates_twenty_approved_mcqs_per_required_skill_and_six_coding_tasks():
