@@ -19,6 +19,8 @@ from app.api.v1.market import router as market_router
 from app.api.v1.skill_gap import router as skill_gap_router
 from app.api.v1.recommendations import router as recommendations_router
 from app.api.v1.external_courses import router as external_courses_router
+from app.api.v1.assessments import router as assessments_router
+from app.api.v1.admin_questions import router as admin_questions_router
 from app.api.v1.profiles import router as profiles_router
 from app.api.v1.predictions import router as predictions_router
 from app.api.v1.tasks import router as tasks_router
@@ -37,3 +39,5 @@ api_router.include_router(market_router)
 api_router.include_router(skill_gap_router)
 api_router.include_router(recommendations_router)
 api_router.include_router(external_courses_router)
+api_router.include_router(assessments_router)
+api_router.include_router(admin_questions_router)

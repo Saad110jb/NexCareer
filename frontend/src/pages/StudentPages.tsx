@@ -357,6 +357,85 @@ export function StudentRecommendationsPage() {
   </StudentShell>;
 }
 
+type AvailableAssessment = { _id: { skill_id: string; type: 'mcq' | 'coding' }; count: number };
+type AssessmentQuestion = { id: string; stem: string; type: 'mcq' | 'coding'; options?: string[]; coding?: { starter_code?: string; language?: string } };
+type ActiveAssessment = { id: string; skill_id: string; type: 'mcq' | 'coding'; expires_at: string; questions: AssessmentQuestion[] };
+
+export function StudentAssessmentsPage() {
+  const user = useAuthStore((state) => state.user);
+  const [available, setAvailable] = useState<AvailableAssessment[]>([]);
+  const [skillId, setSkillId] = useState('');
+  const [type, setType] = useState<'mcq' | 'coding'>('mcq');
+  const [assessment, setAssessment] = useState<ActiveAssessment | null>(null);
+  const [answers, setAnswers] = useState<Record<string, string | number>>({});
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [result, setResult] = useState<Record<string, unknown> | null>(null);
+  const [history, setHistory] = useState<Record<string, unknown>[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    Promise.all([
+      api.get('/assessments/available').then(({ data }) => {
+        setAvailable(data.items ?? []);
+        const first = data.items?.[0];
+        if (first) { setSkillId(String(first._id.skill_id)); setType(first._id.type); }
+      }),
+      api.get('/assessments/history').then(({ data }) => setHistory(data.items ?? [])),
+    ]).catch(() => setError('Assessments could not be loaded.'));
+  }, []);
+  useEffect(() => {
+    if (!assessment || result) return undefined;
+    const update = () => setSecondsLeft(Math.max(0, Math.floor((Date.parse(assessment.expires_at) - Date.now()) / 1000)));
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [assessment, result]);
+  if (!user) return <Navigate to="/login" replace />;
+
+  async function start() {
+    setBusy(true); setError(''); setResult(null); setAnswers({});
+    try {
+      const { data } = await api.post('/assessments/start', { skill_id: skillId, type });
+      setAssessment(data);
+    } catch { setError('An assessment cannot start yet. Review any previous feedback or try again later.'); }
+    finally { setBusy(false); }
+  }
+
+  async function saveAnswer(questionId: string, answer: string | number) {
+    if (!assessment) return;
+    const updated = { ...answers, [questionId]: answer };
+    setAnswers(updated);
+    try { await api.post(`/assessments/${assessment.id}/answer`, { question_id: questionId, answer }); }
+    catch { setError('An answer could not be autosaved. Submit again before the timer expires.'); }
+  }
+
+  async function submit() {
+    if (!assessment) return;
+    setBusy(true); setError('');
+    try {
+      const { data } = await api.post(`/assessments/${assessment.id}/submit`, { answers: Object.entries(answers).map(([question_id, answer]) => ({ question_id, answer })) });
+      setResult(data);
+      if (data.status === 'graded') {
+        setHistory([{ id: assessment.id, skill_id: assessment.skill_id, score: data.score, status: data.status }, ...history]);
+        setAssessment(null);
+      }
+    } catch { setError('Assessment submission failed. Your saved responses remain available.'); }
+    finally { setBusy(false); }
+  }
+
+  const options = available.filter((item) => item._id.type === type);
+  return <StudentShell active="assessments"><div className="student-heading"><div><p className="eyebrow">SKILL CHECK</p><h1>Assessments</h1><p>Practice a skill, review your result, and track attempts.</p></div></div>
+    {error && <div className="quality-banner warning-banner" role="alert">{error}</div>}
+    {!assessment ? <div className="assessment-start student-section"><div className="assessment-selectors"><label>Assessment type<select value={type} onChange={(event) => setType(event.target.value as 'mcq' | 'coding')}><option value="mcq">Multiple choice</option><option value="coding">Coding</option></select></label><label>Skill<select value={skillId} onChange={(event) => setSkillId(event.target.value)}>{options.map((item) => <option key={item._id.skill_id} value={item._id.skill_id}>{item._id.skill_id} · {item.count} questions</option>)}</select></label><button className="button-primary" disabled={busy || !skillId} onClick={() => void start()}>{busy ? 'Starting…' : 'Start assessment'}</button></div>
+      {result && <div className="assessment-result"><strong>{String(result.score ?? 'Grading in progress')}% score</strong><span>{result.threshold_met ? 'Proficiency target met.' : 'Review feedback before retaking this skill.'}</span>{Array.isArray((result.feedback as { weak_topics?: string[] } | undefined)?.weak_topics) && <p>Review: {((result.feedback as { weak_topics: string[] }).weak_topics).join(', ')}</p>}</div>}
+      {history.length > 0 && <div className="assessment-history"><h2>Recent attempts</h2>{history.slice(0, 8).map((item, index) => <div className="snapshot-row" key={String(item.id ?? index)}><span>{String(item.skill_id ?? 'Assessment')}</span><strong>{item.score == null ? String(item.status ?? 'in progress') : `${item.score}%`}</strong></div>)}</div>}
+    </div> : <section className="student-section assessment-session"><div className="assessment-toolbar"><strong>{assessment.type === 'mcq' ? 'Multiple choice' : 'Coding'} assessment</strong><span className={secondsLeft < 60 ? 'timer-critical' : ''}>{Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}</span></div>
+      {assessment.questions.map((question, index) => <article className="assessment-question" key={question.id}><h2><span>{String(index + 1).padStart(2, '0')}</span>{question.stem}</h2>{question.type === 'mcq' ? <div className="assessment-options">{question.options?.map((option, optionIndex) => <label key={optionIndex}><input type="radio" name={question.id} checked={answers[question.id] === optionIndex} onChange={() => void saveAnswer(question.id, optionIndex)} />{option}</label>)}</div> : <label className="student-textarea">{question.coding?.language ?? 'python'} source<textarea rows={12} spellCheck={false} value={String(answers[question.id] ?? question.coding?.starter_code ?? '')} onChange={(event) => void saveAnswer(question.id, event.target.value)} /></label>}</article>)}
+      <div className="assessment-submit"><button className="button-secondary" onClick={() => setAssessment(null)}>Save and leave</button><button className="button-primary" disabled={busy || secondsLeft === 0} onClick={() => void submit()}>{busy ? 'Submitting…' : 'Submit answers'}</button></div>
+    </section>}
+  </StudentShell>;
+}
+
 function StudentShell({ active, children }: { active: string; children: ReactNode }) {
   const user = useAuthStore((state) => state.user);
   const clearSession = useAuthStore((state) => state.clearSession);

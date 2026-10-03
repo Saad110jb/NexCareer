@@ -17,7 +17,7 @@ Scope: repository source, services, infrastructure, docs, scripts, and checked-i
 | 5. Student flow | Partial | FastAPI profile, GridFS transcript/task/confirmation, interests, cached prediction APIs and student dashboard/profile/interests/career pages now exist. Compose integration and full downstream gap/recommendation workflows remain. |
 | 6. Market pipeline | Partial | Rozee, CSV, and REST API adapters, a persistent Redis-queued worker, normalized/deduped Mongo ingestion, AI skill/role enrichment, accumulated market snapshots, protected market APIs, and a student market view are implemented and locally tested. Compose runtime verification remains blocked by dependency/registry timeouts. |
 | 7. Gap/recommendations/external courses | Partial | FastAPI gap reports, AI-backed elective ranking with local eligibility/popularity fallbacks, override-aware output, Coursera/Udemy adapters and cache/search-link fallback, and student gap/recommendation pages are implemented and directly tested. Live Mongo/provider integrations remain unavailable here. |
-| 8. Assessments | Partial | Legacy assessment endpoints/service and a containerized runner exist. Adaptive assessment workflow, bank, event recomputation, retry/feedback rules, and actual sandbox isolation are absent or incomplete. |
+| 8. Assessments | Partial | FastAPI assessment/question-bank flows, adaptive selection, timed/autosaved MCQ and coding attempts, feedback gates, profile skill updates, and a Linux child-process sandbox with rlimits/seccomp are implemented. Linux sandbox integration is not verified on this Windows host. |
 | 9. Counselor module | Partial | Legacy counselor endpoints/models cover some student views, notes, messages, and recommendations. Explicit assignments, alignment/risk/override/report workflows and prescribed access checks are missing. |
 | 10. Real-time layer | Partial | REST notifications/messages exist in the legacy app and FastAPI has an in-process event helper. No Redis-backed event bus, WebSocket ticket/fan-out, meeting scheduler, or ICS/reminders workflow was found. |
 | 11. Super Admin AI ops | Partial | Legacy Super Admin routes cover some system/scraper controls; retraining is not the prescribed model pipeline. No FastAPI ops routes, real registry promotion/rollback/drift/schedules, or full metrics workflow exists. |
@@ -101,9 +101,10 @@ No phase qualifies as Done. Related legacy code is counted as Partial only to di
 
 ### Phase 8: Assessments
 
-- No FastAPI assessment/question-bank routes, schemas, services, grading/skill-score services, event handlers, or assessment tasks exist. There is no `scripts/seed/questions/` bank with the required approved questions/coding problems.
-- Legacy assessment APIs (`/api/assessment` and student quiz routes) do not establish the specified start/autosave/submit/result/history contract, adaptive selection, server timer/cooldown/feedback gate, partial retry, or `assessment.graded` recompute chain.
-- `sandbox-runner/runner.py` runs submitted code using `subprocess.run` in the runner process environment. It has a wall-clock timeout/output cap but no per-execution CPU/memory limits, no working-directory confinement, and creates a temporary file with `delete=False`. Compose does not isolate its network or apply the copied seccomp profile. It must not be treated as a safe code sandbox.
+- Added student assessment available/start/autosave/submit/result/history APIs; admin question creation/approval; adaptive difficulty selection; server-side expiry, one-active-attempt, cooldown and failed-feedback gates; weighted MCQ/coding scores; idempotent submission; profile skill EMA/confidence updates; and `assessment.graded` emission. Coding grading runs through a retriable Celery task.
+- Added `scripts/seed/questions/seed_questions.py`: after matching taxonomy slugs exist, it idempotently creates 20 approved MCQs for each of Python, SQL, JavaScript, Data Structures, Machine Learning, Docker/DevOps, Git, and REST APIs, plus six Python/JavaScript coding problems.
+- Replaced the previous runner implementation. Each child receives CPU, address-space, file-size, descriptor, process-count, and core-dump resource limits; runs in a unique `/tmp` directory with a sanitized environment; has a wall timeout and file-backed output cap; and loads the socket-deny seccomp filter only inside that child process. Unsupported non-Linux execution fails closed. Compose retains the service's internal-only network, read-only root, non-root user, CPU/memory/PID caps, and tmpfs `/tmp`, but is not run or verified.
+- Added assessment UI and tests for the timed/autosaved lifecycle, hidden answers, feedback-before-retake, question bank seed counts, bounded input, and fail-closed execution. The actual Linux child seccomp test is skipped on this Windows machine; live backend/coding grading is also blocked by unavailable MongoDB and the Linux-only sandbox runtime.
 
 ### Phase 9: Counselor module
 
@@ -205,6 +206,10 @@ Commands were run from their component directories where applicable. No service 
 | Phase 7 frontend tests/lint/build | PASS: 10 Vitest tests, ESLint, and TypeScript/Vite production build. |
 | Phase 7 scoped Ruff/mypy | PASS: changed Phase 7 modules and tests are Ruff-clean; mypy reports no issues in 9 Phase 7 source files. Existing unrelated backend Ruff debt remains for Phase 12. |
 | Local development mode | PASS: PowerShell script parses; `LOCAL_DEV=1` forces local vectors and Celery eager mode; local readiness regression passes without Redis. Mongo ping timed out, so process-level health was not verified. |
+| Phase 8 backend + sandbox tests | PASS: 69 tests; 1 Linux-only per-child network-isolation test skipped on Windows. |
+| Phase 8 frontend tests/lint/build | PASS: 11 Vitest tests, ESLint, and TypeScript/Vite production build. |
+| Phase 8 scoped Ruff/mypy | PASS: changed runner/assessment/seeder Ruff clean; mypy reports no issues in the assessment API/service/task and seed command. |
+| Phase 8 runtime sandbox | NOT VERIFIED: host is Windows, MongoDB endpoint is unavailable, and no Docker/container command was run. |
 
 ### Phase 2: Auth/RBAC/Access (checkpoint)
 
@@ -243,4 +248,4 @@ Commands were run from their component directories where applicable. No service 
 
 ## Current Checkpoint
 
-Phase 7 local verification is complete; Phase 8 is next. Continue with the assessment bank/workflow and replace the existing runner with per-process resource limits, no network, tmpfs working directories, and no `delete=False` temporary files. Keep Compose untouched and rely on direct tests and local-process checks when MongoDB becomes reachable.
+Phase 8 local verification is complete; Phase 9 is next. Implement counselor-assignment-scoped views, alignment, risk flags, versioned recommendation overrides, notes, and report tasks in the FastAPI backend and prescribed frontend.

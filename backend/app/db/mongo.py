@@ -81,6 +81,9 @@ async def create_indexes(db: AsyncIOMotorDatabase) -> None:
     await db["assessments"].create_index(
         [("student_id", 1), ("skill_id", 1), ("created_at", -1)]
     )
+    await db["question_bank"].create_index(
+        [("skill_id", 1), ("type", 1), ("status", 1), ("difficulty", 1)]
+    )
 
     # career_predictions (student_id, is_current)
     await db["career_predictions"].create_index(

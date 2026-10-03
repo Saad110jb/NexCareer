@@ -4,6 +4,7 @@ FROM python:3.11-slim
 # Install Node.js for JavaScript execution
 RUN apt-get update && apt-get install -y --no-install-recommends \
     nodejs \
+    libseccomp2 \
     && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd -r sandbox && useradd -r -g sandbox -d /app -s /sbin/nologin sandbox

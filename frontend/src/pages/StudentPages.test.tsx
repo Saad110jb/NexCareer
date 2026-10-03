@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { StudentCareerPage, StudentDashboardPage, StudentInterestsPage, StudentMarketPage, StudentProfilePage, StudentRecommendationsPage, StudentSkillGapPage } from './StudentPages';
+import { StudentAssessmentsPage, StudentCareerPage, StudentDashboardPage, StudentInterestsPage, StudentMarketPage, StudentProfilePage, StudentRecommendationsPage, StudentSkillGapPage } from './StudentPages';
 import { api } from '../api/client';
 import { useAuthStore } from '../store/authStore';
 
@@ -148,5 +148,28 @@ describe('student career flow', () => {
     fireEvent.click(await screen.findByRole('button', { name: /external alternatives/i }));
     expect(await screen.findByText('Python project course')).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith('/recommendations/electives/course-1/availability');
+  });
+
+  it('starts a timed assessment, autosaves an answer, and submits it', async () => {
+    vi.mocked(api.get).mockImplementation(async (url) => ({
+      data: url.includes('/available')
+        ? { items: [{ _id: { skill_id: 'skill-1', type: 'mcq' }, count: 10 }] }
+        : { items: [] },
+    }) as never);
+    vi.mocked(api.post).mockImplementation(async (url) => ({
+      data: url.endsWith('/start')
+        ? { id: 'assessment-1', skill_id: 'skill-1', type: 'mcq', expires_at: new Date(Date.now() + 600000).toISOString(), questions: [{ id: 'question-1', stem: 'Choose the ordered Python collection.', type: 'mcq', options: ['list', 'socket'] }] }
+        : url.endsWith('/submit')
+          ? { id: 'assessment-1', status: 'graded', score: 80, threshold_met: true }
+          : { saved: true },
+    }) as never);
+    render(<MemoryRouter><StudentAssessmentsPage /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole('button', { name: /start assessment/i }));
+    fireEvent.click(await screen.findByLabelText('list'));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/assessments/assessment-1/answer', { question_id: 'question-1', answer: 0 }));
+    fireEvent.click(screen.getByRole('button', { name: /submit answers/i }));
+    expect(await screen.findByText('80% score')).toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledWith('/assessments/assessment-1/submit', { answers: [{ question_id: 'question-1', answer: 0 }] });
   });
 });

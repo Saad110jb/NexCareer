@@ -2,13 +2,21 @@
     "defaultAction": "SCMP_ACT_ALLOW",
     "syscalls": [
         {
-            "names": ["clone", "fork", "vfork"],
-            "action": "SCMP_ACT_ERRNO"
-        },
-        {
-            "names": ["socket"],
+            "names": [
+                "socket",
+                "socketpair",
+                "connect",
+                "accept",
+                "accept4",
+                "bind",
+                "listen",
+                "sendto",
+                "sendmsg",
+                "recvfrom",
+                "recvmsg"
+            ],
             "action": "SCMP_ACT_ERRNO",
-            "comment": "Prevent network access"
+            "comment": "Loaded only into each submitted-code process"
         }
     ]
 }

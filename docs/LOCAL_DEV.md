@@ -97,3 +97,12 @@ Invoke-RestMethod http://127.0.0.1:8001/healthz
 ```
 
 The backend readiness endpoint checks MongoDB and reports Redis as skipped in local mode.
+
+The sandbox runner requires Linux seccomp and `resource` limits. It is not executable on native Windows; the runner fails closed there. On a Linux host, run its Python service separately with the checked-in seccomp profile and a tmpfs-mounted `/tmp`. On this Windows-only setup, validate its request contracts and fail-closed behavior through `pytest sandbox-runner/tests`; the live process-level isolation test is Linux-only.
+
+Seed the approved development question bank after taxonomy skills exist:
+
+```powershell
+$env:PYTHONPATH = 'backend;.'
+backend\.venv\Scripts\python.exe scripts\seed\questions\seed_questions.py
+```
