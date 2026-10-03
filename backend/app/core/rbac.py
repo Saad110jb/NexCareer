@@ -34,6 +34,7 @@ class Permission(StrEnum):
     REC_READ_OWN = "rec:read_own"
     ASSESS_TAKE = "assess:take"
     MARKET_READ = "market:read"
+    MESSAGE_SEND = "message:send"
 
     # Counselor
     COUNSELOR_VIEW_ASSIGNED = "counselor:view_assigned"
@@ -70,6 +71,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.REC_READ_OWN,
             Permission.ASSESS_TAKE,
             Permission.MARKET_READ,
+            Permission.MESSAGE_SEND,
         }
     ),
     Role.COUNSELOR: frozenset(
@@ -78,6 +80,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.COUNSELOR_FLAG,
             Permission.COUNSELOR_OVERRIDE,
             Permission.COUNSELOR_MESSAGE,
+            Permission.MESSAGE_SEND,
             Permission.COUNSELOR_SCHEDULE,
             Permission.COUNSELOR_REPORT,
             Permission.COUNSELOR_NOTE,

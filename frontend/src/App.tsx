@@ -4,6 +4,7 @@ import { api } from './api/client';
 import { AdminAccessPage } from './pages/AdminAccessPage';
 import { AdminCatalogPage, AdminSyllabiPage } from './pages/AdminCatalogPage';
 import { CounselorDashboardPage } from './pages/CounselorPages';
+import { MeetingsPage, MessagesPage, NotificationPage } from './pages/RealtimePages';
 import {
   StudentCareerPage,
   StudentDashboardPage,
@@ -62,6 +63,9 @@ export default function App() {
           <Route path="/recommendations" element={<StudentRecommendationsPage />} />
           <Route path="/assessments" element={<StudentAssessmentsPage />} />
           <Route path="/counselor" element={<CounselorDashboardPage />} />
+          <Route path="/notifications" element={<NotificationPage />} />
+          <Route path="/messages" element={<MessagesPage />} />
+          <Route path="/meetings" element={<MeetingsPage />} />
           <Route path="*" element={<SessionRedirect />} />
         </Routes>
       )}

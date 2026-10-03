@@ -30,6 +30,7 @@ class EventBus:
     def __init__(self) -> None:
         self._handlers: dict[str, list[EventHandler]] = defaultdict(list)
         self._redis = None
+        self._local_connections: dict[str, set[Any]] = defaultdict(set)
 
     def on(self, event_type: str) -> Callable[[EventHandler], EventHandler]:
         """Decorator to register a handler for an event type."""
@@ -42,9 +43,22 @@ class EventBus:
         return _register
 
     async def emit(self, event_type: str, data: dict[str, Any]) -> None:
-        """Emit an event to all registered handlers (in-process, fire-and-forget)."""
-        data["_event_type"] = event_type
-        data["_emitted_at"] = datetime.now(timezone.utc).isoformat()
+        """Persist a domain event and fan it out locally to registered handlers."""
+        envelope = dict(data)
+        envelope["_event_type"] = event_type
+        envelope["_emitted_at"] = datetime.now(timezone.utc).isoformat()
+        dedupe_key = envelope.get("dedupe_key")
+        if self._redis is not None:
+            if dedupe_key and not await self._redis.set(
+                f"event:dedupe:{dedupe_key}", "1", nx=True, ex=7 * 24 * 60 * 60
+            ):
+                return
+            await self._redis.xadd(
+                "nexcareer:events",
+                {"event_type": event_type, "data": json.dumps(envelope, default=str)},
+                maxlen=100_000,
+                approximate=True,
+            )
 
         handlers = self._handlers.get(event_type, [])
         if not handlers:
@@ -54,8 +68,25 @@ class EventBus:
         logger.info("event_emitting", event_name=event_type, handler_count=len(handlers))
         tasks = []
         for handler in handlers:
-            tasks.append(self._safe_call(handler, event_type, data))
+            tasks.append(self._safe_call(handler, event_type, envelope))
         await asyncio.gather(*tasks)
+
+    async def publish_user(self, user_id: str, event: dict[str, Any]) -> None:
+        payload = json.dumps(event, default=str)
+        if self._redis is not None:
+            await self._redis.publish(f"user:{user_id}", payload)
+            return
+        for connection in tuple(self._local_connections.get(user_id, set())):
+            try:
+                await connection.send_text(payload)
+            except Exception:
+                self._local_connections[user_id].discard(connection)
+
+    def add_local_connection(self, user_id: str, connection: Any) -> None:
+        self._local_connections[user_id].add(connection)
+
+    def remove_local_connection(self, user_id: str, connection: Any) -> None:
+        self._local_connections[user_id].discard(connection)
 
     async def _safe_call(
         self, handler: EventHandler, event_type: str, data: dict[str, Any]

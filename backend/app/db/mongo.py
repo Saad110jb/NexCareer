@@ -100,6 +100,9 @@ async def create_indexes(db: AsyncIOMotorDatabase) -> None:
     await db["notifications"].create_index(
         [("user_id", 1), ("read_at", 1), ("created_at", -1)]
     )
+    await db["notifications"].create_index(
+        [("user_id", 1), ("dedupe_key", 1)], sparse=True
+    )
 
     # messages (conversation_id, created_at desc)
     await db["messages"].create_index(
@@ -168,6 +171,10 @@ async def create_indexes(db: AsyncIOMotorDatabase) -> None:
 
     # conversations (participant_ids)
     await db["conversations"].create_index("participant_ids")
+    await db["conversations"].create_index([("participant_ids", 1), ("last_message_at", -1)])
+    await db["meetings"].create_index([("student_id", 1), ("start_at", 1), ("status", 1)])
+    await db["meetings"].create_index([("counselor_id", 1), ("start_at", 1), ("status", 1)])
+    await db["counselor_availability"].create_index([("counselor_id", 1), ("weekday", 1)])
 
     # embeddings (owner_type, owner_id)
     await db["embeddings"].create_index(

@@ -19,6 +19,7 @@ celery_app = Celery(
         "app.workers.tasks.external_courses",
         "app.workers.tasks.counselor_reports",
         "app.workers.tasks.risk_scan",
+        "app.workers.tasks.meetings",
     ],
 )
 

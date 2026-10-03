@@ -17,6 +17,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.core.events import event_bus
 from app.core.errors import AppError, app_error_handler, unhandled_error_handler
 from app.core.logging import RequestIDMiddleware, setup_logging
 from app.core.internal import require_internal_network
@@ -45,6 +46,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         decode_responses=True,
     )
     logger.info("redis_skipped" if settings.LOCAL_DEV else "redis_connected")
+    event_bus.set_redis(app.state.redis)
 
     # Rate limiter storage
     limiter.storage_uri = None if settings.LOCAL_DEV else settings.REDIS_URL
@@ -61,6 +63,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     await app.state.ai_client.close()
     if app.state.redis is not None:
         await app.state.redis.aclose()
+    event_bus.set_redis(None)
     await close_db()
     logger.info("shutdown_complete")
 
