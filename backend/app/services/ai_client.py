@@ -3,13 +3,15 @@ from __future__ import annotations
 import asyncio
 import random
 import time
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 
 from app.core.config import settings
 from app.core.errors import AIUnavailable
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class AIEngineClient:

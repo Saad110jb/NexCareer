@@ -6,7 +6,6 @@ from app.core.deps import get_current_user
 from app.core.internal import require_internal_network
 from app.main import app
 
-
 PUBLIC_PATHS = {
     "/api/v1/health/live",
     "/api/v1/health/ready",

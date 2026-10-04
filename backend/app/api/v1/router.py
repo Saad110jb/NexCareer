@@ -10,25 +10,25 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api.v1.access import router as access_router
-from app.api.v1.admin_users import router as admin_users_router
-from app.api.v1.auth import router as auth_router
 from app.api.v1.admin_catalog import router as admin_catalog_router
+from app.api.v1.admin_questions import router as admin_questions_router
 from app.api.v1.admin_syllabus import router as admin_syllabus_router
+from app.api.v1.admin_users import router as admin_users_router
+from app.api.v1.assessments import router as assessments_router
+from app.api.v1.auth import router as auth_router
+from app.api.v1.counselor import router as counselor_router
+from app.api.v1.external_courses import router as external_courses_router
 from app.api.v1.health import router as health_router
 from app.api.v1.market import router as market_router
-from app.api.v1.skill_gap import router as skill_gap_router
-from app.api.v1.recommendations import router as recommendations_router
-from app.api.v1.external_courses import router as external_courses_router
-from app.api.v1.assessments import router as assessments_router
-from app.api.v1.admin_questions import router as admin_questions_router
-from app.api.v1.counselor import router as counselor_router
-from app.api.v1.realtime import router as realtime_router
-from app.api.v1.profiles import router as profiles_router
 from app.api.v1.predictions import router as predictions_router
-from app.api.v1.tasks import router as tasks_router
+from app.api.v1.profiles import router as profiles_router
+from app.api.v1.realtime import router as realtime_router
+from app.api.v1.recommendations import router as recommendations_router
+from app.api.v1.skill_gap import router as skill_gap_router
 from app.api.v1.superadmin_ai import router as superadmin_ai_router
 from app.api.v1.superadmin_scraper import router as superadmin_scraper_router
 from app.api.v1.superadmin_system import router as superadmin_system_router
+from app.api.v1.tasks import router as tasks_router
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(health_router)

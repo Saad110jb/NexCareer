@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import sys
 import os
+import sys
 from collections import Counter
 
 # Allow importing seed script which is outside the backend/app package

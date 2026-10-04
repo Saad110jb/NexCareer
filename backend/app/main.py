@@ -7,7 +7,7 @@ events. Services are initialised at startup and torn down at shutdown.
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator
+from typing import TYPE_CHECKING
 
 import redis.asyncio as aioredis
 import structlog
@@ -17,13 +17,16 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.api.v1.router import api_router
 from app.core.config import settings
-from app.core.events import event_bus
 from app.core.errors import AppError, app_error_handler, unhandled_error_handler
-from app.core.logging import RequestIDMiddleware, setup_logging
+from app.core.events import event_bus
 from app.core.internal import require_internal_network
+from app.core.logging import RequestIDMiddleware, setup_logging
 from app.core.rate_limit import limiter
 from app.db.mongo import close_db, connect_db, create_indexes
 from app.services.ai_client import AIEngineClient
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator
 
 logger = structlog.get_logger("nexcareer.main")
 

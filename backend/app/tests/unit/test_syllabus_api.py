@@ -7,7 +7,8 @@ from bson import ObjectId
 from fastapi.testclient import TestClient
 from mongomock_motor import AsyncMongoMockClient
 
-from app.api.v1 import admin_syllabus, tasks as tasks_api
+from app.api.v1 import admin_syllabus
+from app.api.v1 import tasks as tasks_api
 from app.core.deps import get_current_user, get_db
 from app.main import app
 from app.services.syllabus_service import split_text

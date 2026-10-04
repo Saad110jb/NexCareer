@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 import pdfplumber
 import pytesseract
+
 from app.core.config import settings
 
 

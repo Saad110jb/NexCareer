@@ -6,8 +6,8 @@ Runs the scraper pipeline for a given source and updates the scrape_run record.
 from __future__ import annotations
 
 import asyncio
-import sys
 import os
+import sys
 from datetime import UTC, datetime
 
 from bson import ObjectId
@@ -20,7 +20,6 @@ from app.workers.celery_app import celery_app
 @celery_app.task(bind=True, max_retries=3, acks_late=True)
 def run_scraper_source(self, source: str, run_id: str):
     """Execute scraper pipeline for a single source, update run record."""
-    from motor.motor_asyncio import AsyncIOMotorClient  # noqa: PLC0415
 
     async def _run():
         client = AsyncIOMotorClient(settings.MONGO_URI)

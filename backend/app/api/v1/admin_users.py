@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, Query, status
-from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.core.deps import get_current_user, get_db
 from app.core.errors import Conflict, NotFound
 from app.core.rbac import Permission, require_perm
-from app.schemas.access import CounselorAssignmentRequest
+
+if TYPE_CHECKING:
+    from motor.motor_asyncio import AsyncIOMotorDatabase
+
+    from app.schemas.access import CounselorAssignmentRequest
 
 router = APIRouter(prefix="/admin", tags=["admin-users"])
 manage_access = require_perm(Permission.ACCESS_MANAGE)

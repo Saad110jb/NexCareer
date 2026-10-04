@@ -7,9 +7,9 @@ from bson import ObjectId
 from fastapi.testclient import TestClient
 from mongomock_motor import AsyncMongoMockClient
 
+from app.api.v1 import profiles as profile_api
 from app.core.deps import get_ai_client, get_current_user, get_db
 from app.main import app
-from app.api.v1 import profiles as profile_api
 
 
 def _install_overrides(database, ai=None):

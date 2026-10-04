@@ -6,15 +6,17 @@ These are used as ``Depends(...)`` on routes.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import redis.asyncio as aioredis
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.core.errors import Unauthorized
 from app.core.security import decode_token
+
+if TYPE_CHECKING:
+    import redis.asyncio as aioredis
+    from motor.motor_asyncio import AsyncIOMotorDatabase
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 

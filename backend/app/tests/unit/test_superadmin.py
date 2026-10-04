@@ -17,13 +17,10 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime
 
-import pytest
-from bson import ObjectId
 from fastapi.testclient import TestClient
 from mongomock_motor import AsyncMongoMockClient
 
 from app.core.deps import get_current_user, get_db, get_redis
-from app.core.rbac import Permission
 from app.main import app
 from app.services import audit_service
 

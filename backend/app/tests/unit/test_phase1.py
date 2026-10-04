@@ -24,7 +24,6 @@ from app.core.errors import (
 )
 from app.core.rbac import Permission, Role, role_has_permission
 
-
 # ── Config Tests ─────────────────────────────────────────────────────────────
 
 
@@ -47,7 +46,6 @@ class TestConfig:
 
     @pytest.mark.parametrize("redis_available, expected_status", [(True, 200), (False, 503)])
     def test_readiness_checks_redis(self, redis_available, expected_status):
-        from app.api.v1.health import router
         from app.core.deps import get_db, get_redis
         from app.main import app
 

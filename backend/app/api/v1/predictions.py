@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, Query, Request
-from motor.motor_asyncio import AsyncIOMotorDatabase
 from pymongo.errors import DuplicateKeyError
 
 from app.core.deps import get_ai_client, get_current_user, get_db
@@ -12,6 +12,9 @@ from app.core.errors import NotFound, ProfileIncomplete
 from app.core.rate_limit import limiter
 from app.core.rbac import Permission, Role, require_perm, require_roles
 from app.services.profile_service import get_profile
+
+if TYPE_CHECKING:
+    from motor.motor_asyncio import AsyncIOMotorDatabase
 
 router = APIRouter(prefix="/predictions", tags=["predictions"])
 predict_permission = require_perm(Permission.PREDICT_RUN)

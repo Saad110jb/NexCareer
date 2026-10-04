@@ -5,7 +5,7 @@ Password hashing (Argon2id), JWT creation/verification, and refresh-token rotati
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from jose import JWTError, jwt
@@ -38,7 +38,7 @@ def create_access_token(
     extra: dict[str, Any] | None = None,
 ) -> str:
     """Create a short-lived access token."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     payload: dict[str, Any] = {
         "sub": subject,
         "role": role,
@@ -57,7 +57,7 @@ def create_refresh_token(
     family: str | None = None,
 ) -> str:
     """Create a long-lived refresh token with a unique jti for reuse detection."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     payload: dict[str, Any] = {
         "sub": subject,
         "jti": jti,

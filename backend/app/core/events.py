@@ -9,8 +9,9 @@ from __future__ import annotations
 import asyncio
 import json
 from collections import defaultdict
-from datetime import datetime, timezone
-from typing import Any, Callable, Coroutine
+from collections.abc import Callable, Coroutine
+from datetime import UTC, datetime
+from typing import Any
 
 import structlog
 
@@ -46,7 +47,7 @@ class EventBus:
         """Persist a domain event and fan it out locally to registered handlers."""
         envelope = dict(data)
         envelope["_event_type"] = event_type
-        envelope["_emitted_at"] = datetime.now(timezone.utc).isoformat()
+        envelope["_emitted_at"] = datetime.now(UTC).isoformat()
         dedupe_key = envelope.get("dedupe_key")
         if self._redis is not None:
             if dedupe_key and not await self._redis.set(

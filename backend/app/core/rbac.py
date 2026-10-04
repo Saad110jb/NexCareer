@@ -14,7 +14,6 @@ from fastapi import Depends, Request
 from app.core.deps import get_current_user
 from app.core.errors import Forbidden
 
-
 # ── Enums ────────────────────────────────────────────────────────────────────
 
 
@@ -119,8 +118,8 @@ def require_roles(*roles: Role):  # noqa: ANN201
         user_role = user.get("role", "")
         try:
             role = Role(user_role)
-        except ValueError:
-            raise Forbidden(f"Unknown role '{user_role}'.")
+        except ValueError as exc:
+            raise Forbidden(f"Unknown role '{user_role}'.") from exc
         if role not in roles:
             raise Forbidden(f"Role '{user_role}' is not authorized for this resource.")
         return user
@@ -139,8 +138,8 @@ def require_perm(perm: Permission):  # noqa: ANN201
         user_role_str = user.get("role", "")
         try:
             user_role = Role(user_role_str)
-        except ValueError:
-            raise Forbidden(f"Unknown role '{user_role_str}'.")
+        except ValueError as exc:
+            raise Forbidden(f"Unknown role '{user_role_str}'.") from exc
         if not role_has_permission(user_role, perm):
             raise Forbidden(f"Permission '{perm}' is required.")
         return user
