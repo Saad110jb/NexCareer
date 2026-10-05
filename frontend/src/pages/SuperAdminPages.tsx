@@ -6,12 +6,94 @@
  *  - SuperAdminScraperPage  /super/scraper
  *  - SuperAdminSystemPage   /super/system
  */
+import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+interface ModelMetrics {
+  accuracy?: number;
+  macro_f1?: number;
+  [key: string]: unknown;
+}
+
+interface ModelItem {
+  id: string;
+  model_name: string;
+  version: string;
+  status: string;
+  trained_on?: string;
+  n_rows?: number;
+  metrics?: ModelMetrics;
+  promoted_by?: string;
+  [key: string]: unknown;
+}
+
+interface TrainingRunItem {
+  id: string;
+  model_name: string;
+  status: string;
+  progress_pct?: number;
+  logs?: string[];
+  started_at?: string;
+  finished_at?: string;
+  [key: string]: unknown;
+}
+
+interface ScraperScheduleItem {
+  source: string;
+  cron: string;
+  enabled: boolean;
+  min_interval_guard?: number;
+}
+
+interface ScrapeRunItem {
+  id: string;
+  source: string;
+  status: string;
+  started_at?: string;
+  finished_at?: string;
+  postings_new?: number;
+  postings_dupe?: number;
+  blocked?: boolean;
+  errors?: string[];
+}
+
+interface ComponentHealth {
+  status: string;
+  error?: string;
+  [key: string]: unknown;
+}
+
+interface SystemHealthData {
+  overall?: string;
+  components?: Record<string, ComponentHealth>;
+}
+
+interface AuditLogItem {
+  id: string;
+  created_at?: string;
+  role?: string;
+  action: string;
+  resource_type: string;
+  resource_id?: string;
+  actor_id?: string;
+}
+
+function getErrorMessage(err: unknown, defaultMsg: string): string {
+  if (typeof err === 'object' && err !== null && 'response' in err) {
+    const res = (err as { response?: { data?: { error?: { message?: string } } } }).response;
+    if (res?.data?.error?.message) {
+      return res.data.error.message;
+    }
+  }
+  return defaultMsg;
+}
+
 // ── Shared helpers ────────────────────────────────────────────────────────────
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section style={{ marginBottom: '2rem' }}>
       <h2 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: '1rem', color: '#7c3aed' }}>{title}</h2>
@@ -20,7 +102,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Card({ children }: { children: React.ReactNode }) {
+function Card({ children }: { children: ReactNode }) {
   return (
     <div style={{
       background: 'rgba(255,255,255,0.05)',
@@ -59,15 +141,15 @@ function statusColor(status: string) {
 // ── Super Admin: Models & Training ────────────────────────────────────────────
 
 export function SuperAdminModelsPage() {
-  const [models, setModels] = useState<any[]>([]);
-  const [runs, setRuns] = useState<any[]>([]);
+  const [models, setModels] = useState<ModelItem[]>([]);
+  const [runs, setRuns] = useState<TrainingRunItem[]>([]);
   const [trainingLog, setTrainingLog] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const fetchData = () => {
-    api.get('/superadmin/models').then(r => setModels(r.data.items)).catch(() => {});
-    api.get('/superadmin/training-runs?page_size=10').then(r => setRuns(r.data.items)).catch(() => {});
+    api.get<{ items: ModelItem[] }>('/superadmin/models').then(r => setModels(r.data.items)).catch(() => {});
+    api.get<{ items: TrainingRunItem[] }>('/superadmin/training-runs?page_size=10').then(r => setRuns(r.data.items)).catch(() => {});
   };
 
   useEffect(() => { fetchData(); }, []);
@@ -76,13 +158,13 @@ export function SuperAdminModelsPage() {
     setLoading(true);
     setError('');
     try {
-      const r = await api.post(`/superadmin/models/${modelName}/retrain`);
+      const r = await api.post<{ training_run_id: string }>(`/superadmin/models/${modelName}/retrain`);
       const runId = r.data.training_run_id;
       setTrainingLog(`Training run started: ${runId}\n`);
       // Stream SSE
       const es = new EventSource(`/api/v1/superadmin/training-runs/${runId}/stream`);
       es.onmessage = (e) => {
-        const data = JSON.parse(e.data);
+        const data = JSON.parse(e.data) as { progress_pct: number; status: string; logs?: string[] };
         setTrainingLog(prev => prev + `[${data.progress_pct}%] ${data.status} - ${(data.logs || []).slice(-1)[0] || ''}\n`);
         if (data.status === 'completed' || data.status === 'failed') {
           es.close();
@@ -90,8 +172,8 @@ export function SuperAdminModelsPage() {
         }
       };
       es.onerror = () => es.close();
-    } catch (e: any) {
-      setError(e.response?.data?.error?.message || 'Failed to trigger retraining');
+    } catch (e: unknown) {
+      setError(getErrorMessage(e, 'Failed to trigger retraining'));
     } finally {
       setLoading(false);
     }
@@ -101,13 +183,13 @@ export function SuperAdminModelsPage() {
     try {
       await api.post(`/superadmin/models/${modelName}/rollback/${version}`);
       fetchData();
-    } catch (e: any) {
-      setError(e.response?.data?.error?.message || 'Rollback failed');
+    } catch (e: unknown) {
+      setError(getErrorMessage(e, 'Rollback failed'));
     }
   };
 
   // Group models by name
-  const byName = models.reduce((acc: Record<string, any[]>, m) => {
+  const byName = models.reduce((acc: Record<string, ModelItem[]>, m) => {
     const key = m.model_name;
     (acc[key] = acc[key] || []).push(m);
     return acc;
@@ -205,13 +287,13 @@ export function SuperAdminModelsPage() {
 // ── Super Admin: Scraper Governance ──────────────────────────────────────────
 
 export function SuperAdminScraperPage() {
-  const [schedules, setSchedules] = useState<any[]>([]);
-  const [runs, setRuns] = useState<any[]>([]);
+  const [schedules, setSchedules] = useState<ScraperScheduleItem[]>([]);
+  const [runs, setRuns] = useState<ScrapeRunItem[]>([]);
   const [error, setError] = useState('');
 
   const fetch = () => {
-    api.get('/superadmin/scraper/schedules').then(r => setSchedules(r.data.items)).catch(() => {});
-    api.get('/superadmin/scraper/runs?page_size=20').then(r => setRuns(r.data.items)).catch(() => {});
+    api.get<{ items: ScraperScheduleItem[] }>('/superadmin/scraper/schedules').then(r => setSchedules(r.data.items)).catch(() => {});
+    api.get<{ items: ScrapeRunItem[] }>('/superadmin/scraper/runs?page_size=20').then(r => setRuns(r.data.items)).catch(() => {});
   };
 
   useEffect(() => { fetch(); }, []);
@@ -220,8 +302,8 @@ export function SuperAdminScraperPage() {
     try {
       await api.post('/superadmin/scraper/run', { source });
       fetch();
-    } catch (e: any) {
-      setError(e.response?.data?.error?.message || 'Failed to trigger run');
+    } catch (e: unknown) {
+      setError(getErrorMessage(e, 'Failed to trigger run'));
     }
   };
 
@@ -290,24 +372,24 @@ export function SuperAdminScraperPage() {
 // ── Super Admin: System Health & Audit ───────────────────────────────────────
 
 export function SuperAdminSystemPage() {
-  const [health, setHealth] = useState<any>(null);
-  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [health, setHealth] = useState<SystemHealthData | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [flags, setFlags] = useState<Record<string, boolean>>({});
   const [flagsDirty, setFlagsDirty] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get('/superadmin/system/health').then(r => setHealth(r.data)).catch(() => {});
-    api.get('/superadmin/audit-logs?page_size=20').then(r => setAuditLogs(r.data.items)).catch(() => {});
-    api.get('/superadmin/settings').then(r => setFlags(r.data.flags || {})).catch(() => {});
+    api.get<SystemHealthData>('/superadmin/system/health').then(r => setHealth(r.data)).catch(() => {});
+    api.get<{ items: AuditLogItem[] }>('/superadmin/audit-logs?page_size=20').then(r => setAuditLogs(r.data.items)).catch(() => {});
+    api.get<{ flags?: Record<string, boolean> }>('/superadmin/settings').then(r => setFlags(r.data.flags || {})).catch(() => {});
   }, []);
 
   const saveFlags = async () => {
     try {
       await api.put('/superadmin/settings', flags);
       setFlagsDirty(false);
-    } catch (e: any) {
-      setError(e.response?.data?.error?.message || 'Failed to save flags');
+    } catch (e: unknown) {
+      setError(getErrorMessage(e, 'Failed to save flags'));
     }
   };
 
@@ -320,9 +402,9 @@ export function SuperAdminSystemPage() {
 
       <Section title="System Health">
         {!health && <p style={{ color: '#94a3b8' }}>Loading...</p>}
-        {health && (
+        {health && health.components && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem' }}>
-            {Object.entries(health.components as Record<string, any>).map(([comp, info]: [string, any]) => (
+            {Object.entries(health.components).map(([comp, info]: [string, ComponentHealth]) => (
               <Card key={comp}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <strong style={{ textTransform: 'capitalize' }}>{comp.replace('_', ' ')}</strong>
@@ -363,7 +445,7 @@ export function SuperAdminSystemPage() {
           <Card key={log.id}>
             <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', fontSize: '0.875rem' }}>
               <span style={{ color: '#94a3b8' }}>{log.created_at ? new Date(log.created_at).toLocaleString() : ''}</span>
-              <Badge value={log.role} color="#7c3aed" />
+              <Badge value={log.role || 'system'} color="#7c3aed" />
               <strong>{log.action}</strong>
               <span style={{ color: '#94a3b8' }}>{log.resource_type}:{log.resource_id}</span>
             </div>

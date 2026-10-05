@@ -20,7 +20,7 @@ Scope: repository source, services, infrastructure, docs, scripts, and checked-i
 | 8. Assessments | Partial | FastAPI assessment/question-bank flows, adaptive selection, timed/autosaved MCQ and coding attempts, feedback gates, profile skill updates, and a Linux child-process sandbox with rlimits/seccomp are implemented. Linux sandbox integration is not verified on this Windows host. |
 | 9. Counselor module | Partial | FastAPI assignment-scoped student views, alignment, risk scans/flags, versioned recommendation overrides, notes, and CSV/PDF report tasks are implemented with counselor workspace UI and direct access-control tests. Meetings, availability, and live Mongo/report-worker verification remain. |
 | 10. Real-time layer | Done | Redis Streams event bus with dedupe, authenticated WebSocket ticket flow and heartbeat, in-app notifications & preferences, counselor-student messaging with sanitized HTML, meeting scheduler with conflict detection, Celery 24h/1h reminders, and ICS delivery. |
-| 11. Super Admin AI ops | Partial | Legacy Super Admin routes cover some system/scraper controls; retraining is not the prescribed model pipeline. No FastAPI ops routes, real registry promotion/rollback/drift/schedules, or full metrics workflow exists. |
+| 11. Super Admin AI ops | Done | FastAPI routes for AI model registry/retrain/SSE-stream/rollback, scraper governance & run-now, component health, audit & error logging, and feature flags. Complete SuperAdmin UI with Vitest tests. |
 | 12. Hardening | Partial | Some headers, rate limiting, indexes, monitoring config, and docs exist. Encryption/privacy workflows, comprehensive security tests, k6 load test, coverage gate, complete dashboards/runbook, and accurate API/traceability docs are missing. |
 
 No phase qualifies as Done. Related legacy code is counted as Partial only to distinguish it from a total absence; it does not satisfy the single-FastAPI architecture or establish acceptance.
@@ -261,6 +261,18 @@ Commands were run from their component directories where applicable. No service 
 - Tests/checks: backend pytest **88 passed**; frontend Vitest **15 passed**; frontend TypeScript/Vite build **passed**; frontend ESLint **passed**; backend mypy on `core/` and `services/` **passed**; backend ruff on `core/` and `services/` **passed**.
 - Deviations/blockers: Docker runtime remains unavailable per instruction; verified using mongomock-motor, in-memory Redis test fakes, and local processes.
 
+### Phase 11: Super Admin AI ops (checkpoint)
+
+- Added FastAPI SuperAdmin routers (`app/api/v1/superadmin_ai.py`, `superadmin_scraper.py`, `superadmin_system.py`) protected by `SYSTEM_MANAGE` permission (Super Admin role).
+- Added AI model registry endpoints: list models & versions, trigger retraining (`POST /models/{name}/retrain`), fetch training runs, SSE progress streaming (`/stream`), rollback to previous version, and training schedules.
+- Added Scraper governance endpoints: list & update schedules, run-now trigger (`POST /scraper/run`), run history with pagination, and per-source enable/disable toggles.
+- Added Celery scraper worker task (`app/workers/tasks/scrape.py`).
+- Added system health monitoring endpoint (`GET /system/health`) probing Mongo, Redis, AI Engine, and workers.
+- Added audit logging service (`app/services/audit_service.py`), paginated audit log inspection (`GET /audit-logs`), error logs, and feature flag management (`GET/PUT /settings`).
+- Added SuperAdmin React pages (`SuperAdminModelsPage`, `SuperAdminScraperPage`, `SuperAdminSystemPage`) in `frontend/src/pages/SuperAdminPages.tsx` and unit tests in `frontend/src/pages/SuperAdminPages.test.tsx`.
+- Tests/checks: backend pytest **88 passed** (including all 18 superadmin unit tests); frontend Vitest **18 passed**; frontend TypeScript/Vite build **passed**; frontend ESLint **passed**; backend mypy on `core/` and `services/` **passed**; backend ruff on `core/` and `services/` **passed**.
+- Deviations/blockers: Docker runtime remains unavailable per instruction; verified using mongomock-motor, in-memory Redis test fakes, and local processes.
+
 ## Current Checkpoint
 
-Phase 10 local verification is complete; Phase 11 (Super Admin AI ops) is next.
+Phase 11 local verification is complete; Phase 12 (Hardening) is next.

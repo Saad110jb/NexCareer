@@ -199,7 +199,10 @@ def test_scraper_schedules_create_and_list():
         _cleanup()
 
 
-def test_scraper_run_now_creates_queued_run():
+def test_scraper_run_now_creates_queued_run(monkeypatch):
+    import app.workers.tasks.scrape as scrape_tasks
+
+    monkeypatch.setattr(scrape_tasks.run_scraper_source, "delay", lambda *args, **kwargs: None)
     db = _make_db()
     client = _client_overrides(db)
     try:
