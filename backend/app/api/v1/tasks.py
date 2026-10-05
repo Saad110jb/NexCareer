@@ -1,17 +1,13 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from celery.result import AsyncResult
 from fastapi import APIRouter, Depends
+from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.core.deps import get_current_user, get_db
 from app.core.errors import NotFound
 from app.core.rbac import Role
 from app.workers.celery_app import celery_app
-
-if TYPE_CHECKING:
-    from motor.motor_asyncio import AsyncIOMotorDatabase
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 @router.get("/{task_id}")

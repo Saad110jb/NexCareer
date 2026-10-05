@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 import re
 import uuid
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import structlog
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
@@ -29,7 +29,7 @@ _PII_PATTERNS: list[tuple[re.Pattern[str], str]] = [
 ]
 
 
-def _redact_pii(_logger: object, _method: str, event_dict: dict) -> dict:  # type: ignore[type-arg]
+def _redact_pii(_logger: Any, _method: str, event_dict: Any) -> Any:
     """Processor that scrubs known PII patterns from log event strings."""
     msg = event_dict.get("event", "")
     if isinstance(msg, str):

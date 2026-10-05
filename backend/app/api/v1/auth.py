@@ -1,28 +1,24 @@
 from __future__ import annotations
 
 from email.message import EmailMessage
-from typing import TYPE_CHECKING
 
 import aiosmtplib
 import structlog
 from fastapi import APIRouter, Depends, Request, Response, status
+from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.core.config import settings
 from app.core.deps import get_current_user, get_db
 from app.core.errors import Unauthorized
 from app.core.rate_limit import limiter
+from app.schemas.auth import (
+    EmailRequest,
+    LoginRequest,
+    PasswordRequest,
+    RegisterRequest,
+    ResetPasswordRequest,
+)
 from app.services import auth_service
-
-if TYPE_CHECKING:
-    from motor.motor_asyncio import AsyncIOMotorDatabase
-
-    from app.schemas.auth import (
-        EmailRequest,
-        LoginRequest,
-        PasswordRequest,
-        RegisterRequest,
-        ResetPasswordRequest,
-    )
 
 logger = structlog.get_logger("nexcareer.auth")
 router = APIRouter(prefix="/auth", tags=["auth"])

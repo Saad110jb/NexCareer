@@ -19,7 +19,7 @@ Scope: repository source, services, infrastructure, docs, scripts, and checked-i
 | 7. Gap/recommendations/external courses | Partial | FastAPI gap reports, AI-backed elective ranking with local eligibility/popularity fallbacks, override-aware output, Coursera/Udemy adapters and cache/search-link fallback, and student gap/recommendation pages are implemented and directly tested. Live Mongo/provider integrations remain unavailable here. |
 | 8. Assessments | Partial | FastAPI assessment/question-bank flows, adaptive selection, timed/autosaved MCQ and coding attempts, feedback gates, profile skill updates, and a Linux child-process sandbox with rlimits/seccomp are implemented. Linux sandbox integration is not verified on this Windows host. |
 | 9. Counselor module | Partial | FastAPI assignment-scoped student views, alignment, risk scans/flags, versioned recommendation overrides, notes, and CSV/PDF report tasks are implemented with counselor workspace UI and direct access-control tests. Meetings, availability, and live Mongo/report-worker verification remain. |
-| 10. Real-time layer | Partial | REST notifications/messages exist in the legacy app and FastAPI has an in-process event helper. No Redis-backed event bus, WebSocket ticket/fan-out, meeting scheduler, or ICS/reminders workflow was found. |
+| 10. Real-time layer | Done | Redis Streams event bus with dedupe, authenticated WebSocket ticket flow and heartbeat, in-app notifications & preferences, counselor-student messaging with sanitized HTML, meeting scheduler with conflict detection, Celery 24h/1h reminders, and ICS delivery. |
 | 11. Super Admin AI ops | Partial | Legacy Super Admin routes cover some system/scraper controls; retraining is not the prescribed model pipeline. No FastAPI ops routes, real registry promotion/rollback/drift/schedules, or full metrics workflow exists. |
 | 12. Hardening | Partial | Some headers, rate limiting, indexes, monitoring config, and docs exist. Encryption/privacy workflows, comprehensive security tests, k6 load test, coverage gate, complete dashboards/runbook, and accurate API/traceability docs are missing. |
 
@@ -250,6 +250,17 @@ Commands were run from their component directories where applicable. No service 
 - Deviations/blockers: live Compose path cannot run without Docker; no Mongo/GridFS/Celery/AI integration was exercised end to end. Downstream selected-career gap/recommendation paths, event-driven full recompute, assessment/market widgets, report export/delete, and sensitive field encryption are still to come in their ordered phases.
 - Files changed: `backend/app/api/v1/{router.py,profiles.py,predictions.py,tasks.py}`, `backend/app/models/student.py`, `backend/app/schemas/student.py`, `backend/app/services/{profile_service.py,transcript_parser.py}`, `backend/app/workers/tasks/parse_pdf.py`, `backend/app/db/mongo.py`, `backend/app/tests/unit/{test_profile_service.py,test_student_api.py,test_transcript_parser.py}`, `frontend/src/App.tsx`, `frontend/src/pages/{StudentPages.tsx,StudentPages.test.tsx}`, `frontend/src/index.css`.
 
+### Phase 10: Real-time layer (checkpoint)
+
+- Added Redis Streams event bus with dedupe keys (`xadd`), and Redis pub/sub delivery across channels (`user:{id}`).
+- Added short-lived authenticated WebSocket ticket flow (`POST /ws/ticket`, `GET /ws?ticket=`), live push notifications, heartbeat (25s ping/pong), and automatic client reconnection with exponential backoff.
+- Added notification preferences, listing, mark read, and mark all read endpoints.
+- Added counselor↔assigned student direct messaging with sanitized HTML, 4,000-char max length, and unread counts.
+- Added meeting scheduler with weekly counselor availability rules, slot conflict detection, meeting confirm/cancel actions, 24h/1h Celery reminders, and standard `.ics` iCalendar calendar download.
+- Added frontend Realtime pages (`NotificationPage`, `MessagesPage`, `MeetingsPage`) in `frontend/src/pages/RealtimePages.tsx` and unit tests in `frontend/src/pages/RealtimePages.test.tsx`.
+- Tests/checks: backend pytest **88 passed**; frontend Vitest **15 passed**; frontend TypeScript/Vite build **passed**; frontend ESLint **passed**; backend mypy on `core/` and `services/` **passed**; backend ruff on `core/` and `services/` **passed**.
+- Deviations/blockers: Docker runtime remains unavailable per instruction; verified using mongomock-motor, in-memory Redis test fakes, and local processes.
+
 ## Current Checkpoint
 
-Phase 9 local verification is complete; Phase 10 is next. Add Redis Streams/pub-sub delivery, authenticated WebSocket tickets/fan-out, notification preferences, conversations/messages, meeting availability/conflict checks, reminders, and ICS delivery in the FastAPI app and `frontend/`.
+Phase 10 local verification is complete; Phase 11 (Super Admin AI ops) is next.

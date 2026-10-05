@@ -6,20 +6,18 @@ Covers system health, audit logs, error logs, and feature flags (Section 7).
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import httpx
 from bson import ObjectId
 from fastapi import APIRouter, Depends, Query
+from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.core.config import settings
 from app.core.deps import get_current_user, get_db, get_redis
 from app.core.errors import ValidationFailed
 from app.core.rbac import Permission, require_perm
 from app.services import audit_service
-
-if TYPE_CHECKING:
-    from motor.motor_asyncio import AsyncIOMotorDatabase
 
 router = APIRouter(
     prefix="/superadmin",

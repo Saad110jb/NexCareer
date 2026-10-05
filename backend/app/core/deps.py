@@ -33,7 +33,7 @@ async def get_redis(request: Request) -> aioredis.Redis | None:
 
 async def get_current_user(
     request: Request,
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),  # noqa: B008
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
 ) -> dict[str, Any]:
     """Decode access token, fetch user from DB, attach to request.state."""
@@ -57,7 +57,7 @@ async def get_current_user(
 
 async def get_current_user_optional(
     request: Request,
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),  # noqa: B008
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
 ) -> dict[str, Any] | None:
     """Like get_current_user but returns None instead of raising."""
@@ -83,4 +83,4 @@ def _to_oid(oid_str: str):  # noqa: ANN201
     try:
         return ObjectId(oid_str)
     except Exception:
-        raise Unauthorized("Invalid user identifier.")
+        raise Unauthorized("Invalid user identifier.") from None

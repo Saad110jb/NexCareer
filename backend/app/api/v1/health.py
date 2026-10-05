@@ -6,16 +6,12 @@ GET /health/ready — checks Mongo + Redis connectivity.
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from fastapi import APIRouter, Depends, Response
+from motor.motor_asyncio import AsyncIOMotorDatabase
+from redis.asyncio import Redis
 
 from app.core.config import settings
 from app.core.deps import get_db, get_redis
-
-if TYPE_CHECKING:
-    from motor.motor_asyncio import AsyncIOMotorDatabase
-    from redis.asyncio import Redis
 
 router = APIRouter(prefix="/health", tags=["health"])
 

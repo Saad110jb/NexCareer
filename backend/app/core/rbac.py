@@ -112,7 +112,7 @@ def require_roles(*roles: Role):  # noqa: ANN201
 
     async def _check(
         request: Request,
-        user: dict[str, Any] = Depends(get_current_user),
+        user: dict[str, Any] = Depends(get_current_user),  # noqa: B008
     ) -> dict[str, Any]:
         request.state.current_user = user
         user_role = user.get("role", "")
@@ -132,7 +132,7 @@ def require_perm(perm: Permission):  # noqa: ANN201
 
     async def _check(
         request: Request,
-        user: dict[str, Any] = Depends(get_current_user),
+        user: dict[str, Any] = Depends(get_current_user),  # noqa: B008
     ) -> dict[str, Any]:
         request.state.current_user = user
         user_role_str = user.get("role", "")

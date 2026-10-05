@@ -3,10 +3,10 @@ from __future__ import annotations
 import csv
 import io
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, File, Query, UploadFile, status
+from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.core.config import settings
 from app.core.deps import get_current_user, get_db
@@ -14,9 +14,6 @@ from app.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from app.core.rbac import Permission, require_perm
 from app.schemas.access import AuthorizedUserRequest, SignupDecision
 from app.services.auth_service import email_domain_allowed
-
-if TYPE_CHECKING:
-    from motor.motor_asyncio import AsyncIOMotorDatabase
 
 router = APIRouter(prefix="/access", tags=["access"])
 admin_access = require_perm(Permission.ACCESS_MANAGE)

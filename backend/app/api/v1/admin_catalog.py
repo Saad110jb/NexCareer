@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import csv
 import io
-from typing import TYPE_CHECKING
+from datetime import UTC, datetime
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, File, Query, UploadFile, status
+from motor.motor_asyncio import AsyncIOMotorDatabase
 from pymongo.errors import DuplicateKeyError
 
 from app.core.config import settings
@@ -23,9 +24,6 @@ from app.schemas.catalog import (
     TagCreate,
 )
 from app.services import catalog_service
-
-if TYPE_CHECKING:
-    from motor.motor_asyncio import AsyncIOMotorDatabase
 
 router = APIRouter(tags=["catalog"])
 catalog_admin = require_perm(Permission.CATALOG_MANAGE)

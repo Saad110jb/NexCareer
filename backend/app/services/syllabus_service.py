@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 import pdfplumber
-import pytesseract
+import pytesseract  # type: ignore[import-untyped]
 from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorGridFSBucket
 
@@ -76,7 +76,7 @@ async def parse_and_index(db: Any, syllabus_id: str, file_id: str) -> dict[str, 
     try:
         file_oid = ObjectId(file_id)
         stream = await AsyncIOMotorGridFSBucket(db).open_download_stream(file_oid)
-        pdf_bytes = await stream.read()
+        pdf_bytes: bytes = await stream.read()
         text = await asyncio.to_thread(extract_pdf_text, pdf_bytes)
         chunks = split_text(text)
         async with httpx.AsyncClient(

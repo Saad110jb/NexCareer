@@ -4,7 +4,6 @@ import hashlib
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, File, Request, status
@@ -12,20 +11,13 @@ from motor.motor_asyncio import AsyncIOMotorDatabase, AsyncIOMotorGridFSBucket
 
 from app.core.config import settings
 from app.core.deps import get_ai_client, get_current_user, get_db
-from app.core.errors import Conflict, NotFound, UploadInvalid
+from app.core.errors import Conflict, NotFound, ProfileIncomplete, UploadInvalid
 from app.core.events import event_bus
 from app.core.rate_limit import limiter
 from app.core.rbac import Permission, Role, require_perm, require_roles
+from app.schemas.student import InterestConfirmRequest, InterestExtractRequest, ProfileUpdate, TranscriptConfirmRequest
 from app.services import profile_service
 from app.workers.tasks.parse_pdf import parse_student_transcript
-
-if TYPE_CHECKING:
-    from app.schemas.student import (
-        InterestConfirmRequest,
-        InterestExtractRequest,
-        ProfileUpdate,
-        TranscriptConfirmRequest,
-    )
 
 router = APIRouter(tags=["student-profile"])
 student_only = require_roles(Role.STUDENT)

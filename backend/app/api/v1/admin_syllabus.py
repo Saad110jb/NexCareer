@@ -4,20 +4,18 @@ import hashlib
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, File, UploadFile, status
-from motor.motor_asyncio import AsyncIOMotorDatabase, AsyncIOMotorGridFSBucket
+from motor.motor_asyncio import AsyncIOMotorGridFSBucket
+from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.core.config import settings
 from app.core.deps import get_current_user, get_db
 from app.core.errors import AIUnavailable, NotFound, UploadInvalid
 from app.core.rbac import Permission, require_perm
+from app.schemas.catalog import SyllabusKeywords
 from app.workers.tasks.parse_pdf import parse_syllabus
-
-if TYPE_CHECKING:
-    from app.schemas.catalog import SyllabusKeywords
 
 router = APIRouter(tags=["syllabus"])
 manage_syllabus = require_perm(Permission.SYLLABUS_MANAGE)

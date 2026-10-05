@@ -6,7 +6,7 @@ from typing import Any
 
 import httpx
 import pdfplumber
-import pytesseract
+import pytesseract  # type: ignore[import-untyped]
 
 from app.core.config import settings
 
@@ -34,7 +34,7 @@ async def parse_transcript(db: Any, user_id: str, file_id: str) -> dict[str, Any
     if file_record is None:
         raise ValueError("Transcript file does not exist for this user.")
     stream = await AsyncIOMotorGridFSBucket(db).open_download_stream(ObjectId(file_id))
-    content = await stream.read()
+    content: bytes = await stream.read()
     text = await __import__("asyncio").to_thread(extract_pdf_text, content)
     if not text.strip():
         raise ValueError("No readable transcript text found.")
@@ -58,7 +58,7 @@ def _fallback_parse(text: str) -> dict[str, Any]:
         re.IGNORECASE,
     )
     grade_points = {"A": 4.0, "A-": 3.7, "B+": 3.3, "B": 3.0, "B-": 2.7, "C+": 2.3, "C": 2.0, "C-": 1.7, "D": 1.0, "F": 0.0}
-    courses = []
+    courses: list[dict[str, Any]] = []
     for match in pattern.finditer(text):
         grade = match.group("grade").upper()
         courses.append(
