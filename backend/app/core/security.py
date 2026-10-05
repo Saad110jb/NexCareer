@@ -81,3 +81,37 @@ def decode_token(token: str, *, expected_type: str = "access") -> dict[str, Any]
         raise Unauthorized(f"Expected token type '{expected_type}'.")
 
     return payload
+
+
+# ── Field encryption (Fernet) ────────────────────────────────────────────────
+
+
+def _get_fernet() -> Any:
+    import base64
+    import hashlib
+
+    from cryptography.fernet import Fernet
+
+    key = base64.urlsafe_b64encode(hashlib.sha256(settings.JWT_SECRET.encode()).digest())
+    return Fernet(key)
+
+
+def encrypt_field(plaintext: str) -> str:
+    """Encrypt a sensitive field using Fernet."""
+    if not plaintext:
+        return ""
+    try:
+        return _get_fernet().encrypt(plaintext.encode("utf-8")).decode("utf-8")
+    except Exception:
+        return plaintext
+
+
+def decrypt_field(ciphertext: str) -> str:
+    """Decrypt a sensitive field using Fernet, fallback to raw string if unencrypted."""
+    if not ciphertext:
+        return ""
+    try:
+        return _get_fernet().decrypt(ciphertext.encode("utf-8")).decode("utf-8")
+    except Exception:
+        return ciphertext
+

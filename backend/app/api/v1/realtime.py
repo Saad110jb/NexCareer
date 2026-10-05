@@ -1,28 +1,27 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import secrets
 import time as time_module
 from datetime import UTC, date, datetime, time, timedelta
 from html import escape
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import Response
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
+from app.core.config import settings
 from app.core.deps import get_current_user, get_db, get_redis
 from app.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from app.core.events import event_bus
-from app.core.rbac import Permission, Role, require_perm, require_roles
+from app.core.rbac import Permission, require_perm
 from app.schemas.realtime import AvailabilitySlot, MeetingCreate, MeetingStatusAction
 from app.services import counselor_service
 from app.services.realtime_service import create_ics, meeting_slots
 from app.workers.tasks.meetings import send_meeting_reminder
-from app.core.config import settings
-from zoneinfo import ZoneInfo
 
 router = APIRouter(tags=["realtime"])
 message_permission = [require_perm(Permission.MESSAGE_SEND)]
@@ -283,7 +282,7 @@ async def set_my_availability(
 @router.get("/counselor/availability/{counselor_id}/slots")
 async def list_meeting_slots(
     counselor_id: str,
-    slot_date: date = Query(alias="date"),
+    slot_date: date = Query(alias="date"),  # noqa: B008
     user=Depends(get_current_user),  # noqa: B008
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
 ):
@@ -433,4 +432,4 @@ def _object_id(value: str):
     try:
         return ObjectId(value)
     except Exception as exc:
-        raise ValidationFailed("Invalid identifier.") from exc
+        raise ValidationFailed("Invalid identifier.") from exc

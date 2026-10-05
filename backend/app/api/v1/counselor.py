@@ -11,6 +11,7 @@ from app.core.deps import get_current_user, get_db
 from app.core.errors import NotFound, ValidationFailed
 from app.core.events import event_bus
 from app.core.rbac import Permission, Role, require_perm, require_roles
+from app.core.security import decrypt_field
 from app.schemas.counselor import (
     CounselorFlagCreate,  # noqa: TC001
     CounselorNoteCreate,  # noqa: TC001
@@ -220,6 +221,9 @@ async def list_notes(
         item
         async for item in db.student_notes.find({"student_id": student_id}).sort("created_at", -1)
     ]
+    for item in rows:
+        if item.get("visibility") == "counselor_only" and "body" in item:
+            item["body"] = decrypt_field(item["body"])
     return {"items": [serialize(item) for item in rows]}
 
 

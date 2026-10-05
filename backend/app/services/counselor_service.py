@@ -6,6 +6,7 @@ from typing import Any
 from bson import ObjectId
 
 from app.core.errors import Forbidden, NotFound, ValidationFailed
+from app.core.security import decrypt_field, encrypt_field
 from app.services.learning_path_service import merge_overrides, serialize
 
 
@@ -95,6 +96,9 @@ async def overview(db: Any, counselor_id: str, student_id: str) -> dict[str, Any
         .sort("created_at", -1)
         .limit(50)
     ]
+    for note in notes:
+        if note.get("visibility") == "counselor_only" and "body" in note:
+            note["body"] = decrypt_field(note["body"])
     overrides = [
         item
         async for item in db.recommendation_overrides.find(
@@ -208,17 +212,20 @@ async def add_note(
     db: Any, counselor_id: str, student_id: str, body: str, visibility: str, tags: list[str]
 ) -> dict[str, Any]:
     await assert_counselor_can_access(db, counselor_id, student_id)
+    stored_body = encrypt_field(body) if visibility == "counselor_only" else body
     document = {
         "student_id": student_id,
         "counselor_id": counselor_id,
-        "body": body,
+        "body": stored_body,
         "visibility": visibility,
         "tags": tags,
         "created_at": datetime.now(UTC),
         "updated_at": datetime.now(UTC),
     }
     document["_id"] = (await db.student_notes.insert_one(document)).inserted_id
-    return serialize(document)
+    response_doc = dict(document)
+    response_doc["body"] = body
+    return serialize(response_doc)
 
 
 async def scan_student_risks(db: Any, student_id: str) -> list[dict[str, Any]]:

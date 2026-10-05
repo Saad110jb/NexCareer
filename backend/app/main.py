@@ -21,6 +21,7 @@ from app.core.errors import AppError, app_error_handler, unhandled_error_handler
 from app.core.events import event_bus
 from app.core.internal import require_internal_network
 from app.core.logging import RequestIDMiddleware, setup_logging
+from app.core.middleware import NoSQLSanitizerMiddleware, SecurityHeadersMiddleware
 from app.core.rate_limit import limiter
 from app.db.mongo import close_db, connect_db, create_indexes
 from app.services.ai_client import AIEngineClient
@@ -83,6 +84,8 @@ def create_app() -> FastAPI:
     )
 
     # ── Middleware (order matters: outermost first) ───────
+    app.add_middleware(NoSQLSanitizerMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestIDMiddleware)
     app.add_middleware(
         CORSMiddleware,

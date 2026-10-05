@@ -1,0 +1,47 @@
+groups:
+  - name: nexcareer_alerts
+    rules:
+      - alert: BackendDown
+        expr: up{job="nexcareer-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "NexCareer Backend instance is down"
+          description: "Backend service has been unreachable for more than 1 minute."
+
+      - alert: AIEngineDown
+        expr: up{job="nexcareer-ai-engine"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "NexCareer AI Engine instance is down"
+          description: "AI Engine inference service has been unreachable for more than 1 minute."
+
+      - alert: HighHttpErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) * 100 > 5
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High HTTP 5xx error rate (> 5%)"
+          description: "HTTP 5xx error rate is {{ $value }}% on NexCareer API."
+
+      - alert: HighP95Latency
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service="backend"}[5m])) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High API Latency (p95 > 800ms)"
+          description: "p95 API response time has exceeded 800ms for 5 minutes."
+
+      - alert: HighCeleryTaskFailures
+        expr: rate(celery_task_failed_total[5m]) / (rate(celery_task_sent_total[5m]) + 0.001) * 100 > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High background task failure rate (> 5%)"
+          description: "Celery worker task failure rate is {{ $value }}%."

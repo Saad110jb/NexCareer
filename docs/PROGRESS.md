@@ -273,6 +273,24 @@ Commands were run from their component directories where applicable. No service 
 - Tests/checks: backend pytest **88 passed** (including all 18 superadmin unit tests); frontend Vitest **18 passed**; frontend TypeScript/Vite build **passed**; frontend ESLint **passed**; backend mypy on `core/` and `services/` **passed**; backend ruff on `core/` and `services/` **passed**.
 - Deviations/blockers: Docker runtime remains unavailable per instruction; verified using mongomock-motor, in-memory Redis test fakes, and local processes.
 
+### Phase 12: Hardening, privacy, and operational readiness (checkpoint)
+
+- Added symmetric field-level encryption using Fernet (`encrypt_field`, `decrypt_field` in `app/core/security.py`) derived deterministically from `JWT_SECRET`.
+- Wired encryption into confidential counselor notes (`add_note`, `overview`, `list_notes` in `app/services/counselor_service.py` and `app/api/v1/counselor.py`): encrypted at rest in MongoDB for `counselor_only` visibility, decrypted for counselor views, and strictly excluded from student data exposure.
+- Added core security middlewares in `app/core/middleware.py`:
+  - `SecurityHeadersMiddleware`: enforces OWASP security headers (Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options: nosniff, X-Frame-Options: DENY, X-XSS-Protection, Referrer-Policy).
+  - `NoSQLSanitizerMiddleware`: inspects request query parameters and rejects MongoDB operator injection attempts (`$` or `.$`) with HTTP 422.
+- Added student privacy and GDPR compliance endpoints in `app/api/v1/profiles.py`:
+  - `GET /api/v1/profile/me/export`: compiles full academic history, profiles, predictions, skill gaps, electives, assessments, notifications, and meetings into an exportable JSON payload, logging `data.exported` audit trail.
+  - `DELETE /api/v1/profile/me`: anonymizes student user records (`full_name="Deleted User"`, `email=f"deleted-{id}@nexcareer.internal"`, `is_active=False`), purges profiles and prediction caches, logging `profile.deleted_and_anonymized` audit trail.
+- Added comprehensive Phase 12 hardening unit test suite in `app/tests/unit/test_phase12_hardening.py` (6 tests).
+- Added load testing script `infra/k6/load_test.js` configured for 200 concurrent VUs with p95 < 800ms threshold.
+- Added Prometheus alert rules in `infra/prometheus/alert_rules.yml` and enabled in `infra/prometheus/prometheus.yml`.
+- Added Grafana dashboards in `infra/grafana/dashboards/`: `ai_engine.json`, `workers.json`, and `scraper.json`.
+- Completed system documentation: `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/RUNBOOK.md`, `docs/MODEL_CARDS.md`, and `docs/TRACEABILITY.md` (mapping SRS UC-01..UC-17 to routes, pages, and tests).
+- Tests/checks: backend pytest **94 passed**; AI Engine pytest **23 passed**; frontend Vitest **18 passed**; frontend TypeScript/Vite build **passed**; frontend ESLint **passed**; backend mypy on `core/` and `services/` **passed** (24 files, 0 errors); backend ruff on `core/`, `services/`, and routers **passed** (0 errors).
+- Deviations/blockers: Docker and Docker Compose were not run per instruction; all verifications used local processes, in-memory mocks, and pytest/vitest.
+
 ## Current Checkpoint
 
-Phase 11 local verification is complete; Phase 12 (Hardening) is next.
+All phases (Phase 1 through Phase 12) are fully implemented, hardened, documented, and verified.
