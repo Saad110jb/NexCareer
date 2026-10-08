@@ -182,11 +182,16 @@ def _recommendation_item(
 ):
     matched = [skill_names[skill_id] for skill_id in covered if skill_id in skill_names]
     name = course.get("title", "this elective")
-    why = (
-        f"{name} develops {', '.join(matched[:4])}."
-        if matched
-        else f"{name} is a relevant elective based on your current skill gaps."
-    )
+    sim = float(item.get("similarity", 0))
+    sim_pct = int(sim * 100) if sim > 0 else 0
+    if sim_pct > 0 and matched:
+        why = f"{name} is a {sim_pct}% semantic match via AI Vector RAG and develops {', '.join(matched[:4])}."
+    elif sim_pct > 0:
+        why = f"{name} matches your target skill vector ({sim_pct}% semantic similarity)."
+    elif matched:
+        why = f"{name} develops {', '.join(matched[:4])}."
+    else:
+        why = f"{name} is a relevant elective based on your current skill gaps."
     return {
         "course_id": str(course["_id"]),
         "code": course.get("code"),

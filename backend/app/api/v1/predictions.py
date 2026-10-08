@@ -47,6 +47,7 @@ def _missing_fields(profile: dict) -> list[str]:
 @limiter.limit("10/hour")
 async def run_prediction(
     request: Request,
+    force: bool = Query(False),
     user=Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
     ai_client=Depends(get_ai_client),
@@ -61,8 +62,10 @@ async def run_prediction(
     cached = await db["career_predictions"].find_one(
         {"student_id": user["id"], "is_current": True}, sort=[("created_at", -1)]
     )
-    if cached and cached.get("feature_snapshot", {}).get("data_version") == profile.get("data_version"):
-        return _serialize(cached)
+    if not force and cached and cached.get("feature_snapshot", {}).get("data_version") == profile.get("data_version"):
+        active_model = await db["model_versions"].find_one({"name": "career_xgb", "is_active": True})
+        if not active_model or cached.get("model_version") == active_model.get("version"):
+            return _serialize(cached)
 
     ai_profile = await _profile_for_ai(db, profile)
     response = await ai_client.prediction(

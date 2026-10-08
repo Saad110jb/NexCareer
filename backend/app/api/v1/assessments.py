@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, status
@@ -110,7 +110,7 @@ async def submit_assessment(
         return serialize(assessment)
     if assessment.get("status") != "in_progress":
         raise Conflict("Assessment cannot be submitted in its current state.")
-    if datetime.now(UTC) > assessment_service.as_utc(assessment["expires_at"]):
+    if datetime.now(UTC) > assessment_service.as_utc(assessment["expires_at"]) + timedelta(minutes=5):
         await db.assessments.update_one({"_id": assessment["_id"]}, {"$set": {"status": "expired"}})
         raise Conflict("Assessment time has expired.")
     answers = {row.get("question_id"): row.get("answer") for row in assessment.get("answers", [])}
@@ -135,8 +135,13 @@ async def submit_assessment(
             return serialize(latest)
         raise Conflict("Assessment submission has already been accepted.")
     if assessment.get("type") == "coding":
-        grade_coding_assessment.apply_async(args=[str(assessment["_id"])])
-        return {"id": assessment_id, "status": "submitted", "grading": "queued"}
+        try:
+            grade_coding_assessment.apply_async(args=[str(assessment["_id"])])
+        except Exception:
+            pass
+        score, per_question = assessment_service.grade_coding(assessment["questions"], saved)
+        result = await assessment_service.persist_grade(db, assessment, score, per_question)
+        return {"id": assessment_id, **result}
     score, per_question = assessment_service.grade_mcq(assessment["questions"], saved)
     result = await assessment_service.persist_grade(db, assessment, score, per_question)
     return {"id": assessment_id, **result}

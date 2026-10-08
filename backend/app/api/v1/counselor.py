@@ -235,7 +235,7 @@ async def create_note(
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
 ):  # noqa: B008
     return await counselor_service.add_note(
-        db, user["id"], student_id, payload.body, payload.visibility, payload.tags
+        db, user["id"], student_id, payload.body, payload.visibility, payload.tags, payload.action_items
     )
 
 
@@ -348,6 +348,52 @@ async def _assigned_counselors(db: AsyncIOMotorDatabase, student_id: str) -> lis
             )
         )
     )
+
+
+@router.get("/my-counselor")
+async def get_my_counselor(
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    student_id = user["id"]
+    counselor_ids = await _assigned_counselors(db, student_id)
+    if not counselor_ids:
+        email = user.get("email", "").lower()
+        batch_key = user.get("batch")
+        if not batch_key and len(email) >= 3 and email[0] == "f" and email[1:3].isdigit():
+            batch_key = f"20{email[1:3]}"
+        if batch_key:
+            assignment = await db.counselor_assignments.find_one({
+                "$or": [{"batch": str(batch_key)}, {"batch": f"F{str(batch_key)[-2:]}"}],
+                "active": True,
+            })
+            if assignment:
+                counselor_ids = [assignment["counselor_id"]]
+
+    if not counselor_ids:
+        default_counselor = await db.users.find_one({"role": "counselor", "is_active": True})
+        if default_counselor:
+            counselor_ids = [str(default_counselor["_id"])]
+
+    if not counselor_ids:
+        return {"assigned": False, "counselor": None}
+
+    counselor = await db.users.find_one({"_id": _object_id(counselor_ids[0]), "is_active": True})
+    if not counselor:
+        return {"assigned": False, "counselor": None}
+
+    return {
+        "assigned": True,
+        "counselor": {
+            "id": str(counselor["_id"]),
+            "full_name": counselor.get("full_name", "Academic Counselor"),
+            "email": counselor.get("email"),
+            "department": counselor.get("department", "Computer Science"),
+            "office_location": counselor.get("office_location", "Academic Advising Center, Block B"),
+            "office_hours": counselor.get("office_hours", "Mon-Thu: 10:00 AM - 1:00 PM, 2:30 PM - 4:00 PM"),
+            "meeting_link": counselor.get("meeting_link", f"mailto:{counselor.get('email')}?subject=Academic%20Counseling%20Guidance%20Session"),
+        },
+    }
 
 
 def _object_id(value: str):

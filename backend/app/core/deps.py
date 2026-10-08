@@ -71,7 +71,7 @@ async def get_current_user_optional(
 
 async def get_ai_client(request: Request):  # noqa: ANN201
     """Return the AI engine HTTP client from app state."""
-    return request.app.state.ai_client
+    return getattr(request.app.state, "ai_client", None)
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────

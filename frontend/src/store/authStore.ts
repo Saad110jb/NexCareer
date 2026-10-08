@@ -9,6 +9,7 @@ export interface AuthUser {
   full_name: string;
   department?: string | null;
   batch?: string | null;
+  is_head_admin?: boolean;
 }
 
 interface AuthState {

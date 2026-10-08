@@ -4,6 +4,7 @@ import { Bell, CalendarDays, MessageCircle, Send } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../api/client';
 import { useAuthStore } from '../store/authStore';
+import { BrandLogo } from '../components/BrandLogo';
 
 type LiveEvent = { type: string; data: Record<string, unknown> };
 
@@ -82,7 +83,7 @@ export function NotificationPage() {
     catch { toast.error('Notifications could not be marked read.'); }
   }
 
-  return <main className="realtime-shell"><header className="realtime-header"><a className="brand-lockup" href="/dashboard"><span className="brand-mark">N</span><span>NexCareer</span></a><nav><a href="/messages">Messages</a><a href="/meetings">Meetings</a></nav></header><section className="realtime-content"><div className="page-heading"><div><p className="eyebrow">INBOX</p><h1>Notifications</h1></div><button className="button-secondary" onClick={() => void markAllRead()}>Mark all read</button></div>{error && <p className="quality-banner warning-banner">{error}</p>}<div className="notification-list">{items.map((item) => <article key={item.id} className={`notification-row ${item.read_at ? 'read' : 'unread'}`}><div className="notification-symbol"><Bell size={16} /></div><div><strong>{item.title}</strong><p>{item.body}</p><span>{item.type.replaceAll('_', ' ')}</span></div>{!item.read_at && <button className="button-secondary compact" onClick={() => void markRead(item.id)}>Mark read</button>}</article>)}{!items.length && !error && <div className="market-empty"><strong>All caught up</strong><span>New updates will appear here.</span></div>}</div></section><footer className="global-footer">NexCareer provides guidance; it does not guarantee job placement or replace human counselors.</footer></main>;
+  return <main className="realtime-shell"><header className="realtime-header"><a className="brand-lockup" href="/dashboard"><BrandLogo variant="full" size="md" /></a><nav><a href="/messages">Messages</a><a href="/meetings">Meetings</a></nav></header><section className="realtime-content"><div className="page-heading"><div><p className="eyebrow">INBOX</p><h1>Notifications</h1></div><button className="button-secondary" onClick={() => void markAllRead()}>Mark all read</button></div>{error && <p className="quality-banner warning-banner">{error}</p>}<div className="notification-list">{items.map((item) => <article key={item.id} className={`notification-row ${item.read_at ? 'read' : 'unread'}`}><div className="notification-symbol"><Bell size={16} /></div><div><strong>{item.title}</strong><p>{item.body}</p><span>{item.type.replaceAll('_', ' ')}</span></div>{!item.read_at && <button className="button-secondary compact" onClick={() => void markRead(item.id)}>Mark read</button>}</article>)}{!items.length && !error && <div className="market-empty"><strong>All caught up</strong><span>New updates will appear here.</span></div>}</div></section><footer className="global-footer">NexCareer provides guidance; it does not guarantee job placement or replace human counselors.</footer></main>;
 }
 
 type Conversation = { id: string; participant_ids: string[]; last_message_at?: string; unread_counts?: Record<string, number> };

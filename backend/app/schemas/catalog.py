@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class SkillCategory(StrEnum):
@@ -80,9 +80,16 @@ class CourseCreate(StrictRequest):
     semester_offered: list[int] = Field(default_factory=list, max_length=8)
     prerequisites: list[str] = Field(default_factory=list, max_length=30)
     domain_ids: list[str] = Field(default_factory=list, max_length=30)
+    domain_id: str | None = None
     skill_ids: list[str] = Field(default_factory=list, max_length=200)
     syllabus_id: str | None = None
     embedding_id: str | None = None
+
+    @model_validator(mode="after")
+    def populate_domain_ids(self):
+        if self.domain_id and self.domain_id not in self.domain_ids:
+            self.domain_ids.append(self.domain_id)
+        return self
 
     @field_validator("code")
     @classmethod

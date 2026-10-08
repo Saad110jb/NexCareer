@@ -57,6 +57,41 @@ def _ser(doc: dict[str, Any]) -> dict[str, Any]:
 @router.get("/models")
 async def list_models(db: AsyncIOMotorDatabase = Depends(get_db)):  # noqa: B008
     """List all model versions grouped by model_name."""
+    try:
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            resp = await client.get(
+                f"{settings.AI_ENGINE_URL}/v1/models",
+                headers={"X-Internal-Key": settings.AI_INTERNAL_KEY},
+            )
+        if resp.status_code == 200:
+            data = resp.json()
+            for item in data.get("items", []):
+                trained_at = datetime.now(UTC)
+                if "trained_at" in item:
+                    try:
+                        trained_at = datetime.fromisoformat(item["trained_at"])
+                    except Exception:
+                        pass
+                version_doc = {
+                    "model_name": item.get("model_name", "career_xgb"),
+                    "version": item.get("version"),
+                    "trained_at": trained_at,
+                    "trained_on": item.get("trained_on", "synthetic"),
+                    "n_rows": item.get("n_rows", 3000),
+                    "metrics": item.get("metrics", {}),
+                    "status": item.get("status", "active"),
+                    "artifact_path": item.get("artifact_path"),
+                    "feature_names": item.get("feature_names", []),
+                    "promoted_by": "system",
+                }
+                await db.model_versions.update_one(
+                    {"model_name": version_doc["model_name"], "version": version_doc["version"]},
+                    {"$set": version_doc},
+                    upsert=True,
+                )
+    except Exception:
+        pass
+
     rows = db.model_versions.find({}).sort("trained_at", -1).limit(200)
     items = [_ser(doc) async for doc in rows]
     return {"items": items, "total": len(items)}

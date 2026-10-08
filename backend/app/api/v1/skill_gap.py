@@ -33,9 +33,12 @@ async def run_skill_gap(
     profile = await get_profile(db, user["id"])
     snapshot = await db["market_snapshots"].find_one({}, sort=[("generated_at", -1)])
     career_id = str(career["_id"])
+    career_slug = str(career.get("slug", ""))
     market_career_id = career_id
-    demand = _snapshot_demand(snapshot, career_id)
+    demand = _snapshot_demand(snapshot, career_id, career_slug)
     fallback_career_id = None
+    if not demand:
+        demand = await _live_job_demand(db, career_id, career_slug)
     if not demand:
         for related_id in career.get("related_career_ids", []):
             related = str(related_id)
@@ -63,6 +66,8 @@ async def run_skill_gap(
     report = {
         "student_id": user["id"],
         "career_id": career_id,
+        "career_title": career.get("title", ""),
+        "career_slug": career_slug,
         "prediction_id": str(
             (
                 await db.career_predictions.find_one(
@@ -106,27 +111,59 @@ async def current_skill_gap(
     report = await db.skill_gap_reports.find_one(query, sort=[("generated_at", -1)])
     if report is None:
         raise NotFound("No current skill-gap report was found.")
+    if not report.get("career_title"):
+        try:
+            c_doc = await db.careers.find_one({"_id": ObjectId(report.get("career_id"))})
+            if c_doc:
+                report["career_title"] = c_doc.get("title", "")
+                report["career_slug"] = c_doc.get("slug", "")
+        except Exception:
+            pass
     return serialize(report)
 
 
 async def _find_career(db: AsyncIOMotorDatabase, career_id: str) -> dict[str, Any] | None:
     if not career_id:
         raise ValidationFailed("career_id is required.")
+    clean = str(career_id).strip()
+    slug_hyphen = clean.replace("_", "-").lower()
+    slug_underscore = clean.replace("-", "_").lower()
+    candidates = list(dict.fromkeys([clean, slug_hyphen, slug_underscore]))
+    query_or: list[dict[str, Any]] = [{"slug": {"$in": candidates}}]
     try:
-        oid = ObjectId(career_id)
-        query: dict[str, Any] = {"_id": oid}
+        query_or.append({"_id": ObjectId(clean)})
     except Exception:
-        query = {"slug": career_id}
-    return await db.careers.find_one(query)
+        pass
+    return await db["careers"].find_one({"$or": query_or})
 
 
-def _snapshot_demand(snapshot: dict[str, Any] | None, career_id: str) -> dict[str, float]:
+def _snapshot_demand(
+    snapshot: dict[str, Any] | None, career_id: str, career_slug: str = ""
+) -> dict[str, float]:
     if not snapshot:
         return {}
+    per_career = snapshot.get("per_career", {})
+    entries = per_career.get(career_id) or (per_career.get(career_slug) if career_slug else None) or []
     return {
         str(item["skill_id"]): max(0.0, float(item.get("demand_freq", 0)))
-        for item in snapshot.get("per_career", {}).get(career_id, [])
+        for item in entries
     }
+
+
+async def _live_job_demand(db: Any, career_id: str, career_slug: str = "") -> dict[str, float]:
+    query_or: list[dict[str, Any]] = [{"normalized_role": career_id}]
+    if career_slug:
+        query_or.append({"career_slug": career_slug})
+    postings = await db["job_postings"].find({"$or": query_or}).to_list(100)
+    if not postings:
+        return {}
+    skill_counts: dict[str, int] = {}
+    for p in postings:
+        for s in p.get("extracted_skills", []):
+            sid = str(s.get("skill_id"))
+            skill_counts[sid] = skill_counts.get(sid, 0) + 1
+    total = max(1, len(postings))
+    return {sid: round(cnt / total, 3) for sid, cnt in skill_counts.items()}
 
 
 def _snapshot_stale(snapshot: dict[str, Any] | None) -> bool:

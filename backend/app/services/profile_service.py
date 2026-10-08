@@ -45,6 +45,37 @@ async def get_profile(db: Any, user_id: str) -> dict[str, Any]:
 
 
 async def update_profile(db: Any, user_id: str, values: dict[str, Any]) -> dict[str, Any]:
+    if not values.get("interest_tags") and (values.get("interests_text") or values.get("career_goals_text")):
+        full_text = f"{values.get('interests_text', '')} {values.get('career_goals_text', '')}".lower()
+        active_domains = await db["domains"].find({"is_active": True}).to_list(100)
+        auto_tags: list[dict[str, Any]] = []
+        for d in active_domains:
+            for tag in d.get("tags", []):
+                t_lower = tag.lower()
+                if t_lower in full_text or any(w in full_text for w in t_lower.split() if len(w) > 4):
+                    auto_tags.append({
+                        "domain_id": str(d["_id"]),
+                        "tag": tag,
+                        "confidence": 0.85,
+                        "source": "nlp",
+                    })
+                elif ("ai" in full_text.split() or "ai " in full_text or " ai" in full_text or "ai-engineer" in full_text):
+                    if t_lower in ["artificial intelligence", "machine learning", "deep learning"]:
+                        auto_tags.append({
+                            "domain_id": str(d["_id"]),
+                            "tag": tag,
+                            "confidence": 0.90,
+                            "source": "nlp",
+                        })
+        if auto_tags:
+            seen_t = set()
+            unique_tags = []
+            for item in auto_tags:
+                if item["tag"] not in seen_t:
+                    seen_t.add(item["tag"])
+                    unique_tags.append(item)
+            values["interest_tags"] = unique_tags[:6]
+
     domain_ids = [item["domain_id"] for item in values.get("interest_tags", [])]
     if domain_ids:
         domains = [_object_id(value, "domain") for value in domain_ids]

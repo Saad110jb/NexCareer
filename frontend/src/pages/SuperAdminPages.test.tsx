@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api/client';
 import { useAuthStore } from '../store/authStore';
 import {
+  SuperAdminAdminsPage,
   SuperAdminModelsPage,
   SuperAdminScraperPage,
   SuperAdminSystemPage,
@@ -144,4 +145,65 @@ describe('superadmin pages', () => {
     expect(await screen.findByText(/mongo/i)).toBeInTheDocument();
     expect(await screen.findByText('model.activated')).toBeInTheDocument();
   });
+
+  it('renders university admins governance and provisions a head admin', async () => {
+    vi.mocked(api.get).mockImplementation(async (url) => {
+      if (url === '/superadmin/admins') {
+        return {
+          data: {
+            items: [
+              {
+                id: 'adm-1',
+                full_name: 'Dr. Head Admin',
+                email: 'headadmin@nu.edu.pk',
+                role: 'admin',
+                department: 'Computer Science',
+                is_head_admin: true,
+                is_active: true,
+                created_at: '2026-10-06T12:00:00Z',
+              },
+            ],
+            total: 1,
+          },
+        } as never;
+      }
+      return { data: {} } as never;
+    });
+
+    vi.mocked(api.post).mockResolvedValueOnce({
+      data: {
+        message: 'Head Admin provisioned successfully',
+        user: {
+          id: 'adm-2',
+          full_name: 'Dr. New Admin',
+          email: 'newadmin@nu.edu.pk',
+          temp_password: 'Welcome1234!',
+        },
+      },
+    } as never);
+
+    render(
+      <MemoryRouter>
+        <SuperAdminAdminsPage />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/University Administration & Head Admin Provisioning/i)).toBeInTheDocument();
+    expect(await screen.findByText('Dr. Head Admin')).toBeInTheDocument();
+    expect(await screen.findByText('headadmin@nu.edu.pk')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Full Name \*/i), { target: { value: 'Dr. New Admin' } });
+    fireEvent.change(screen.getByLabelText(/University Email \*/i), { target: { value: 'newadmin@nu.edu.pk' } });
+    fireEvent.click(screen.getByRole('button', { name: /Provision Head Admin/i }));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith('/superadmin/head-admin/create', {
+        name: 'Dr. New Admin',
+        email: 'newadmin@nu.edu.pk',
+        department: 'Computer Science',
+        password: undefined,
+      });
+    });
+  });
 });
+

@@ -10,7 +10,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from pymongo.errors import DuplicateKeyError
 
 from app.core.config import settings
-from app.core.deps import get_current_user, get_db
+from app.core.deps import get_ai_client, get_current_user, get_db
 from app.core.errors import Conflict, NotFound, ValidationFailed
 from app.core.events import event_bus
 from app.core.rbac import Permission, require_perm
@@ -254,15 +254,195 @@ async def admin_courses(
     total = await collection.count_documents(query)
     cursor = collection.find(query).sort("code", 1).skip((page - 1) * page_size).limit(page_size)
     items = [catalog_service.serialize(item) async for item in cursor]
+
+    # Resolve domain names for UI display
+    domain_map = {str(d["_id"]): d.get("name", "") async for d in db["domains"].find({})}
+    for item in items:
+        item_dids = item.get("domain_ids", [])
+        if isinstance(item_dids, list):
+            names = [domain_map[str(did)] for did in item_dids if str(did) in domain_map]
+            item["domain"] = names[0] if names else (item.get("domain") or "General")
+        else:
+            item["domain"] = "General"
+
+    # Compute has_embedding for each course (from embeddings collection or searchable syllabi)
+    course_ids = [str(item.get("id") or item.get("_id")) for item in items]
+    syllabus_ids = [str(item.get("syllabus_id")) for item in items if item.get("syllabus_id")]
+
+    embedded_course_ids = set()
+    embedded_syllabus_ids = set()
+
+    or_clauses = []
+    if course_ids:
+        or_clauses.append({"meta.course_id": {"$in": course_ids}})
+        or_clauses.append({"owner_id": {"$in": course_ids}})
+    if syllabus_ids:
+        or_clauses.append({"owner_id": {"$in": syllabus_ids}})
+
+    if or_clauses:
+        emb_cursor = db["embeddings"].find({"$or": or_clauses}, {"meta.course_id": 1, "owner_id": 1})
+        async for emb in emb_cursor:
+            cid = emb.get("meta", {}).get("course_id")
+            if cid:
+                embedded_course_ids.add(str(cid))
+            oid = emb.get("owner_id")
+            if oid in course_ids:
+                embedded_course_ids.add(str(oid))
+            if oid in syllabus_ids:
+                embedded_syllabus_ids.add(str(oid))
+
+    valid_c_oids = [ObjectId(cid) for cid in course_ids if ObjectId.is_valid(cid)]
+    valid_s_oids = [ObjectId(sid) for sid in syllabus_ids if ObjectId.is_valid(sid)]
+    s_or = []
+    if valid_c_oids:
+        s_or.append({"course_id": {"$in": valid_c_oids}})
+    if valid_s_oids:
+        s_or.append({"_id": {"$in": valid_s_oids}})
+
+    if s_or:
+        syllabi_cursor = db["syllabi"].find({"parse_status": "searchable", "$or": s_or}, {"course_id": 1, "_id": 1})
+        async for s in syllabi_cursor:
+            if s.get("course_id"):
+                embedded_course_ids.add(str(s["course_id"]))
+            embedded_syllabus_ids.add(str(s["_id"]))
+
+    for item in items:
+        cid_str = str(item.get("id") or item.get("_id"))
+        s_id = str(item.get("syllabus_id") or "")
+        item["has_embedding"] = bool(
+            item.get("has_embedding")
+            or item.get("embedding")
+            or item.get("embedding_id")
+            or cid_str in embedded_course_ids
+            or (s_id and s_id in embedded_syllabus_ids)
+        )
+
     return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
 @router.post("/admin/courses", status_code=status.HTTP_201_CREATED, dependencies=[catalog_admin])
-async def create_course(payload: CourseCreate, db: AsyncIOMotorDatabase = Depends(get_db)):
+async def create_course(
+    payload: CourseCreate,
+    embed: bool = Query(False, description="Automatically generate vector embedding"),
+    db: AsyncIOMotorDatabase = Depends(get_db),
+    ai_client=Depends(get_ai_client),
+):
     try:
-        return await catalog_service.create_course(db, payload.model_dump(mode="json"))
+        created = await catalog_service.create_course(db, payload.model_dump(mode="json"))
+        domain_map = {str(d["_id"]): d.get("name", "") async for d in db["domains"].find({})}
+        item_dids = created.get("domain_ids", [])
+        names = [domain_map[str(did)] for did in item_dids if str(did) in domain_map]
+        created["domain"] = names[0] if names else "General"
+
+        has_emb = False
+        if embed:
+            try:
+                text_to_embed = f"{created.get('code', '')} - {created.get('title', '')} ({created.get('department', '')}). {created.get('description', '')}".strip()
+                resp = await ai_client.post("/v1/embed", {"texts": [text_to_embed]}, fallback={"vectors": []})
+                vectors = resp.get("vectors", [])
+                if vectors and len(vectors[0]) > 0:
+                    vector = vectors[0]
+                    now = datetime.now(UTC)
+                    cid_str = str(created.get("id"))
+                    await db["embeddings"].update_one(
+                        {"owner_type": "course_chunk", "owner_id": cid_str},
+                        {
+                            "$set": {
+                                "owner_type": "course_chunk",
+                                "owner_id": cid_str,
+                                "chunk_index": 0,
+                                "text": text_to_embed,
+                                "vector": vector,
+                                "meta": {"course_id": cid_str, "code": created.get("code"), "title": created.get("title")},
+                                "updated_at": now,
+                            }
+                        },
+                        upsert=True,
+                    )
+                    emb_rec = await db["embeddings"].find_one({"owner_type": "course_chunk", "owner_id": cid_str})
+                    emb_id = str(emb_rec["_id"]) if emb_rec else cid_str
+                    await db["courses"].update_one(
+                        {"_id": ObjectId(cid_str)},
+                        {"$set": {"has_embedding": True, "embedding": vector, "embedding_id": emb_id, "updated_at": now}},
+                    )
+                    has_emb = True
+            except Exception:
+                pass
+        created["has_embedding"] = has_emb
+        return created
     except DuplicateKeyError as exc:
         _handle_duplicate(exc)
+
+
+@router.post("/admin/courses/{course_id}/embed", dependencies=[catalog_admin])
+async def embed_course(
+    course_id: str,
+    db: AsyncIOMotorDatabase = Depends(get_db),
+    ai_client=Depends(get_ai_client),
+):
+    """Generate and store vector embedding for a catalog course."""
+    try:
+        oid = ObjectId(course_id)
+    except Exception as exc:
+        raise NotFound("Course not found.") from exc
+    course = await db["courses"].find_one({"_id": oid, "deleted_at": None})
+    if course is None:
+        raise NotFound("Course not found.")
+
+    text_to_embed = f"{course.get('code', '')} - {course.get('title', '')} ({course.get('department', '')}). {course.get('description', '')}".strip()
+    response = await ai_client.post("/v1/embed", {"texts": [text_to_embed]}, fallback={"vectors": []})
+    vectors = response.get("vectors", [])
+    if not vectors or len(vectors[0]) == 0:
+        raise ValidationFailed("Could not generate embeddings from AI engine.")
+
+    vector = vectors[0]
+    now = datetime.now(UTC)
+    emb_doc = {
+        "owner_type": "course_chunk",
+        "owner_id": str(oid),
+        "chunk_index": 0,
+        "text": text_to_embed,
+        "vector": vector,
+        "meta": {"course_id": str(oid), "code": course.get("code"), "title": course.get("title")},
+        "updated_at": now,
+    }
+    await db["embeddings"].update_one(
+        {"owner_type": "course_chunk", "owner_id": str(oid)},
+        {"$set": emb_doc},
+        upsert=True,
+    )
+    emb_rec = await db["embeddings"].find_one({"owner_type": "course_chunk", "owner_id": str(oid)})
+    emb_id = str(emb_rec["_id"]) if emb_rec else str(oid)
+    await db["courses"].update_one(
+        {"_id": oid},
+        {"$set": {"has_embedding": True, "embedding": vector, "embedding_id": emb_id, "updated_at": now}},
+    )
+    return {"course_id": course_id, "has_embedding": True, "embedding_id": emb_id, "dimensions": len(vector)}
+
+
+@router.delete("/admin/courses/{course_id}/embed", dependencies=[catalog_admin])
+async def remove_course_embed(
+    course_id: str,
+    db: AsyncIOMotorDatabase = Depends(get_db),
+):
+    """Remove stored vector embedding for a catalog course."""
+    try:
+        oid = ObjectId(course_id)
+    except Exception as exc:
+        raise NotFound("Course not found.") from exc
+
+    await db["embeddings"].delete_many({
+        "$or": [
+            {"meta.course_id": str(oid)},
+            {"owner_id": str(oid)},
+        ]
+    })
+    await db["courses"].update_one(
+        {"_id": oid},
+        {"$set": {"has_embedding": False, "updated_at": datetime.now(UTC)}, "$unset": {"embedding": "", "embedding_id": ""}},
+    )
+    return {"course_id": course_id, "has_embedding": False}
+
 
 
 @router.post("/admin/courses/bulk", dependencies=[catalog_admin])

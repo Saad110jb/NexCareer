@@ -79,8 +79,7 @@ class LocalVectorStore(VectorStore):
         limit: int = 10,
         filters: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
-        if limit < 1 or limit > 100:
-            raise ValueError("Search limit must be between 1 and 100.")
+        limit = max(1, min(limit, 500))
         query = _validated_vector(vector)
         query_norm = float(np.linalg.norm(query))
         candidates = self.collection.find(filters or {})

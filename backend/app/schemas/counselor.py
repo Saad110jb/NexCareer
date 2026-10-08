@@ -6,10 +6,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class CounselorNoteCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="ignore")
     body: str = Field(min_length=1, max_length=5000)
-    visibility: Literal["counselor_only", "shared"] = "counselor_only"
+    visibility: Literal["counselor_only", "shared", "shared_with_student"] = "counselor_only"
     tags: list[str] = Field(default_factory=list, max_length=20)
+    action_items: list[dict[str, Any]] = Field(default_factory=list)
+
 
 
 class CounselorOverrideCreate(BaseModel):

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import uuid4
 
 from bson import ObjectId
 
@@ -88,17 +89,29 @@ async def overview(db: Any, counselor_id: str, student_id: str) -> dict[str, Any
         .sort("started_at", -1)
         .limit(20)
     ]
+    try:
+        oid_student = _oid(student_id)
+        student_id_query = {"$in": [student_id, oid_student]}
+    except Exception:
+        student_id_query = student_id
+
     notes = [
         item
         async for item in db.student_notes.find(
-            {"student_id": student_id, "counselor_id": counselor_id}
+            {"student_id": student_id_query}
         )
         .sort("created_at", -1)
         .limit(50)
     ]
     for note in notes:
-        if note.get("visibility") == "counselor_only" and "body" in note:
-            note["body"] = decrypt_field(note["body"])
+        content = note.get("body") or note.get("content", "")
+        if note.get("visibility") == "counselor_only" and content:
+            try:
+                content = decrypt_field(content)
+            except Exception:
+                pass
+        note["body"] = content
+        note["content"] = content
     overrides = [
         item
         async for item in db.recommendation_overrides.find(
@@ -106,6 +119,12 @@ async def overview(db: Any, counselor_id: str, student_id: str) -> dict[str, Any
         ).sort("version", 1)
     ]
     effective, orphaned = merge_overrides((recommendation or {}).get("items", []), overrides)
+    enrollments = [
+        item
+        async for item in db.enrollments.find(
+            {"student_id": student_id, "status": {"$ne": "dropped"}}
+        ).sort("enrolled_at", -1)
+    ]
     return serialize(
         {
             "student": {
@@ -126,6 +145,7 @@ async def overview(db: Any, counselor_id: str, student_id: str) -> dict[str, Any
             "risk_flags": risks,
             "assessments": assessments,
             "notes": notes,
+            "enrollments": enrollments,
         }
     )
 
@@ -209,16 +229,30 @@ async def create_override(
 
 
 async def add_note(
-    db: Any, counselor_id: str, student_id: str, body: str, visibility: str, tags: list[str]
+    db: Any,
+    counselor_id: str,
+    student_id: str,
+    body: str,
+    visibility: str,
+    tags: list[str],
+    action_items: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     await assert_counselor_can_access(db, counselor_id, student_id)
-    stored_body = encrypt_field(body) if visibility == "counselor_only" else body
+    norm_vis = "shared" if visibility in ("shared", "shared_with_student") else "counselor_only"
+    stored_body = encrypt_field(body) if norm_vis == "counselor_only" else body
+    items = list(action_items or [])
+    for idx, item in enumerate(items):
+        if not item.get("id"):
+            item["id"] = f"act-{uuid4().hex[:6]}"
+        if "completed" not in item:
+            item["completed"] = False
     document = {
         "student_id": student_id,
         "counselor_id": counselor_id,
         "body": stored_body,
-        "visibility": visibility,
+        "visibility": norm_vis,
         "tags": tags,
+        "action_items": items,
         "created_at": datetime.now(UTC),
         "updated_at": datetime.now(UTC),
     }

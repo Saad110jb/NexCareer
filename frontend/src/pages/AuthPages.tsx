@@ -1,8 +1,10 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../api/client';
 import { useAuthStore, type AuthUser } from '../store/authStore';
+import { BrandLogo } from '../components/BrandLogo';
 
 type AuthResponse = { access_token: string; user: AuthUser };
 
@@ -11,17 +13,21 @@ export function LoginPage() {
   const setSession = useAuthStore((state) => state.setSession);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     try {
-      const { data } = await api.post<AuthResponse>('/auth/login', { email, password });
+      const { data } = await api.post<AuthResponse>('/auth/login', { email: email.trim(), password });
       setSession(data.access_token, data.user);
-      navigate(data.user.role === 'admin' || data.user.role === 'super_admin' ? '/admin/access' : '/dashboard');
-    } catch {
-      toast.error('Unable to sign in with those details.');
+      const targetPath = data.user.role === 'super_admin' ? '/super/models' : data.user.role === 'admin' ? '/admin/access' : data.user.role === 'counselor' ? '/counselor' : '/dashboard';
+      navigate(targetPath);
+    } catch (err: unknown) {
+      const res = (err as { response?: { data?: { message?: string; detail?: string } } })?.response?.data;
+      const msg = res?.message || res?.detail || 'Unable to sign in with those details.';
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -31,7 +37,38 @@ export function LoginPage() {
     <AuthShell title="Welcome back" subtitle="Sign in to your NexCareer account.">
       <form className="form-stack" onSubmit={submit}>
         <label>Email<input autoComplete="email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-        <label>Password<input autoComplete="current-password" type="password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+        <label>
+          Password
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <input
+              autoComplete="current-password"
+              type={showPassword ? 'text' : 'password'}
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              style={{ width: '100%', paddingRight: '2.5rem' }}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              style={{
+                position: 'absolute',
+                right: '0.75rem',
+                background: 'transparent',
+                border: 'none',
+                color: '#64748b',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                padding: 0,
+              }}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              title={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+        </label>
         <button className="button-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <div className="form-links"><Link to="/forgot-password">Forgot password?</Link><Link to="/register">Create account</Link></div>
       </form>
@@ -129,7 +166,9 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: str
   return (
     <main className="auth-page">
       <section className="auth-panel">
-        <div className="brand-lockup"><span className="brand-mark">N</span><span>NexCareer</span></div>
+        <div className="brand-lockup">
+          <BrandLogo variant="full" size="lg" />
+        </div>
         <p className="eyebrow">CAREER DEVELOPMENT PORTAL</p>
         <h1>{title}</h1><p className="auth-subtitle">{subtitle}</p>{children}
       </section>

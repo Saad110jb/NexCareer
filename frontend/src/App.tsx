@@ -14,6 +14,7 @@ import {
   StudentRecommendationsPage,
   StudentSkillGapPage,
   StudentAssessmentsPage,
+  StudentCounselingPage,
 } from './pages/StudentPages';
 import {
   ForgotPasswordPage,
@@ -23,6 +24,7 @@ import {
   ResetPasswordPage,
 } from './pages/AuthPages';
 import {
+  SuperAdminAdminsPage,
   SuperAdminModelsPage,
   SuperAdminScraperPage,
   SuperAdminSystemPage,
@@ -64,9 +66,11 @@ export default function App() {
           <Route path="/interests" element={<StudentInterestsPage />} />
           <Route path="/career" element={<StudentCareerPage />} />
           <Route path="/market" element={<StudentMarketPage />} />
+          <Route path="/skill-gap" element={<StudentSkillGapPage />} />
           <Route path="/skill-gap/:careerId" element={<StudentSkillGapPage />} />
           <Route path="/recommendations" element={<StudentRecommendationsPage />} />
           <Route path="/assessments" element={<StudentAssessmentsPage />} />
+          <Route path="/counseling" element={<StudentCounselingPage />} />
           <Route path="/counselor" element={<CounselorDashboardPage />} />
           <Route path="/notifications" element={<NotificationPage />} />
           <Route path="/messages" element={<MessagesPage />} />
@@ -74,6 +78,7 @@ export default function App() {
           <Route path="/super/models" element={<SuperAdminModelsPage />} />
           <Route path="/super/scraper" element={<SuperAdminScraperPage />} />
           <Route path="/super/system" element={<SuperAdminSystemPage />} />
+          <Route path="/super/admins" element={<SuperAdminAdminsPage />} />
           <Route path="*" element={<SessionRedirect />} />
         </Routes>
       )}

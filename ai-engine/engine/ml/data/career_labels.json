@@ -8,5 +8,9 @@
   "ux_designer": "UX Designer",
   "business_analyst": "Business Analyst",
   "database_administrator": "Database Administrator",
-  "network_engineer": "Network Engineer"
+  "network_engineer": "Network Engineer",
+  "full_stack_developer": "Full Stack Developer",
+  "frontend_developer": "Frontend Developer",
+  "backend_developer": "Backend Developer",
+  "mobile_app_developer": "Mobile App Developer"
 }

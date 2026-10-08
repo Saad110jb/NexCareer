@@ -57,3 +57,27 @@ class QuizGenerateRequest(BaseModel):
 
 class ActivateModelRequest(BaseModel):
     version: str
+
+
+class CounselorBriefingRequest(BaseModel):
+    student_id: str
+    name: str = "Student"
+    cgpa: float = 2.0
+    semester: int = 8
+    department: str = "Computer Science"
+    career_goal: str = "Full-Stack Developer"
+    coverage_pct: float = 14.0
+    skill_gaps: list[str] = Field(default_factory=list)
+    enrolled_electives: list[str] = Field(default_factory=list)
+
+
+class CounselorActionPlanRequest(BaseModel):
+    career_goal: str = "Full-Stack Developer"
+    skill_gaps: list[str] = Field(default_factory=list)
+    semester: int = 8
+
+
+class CounselorAlignmentRequest(BaseModel):
+    career_goal: str
+    enrolled_courses: list[dict[str, Any]] = Field(default_factory=list)
+    missing_skills: list[str] = Field(default_factory=list)

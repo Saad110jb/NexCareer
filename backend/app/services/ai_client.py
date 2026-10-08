@@ -10,8 +10,23 @@ import httpx
 from app.core.config import settings
 from app.core.errors import AIUnavailable
 
+from datetime import date, datetime
+from bson import ObjectId
+
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+
+def _json_safe(value: Any) -> Any:
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, ObjectId):
+        return str(value)
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple, set)):
+        return [_json_safe(v) for v in value]
+    return value
 
 
 class AIEngineClient:
@@ -51,15 +66,16 @@ class AIEngineClient:
         if time.monotonic() < self._opened_until:
             return self._fallback_or_raise(fallback, "AI circuit is open.")
 
+        safe_payload = _json_safe(payload)
         error: Exception | None = None
         for attempt in range(self._retries + 1):
             try:
-                response = await self._client.post(path, json=payload)
+                response = await self._client.post(path, json=safe_payload)
                 response.raise_for_status()
                 self._failures = 0
                 self._opened_until = 0
                 return response.json()
-            except (httpx.HTTPError, ValueError) as exc:
+            except (httpx.HTTPError, ValueError, TypeError) as exc:
                 error = exc
                 if attempt < self._retries:
                     delay = min(0.2 * (2**attempt), 2.0) + random.random() * 0.05

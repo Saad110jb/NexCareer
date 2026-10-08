@@ -36,6 +36,7 @@ def public_user(user: dict[str, Any]) -> dict[str, Any]:
         "full_name": user["full_name"],
         "department": user.get("department"),
         "batch": user.get("batch"),
+        "is_head_admin": bool(user.get("is_head_admin", False)),
     }
 
 
@@ -97,9 +98,15 @@ async def register(db: Any, *, email: str, password: str, full_name: str, roll_n
 
 
 async def authenticate(db: Any, email: str, password: str) -> dict[str, Any]:
-    user = await db["users"].find_one({"email": email, "is_active": True})
+    clean_email = email.strip().lower()
+    auth_rec = await db["authorized_users"].find_one({"email": clean_email})
+    if auth_rec and auth_rec.get("status") == "revoked":
+        raise Unauthorized("Account access has been revoked. Contact administrator to re-activate.")
+
+    user = await db["users"].find_one({"email": clean_email, "is_active": True})
     if user is None:
         raise Unauthorized("Invalid email or password.")
+
 
     now = datetime.now(UTC)
     locked_until = user.get("locked_until")

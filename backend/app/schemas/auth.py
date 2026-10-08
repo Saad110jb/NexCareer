@@ -65,3 +65,4 @@ class AuthUser(BaseModel):
     full_name: str
     department: str | None = None
     batch: str | None = None
+    is_head_admin: bool | None = None

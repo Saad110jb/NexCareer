@@ -33,6 +33,29 @@ def _object_id(value: str, label: str) -> ObjectId:
         raise NotFound(f"{label} not found.") from exc
 
 
+import asyncio
+from app.services.syllabus_service import parse_and_index
+
+
+async def _execute_in_process_parse(db: AsyncIOMotorDatabase, syllabus_id: str, file_id: str, task_id: str):
+    try:
+        await db["tasks"].update_one({"task_id": task_id}, {"$set": {"status": "processing"}})
+        result = await parse_and_index(db, syllabus_id, file_id)
+        await db["tasks"].update_one(
+            {"task_id": task_id},
+            {"$set": {"status": "completed", "result": result, "completed_at": datetime.now(UTC)}}
+        )
+    except Exception as exc:
+        await db["tasks"].update_one(
+            {"task_id": task_id},
+            {"$set": {"status": "failed", "error": str(exc)[:500]}}
+        )
+        await db["syllabi"].update_one(
+            {"_id": ObjectId(syllabus_id)},
+            {"$set": {"parse_status": "failed", "error": str(exc)[:500]}}
+        )
+
+
 async def _enqueue(db, syllabus_id: ObjectId, owner_id: str, file_id: str) -> str:
     task_id = str(uuid.uuid4())
     await db["tasks"].insert_one(
@@ -44,17 +67,16 @@ async def _enqueue(db, syllabus_id: ObjectId, owner_id: str, file_id: str) -> st
             "created_at": datetime.now(UTC),
         }
     )
+    enqueued = False
     try:
         parse_syllabus.apply_async(args=[str(syllabus_id), file_id], task_id=task_id)
-    except Exception as exc:
-        await db["tasks"].update_one(
-            {"task_id": task_id}, {"$set": {"status": "failed", "error": "Queue unavailable"}}
-        )
-        await db["syllabi"].update_one(
-            {"_id": syllabus_id},
-            {"$set": {"parse_status": "failed", "error": "Background worker unavailable"}},
-        )
-        raise AIUnavailable("Background processing is temporarily unavailable.") from exc
+        enqueued = True
+    except Exception:
+        pass
+
+    if not enqueued:
+        asyncio.create_task(_execute_in_process_parse(db, str(syllabus_id), file_id, task_id))
+
     return task_id
 
 

@@ -7,12 +7,27 @@ from fastapi import APIRouter, Depends, Query, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.core.deps import get_current_user, get_db
-from app.core.errors import Conflict, NotFound
+from app.core.errors import Conflict, Forbidden, NotFound
 from app.core.rbac import Permission, require_perm
 from app.schemas.access import CounselorAssignmentRequest
 
 router = APIRouter(prefix="/admin", tags=["admin-users"])
 manage_access = require_perm(Permission.ACCESS_MANAGE)
+
+
+@router.get("/counselors", dependencies=[manage_access])
+async def list_counselors(db: AsyncIOMotorDatabase = Depends(get_db)):
+    """List active counselors for assignment."""
+    cursor = db["users"].find({"role": "counselor", "is_active": True}).sort("full_name", 1)
+    items = []
+    async for doc in cursor:
+        items.append({
+            "id": str(doc["_id"]),
+            "full_name": doc.get("full_name", ""),
+            "email": doc.get("email", ""),
+            "department": doc.get("department", "Computer Science"),
+        })
+    return {"items": items}
 
 
 @router.post("/counselor-assignments", status_code=status.HTTP_201_CREATED, dependencies=[manage_access])
@@ -21,6 +36,10 @@ async def create_assignment(
     user=Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
 ):
+    is_head = user.get("role") == "super_admin" or user.get("is_head_admin") is True
+    if not is_head:
+        raise Forbidden("Only Head Admin or Super Admin can assign counselors.")
+
     try:
         counselor_id = ObjectId(payload.counselor_id)
     except Exception as exc:
@@ -43,7 +62,10 @@ async def create_assignment(
         raise Conflict("This active assignment already exists.")
     document = payload.model_dump() | {
         "counselor_id": str(counselor_id),
+        "counselor_name": counselor.get("full_name", counselor.get("email", "")),
+        "counselor_email": counselor.get("email", ""),
         "created_by": user["id"],
+        "created_by_name": user.get("full_name", "Administrator"),
         "created_at": datetime.now(UTC),
         "active": True,
     }
@@ -77,7 +99,15 @@ async def list_assignments(
 
 
 @router.delete("/counselor-assignments/{assignment_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[manage_access])
-async def deactivate_assignment(assignment_id: str, db: AsyncIOMotorDatabase = Depends(get_db)):
+async def deactivate_assignment(
+    assignment_id: str,
+    user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_db),
+):
+    is_head = user.get("role") == "super_admin" or user.get("is_head_admin") is True
+    if not is_head:
+        raise Forbidden("Only Head Admin or Super Admin can deactivate counselor assignments.")
+
     try:
         oid = ObjectId(assignment_id)
     except Exception as exc:
@@ -86,4 +116,4 @@ async def deactivate_assignment(assignment_id: str, db: AsyncIOMotorDatabase = D
         {"_id": oid, "active": True}, {"$set": {"active": False, "updated_at": datetime.now(UTC)}}
     )
     if result.matched_count == 0:
-        raise NotFound("Active assignment not found.")
+        raise NotFound("Active assignment not found.")

@@ -14,12 +14,22 @@ async def test_transcript_parser_returns_confirmable_rows_without_raw_text(monke
         async def find_one(self, query):
             assert query["_id"] == file_id
             assert query["metadata.owner_id"] == "student-1"
-            return {"_id": file_id}
+            return {"_id": file_id, "filename": "transcript.pdf"}
+
+    class Skills:
+        def find(self, _query):
+            return self
+
+        async def to_list(self, _length):
+            return []
 
     class Database:
         def __getitem__(self, name):
-            assert name == "fs.files"
-            return Files()
+            if name == "fs.files":
+                return Files()
+            if name == "skills":
+                return Skills()
+            raise KeyError(name)
 
     class Stream:
         async def read(self):

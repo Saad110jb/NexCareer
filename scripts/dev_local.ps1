@@ -32,7 +32,7 @@ $env:MONGO_URI = $MongoUri
 $env:MONGO_DB = if ($env:MONGO_DB) { $env:MONGO_DB } else { 'nexcareer' }
 $env:AI_INTERNAL_KEY = if ($env:AI_INTERNAL_KEY) { $env:AI_INTERNAL_KEY } else { 'change-me' }
 $env:AI_ENGINE_URL = 'http://127.0.0.1:8001'
-$env:VITE_API_URL = 'http://127.0.0.1:8000/api/v1'
+$env:VITE_API_URL = '/api/v1'
 
 function Start-LocalService {
     param(
@@ -72,8 +72,8 @@ Start-LocalService 'backend API' $backendDir "& $python -m uvicorn app.main:app 
     REDIS_URL = 'redis://127.0.0.1:6379/0'
 })
 Start-LocalService 'AI engine' $aiDir "`$env:PYTHONPATH = '$aiDir'; & $python -m uvicorn engine.main:app --host 127.0.0.1 --port 8001 --reload" ($commonEnv + @{})
-Start-LocalService 'frontend' $frontendDir 'npm run dev -- --host 127.0.0.1' @{
-    VITE_API_URL = 'http://127.0.0.1:8000/api/v1'
+Start-LocalService 'frontend' $frontendDir 'npm.cmd run dev -- --host 127.0.0.1' @{
+    VITE_API_URL = '/api/v1'
 }
 if ($StartWorker) {
     Start-LocalService 'Celery worker (solo)' $backendDir "& $python -m celery -A app.workers.celery_app worker --pool=solo --loglevel=info" ($commonEnv + @{

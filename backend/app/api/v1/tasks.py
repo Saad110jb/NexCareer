@@ -21,9 +21,20 @@ async def get_task(
         raise NotFound("Task not found.")
     if task.get("owner_id") != user["id"] and user.get("role") not in {Role.ADMIN, Role.SUPER_ADMIN}:
         raise NotFound("Task not found.")
-    result = AsyncResult(task_id, app=celery_app)
+    status_val = task.get("status", "queued")
+    result_val = task.get("result")
+    try:
+        result = AsyncResult(task_id, app=celery_app)
+        if result.state != "PENDING":
+            status_val = result.state.lower()
+            if result.successful():
+                result_val = result.result
+    except Exception:
+        pass
+
     return {
         "task_id": task_id,
-        "status": result.state.lower() if result.state != "PENDING" else task.get("status", "queued"),
-        "result": result.result if result.successful() else None,
-    }
+        "status": status_val,
+        "result": result_val,
+        "error": task.get("error"),
+    }

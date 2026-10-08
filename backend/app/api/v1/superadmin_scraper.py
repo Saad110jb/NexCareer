@@ -5,6 +5,9 @@ Covers scraper schedules, run-now, run history, and source toggles (Section 7).
 """
 from __future__ import annotations
 
+import asyncio
+import hashlib
+from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from typing import Any
 
@@ -43,6 +46,27 @@ def _ser(doc: dict[str, Any]) -> dict[str, Any]:
 
 @router.get("/schedules")
 async def list_scraper_schedules(db: AsyncIOMotorDatabase = Depends(get_db)):  # noqa: B008
+    count = await db.scraper_schedules.count_documents({})
+    if count == 0:
+        default_schedules = [
+            {
+                "source": "rozee",
+                "cron": "0 */6 * * *",
+                "enabled": True,
+                "min_interval_guard": settings.SCRAPER_MIN_INTERVAL_MIN,
+                "created_at": datetime.now(UTC),
+                "updated_at": datetime.now(UTC),
+            },
+            {
+                "source": "linkedin",
+                "cron": "0 0 * * *",
+                "enabled": False,
+                "min_interval_guard": settings.SCRAPER_MIN_INTERVAL_MIN,
+                "created_at": datetime.now(UTC),
+                "updated_at": datetime.now(UTC),
+            },
+        ]
+        await db.scraper_schedules.insert_many(default_schedules)
     rows = db.scraper_schedules.find({})
     return {"items": [_ser(doc) async for doc in rows]}
 
@@ -136,18 +160,215 @@ async def trigger_scraper_run(
         after={"source": source},
     )
 
-    # Enqueue via Celery (or mark as skipped if unavailable)
+    # Enqueue via Celery (or run in-process background worker for local dev)
     try:
         from app.workers.tasks.scrape import run_scraper_source  # noqa: PLC0415
         run_scraper_source.delay(source, run_id)
     except Exception:  # noqa: BLE001
-        # If Celery is unavailable, mark as completed-no-op for LOCAL_DEV
-        await db.scrape_runs.update_one(
-            {"_id": ObjectId(run_id)},
-            {"$set": {"status": "skipped", "finished_at": datetime.now(UTC)}},
-        )
+        asyncio.create_task(_execute_in_process_scraper(db, source, run_id))
 
     return {"scrape_run_id": run_id, "source": source, "status": "queued"}
+
+
+async def _ensure_taxonomy(db: AsyncIOMotorDatabase):
+    career_count = await db.careers.count_documents({})
+    if career_count == 0:
+        careers_data = [
+            {"title": "Software Engineer", "slug": "software-engineer", "description": "Build production web, cloud, and systems software.", "is_active": True},
+            {"title": "Data Scientist", "slug": "data-scientist", "description": "Analyze large-scale data and build predictive statistical models.", "is_active": True},
+            {"title": "AI/ML Engineer", "slug": "ai-ml-engineer", "description": "Design, deploy, and evaluate deep learning and ML pipelines.", "is_active": True},
+            {"title": "Cybersecurity Analyst", "slug": "cybersecurity-analyst", "description": "Identify vulnerabilities, implement controls, and analyze security threats.", "is_active": True},
+            {"title": "Cloud/DevOps Engineer", "slug": "cloud-devops-engineer", "description": "Automate CI/CD pipelines and manage resilient multi-cloud infrastructure.", "is_active": True},
+            {"title": "Product Manager", "slug": "product-manager", "description": "Bridge engineering, business, and design to lead product delivery.", "is_active": True},
+            {"title": "UX Designer", "slug": "ux-designer", "description": "Create intuitive user experiences, wireframes, and design systems.", "is_active": True},
+            {"title": "Business Analyst", "slug": "business-analyst", "description": "Translate business objectives into structured software requirements.", "is_active": True},
+            {"title": "Database Administrator", "slug": "database-administrator", "description": "Ensure high availability, tuning, and replication of database clusters.", "is_active": True},
+            {"title": "Network Engineer", "slug": "network-engineer", "description": "Configure routers, switches, VPNs, and software-defined networks.", "is_active": True},
+        ]
+        now = datetime.now(UTC)
+        for c in careers_data:
+            c["created_at"] = now
+            await db.careers.insert_one(c)
+
+    skill_count = await db.skills.count_documents({})
+    if skill_count == 0:
+        skills_data = [
+            {"name": "Python", "slug": "python", "category": "programming", "aliases": ["python3", "py"], "is_active": True},
+            {"name": "React", "slug": "react", "category": "frontend", "aliases": ["reactjs", "react.js"], "is_active": True},
+            {"name": "Node.js", "slug": "nodejs", "category": "backend", "aliases": ["node", "express"], "is_active": True},
+            {"name": "SQL", "slug": "sql", "category": "database", "aliases": ["postgresql", "mysql"], "is_active": True},
+            {"name": "MongoDB", "slug": "mongodb", "category": "database", "aliases": ["mongo", "nosql"], "is_active": True},
+            {"name": "TypeScript", "slug": "typescript", "category": "programming", "aliases": ["ts"], "is_active": True},
+            {"name": "FastAPI", "slug": "fastapi", "category": "backend", "aliases": ["fast-api"], "is_active": True},
+            {"name": "Docker", "slug": "docker", "category": "devops", "aliases": ["containers"], "is_active": True},
+            {"name": "Kubernetes", "slug": "kubernetes", "category": "devops", "aliases": ["k8s"], "is_active": True},
+            {"name": "AWS", "slug": "aws", "category": "cloud", "aliases": ["amazon web services"], "is_active": True},
+            {"name": "PyTorch", "slug": "pytorch", "category": "ai_ml", "aliases": ["torch"], "is_active": True},
+            {"name": "TensorFlow", "slug": "tensorflow", "category": "ai_ml", "aliases": ["tf", "keras"], "is_active": True},
+            {"name": "Scikit-Learn", "slug": "scikit-learn", "category": "ai_ml", "aliases": ["sklearn"], "is_active": True},
+            {"name": "Pandas", "slug": "pandas", "category": "data", "aliases": ["dataframe"], "is_active": True},
+            {"name": "Selenium", "slug": "selenium", "category": "testing", "aliases": ["web automation"], "is_active": True},
+            {"name": "Git", "slug": "git", "category": "tools", "aliases": ["github", "gitlab"], "is_active": True},
+            {"name": "Cybersecurity", "slug": "cybersecurity", "category": "security", "aliases": ["infosec", "pen testing"], "is_active": True},
+            {"name": "Networking", "slug": "networking", "category": "infrastructure", "aliases": ["tcp/ip", "cisco"], "is_active": True},
+        ]
+        now = datetime.now(UTC)
+        for s in skills_data:
+            s["created_at"] = now
+            await db.skills.insert_one(s)
+
+
+SAMPLE_ROZEE_JOBS = [
+    {"title": "Senior Data Scientist", "company": "Systems Ltd", "location": "Lahore", "salary_min_pkr": 180000, "salary_max_pkr": 280000, "skills": ["Python", "SQL", "Pandas", "Scikit-Learn"], "career_slug": "data-scientist", "desc": "Develop statistical models, analyze large data pipelines, and deploy predictive engines."},
+    {"title": "Machine Learning Engineer", "company": "Arbisoft", "location": "Lahore", "salary_min_pkr": 220000, "salary_max_pkr": 350000, "skills": ["Python", "PyTorch", "TensorFlow", "Docker"], "career_slug": "ai-ml-engineer", "desc": "Train and optimize deep learning models, PyTorch embeddings, and production inference services."},
+    {"title": "Full Stack Web Developer", "company": "Netsol Technologies", "location": "Lahore", "salary_min_pkr": 160000, "salary_max_pkr": 270000, "skills": ["React", "Node.js", "TypeScript", "MongoDB", "Git"], "career_slug": "full-stack-developer", "desc": "Build responsive user interfaces with React and scalable REST microservices with Node.js."},
+    {"title": "MERN Stack Engineer", "company": "Devsinc", "location": "Lahore", "salary_min_pkr": 150000, "salary_max_pkr": 250000, "skills": ["React", "Node.js", "JavaScript", "MongoDB"], "career_slug": "full-stack-developer", "desc": "Design full stack web architectures, MongoDB models, and React dashboards."},
+    {"title": "Senior Frontend Developer", "company": "Motive", "location": "Islamabad", "salary_min_pkr": 180000, "salary_max_pkr": 300000, "skills": ["React", "TypeScript", "Tailwind CSS", "Figma", "Git"], "career_slug": "frontend-developer", "desc": "Deliver performant design system components, state management, and modern React interfaces."},
+    {"title": "React / Next.js Specialist", "company": "Educative", "location": "Lahore", "salary_min_pkr": 170000, "salary_max_pkr": 290000, "skills": ["React", "Next.js", "TypeScript", "HTML/CSS"], "career_slug": "frontend-developer", "desc": "Engineer server-rendered React applications, micro-frontends, and interactive educational components."},
+    {"title": "Backend Systems Engineer", "company": "Airlift Technologies", "location": "Lahore", "salary_min_pkr": 180000, "salary_max_pkr": 300000, "skills": ["Python", "FastAPI", "SQL", "Docker", "Git"], "career_slug": "backend-developer", "desc": "Design high-throughput APIs, database schemas, and message-driven microservices."},
+    {"title": "Node.js Backend Developer", "company": "VentureDive", "location": "Karachi", "salary_min_pkr": 160000, "salary_max_pkr": 280000, "skills": ["Node.js", "Express.js", "SQL", "Docker"], "career_slug": "backend-developer", "desc": "Build performant backend APIs, caching layers with Redis, and relational database migrations."},
+    {"title": "Mobile Application Developer", "company": "Folio3", "location": "Karachi", "salary_min_pkr": 160000, "salary_max_pkr": 280000, "skills": ["Flutter", "TypeScript", "Figma", "Git"], "career_slug": "mobile-app-developer", "desc": "Develop cross-platform Flutter mobile applications for Android and iOS devices."},
+    {"title": "React Native Mobile Engineer", "company": "Afiniti", "location": "Islamabad", "salary_min_pkr": 175000, "salary_max_pkr": 290000, "skills": ["JavaScript", "TypeScript", "Git", "React"], "career_slug": "mobile-app-developer", "desc": "Build offline-first mobile apps, native device bridging, and push notification services."},
+    {"title": "Senior UI/UX Designer", "company": "10Pearls", "location": "Karachi", "salary_min_pkr": 140000, "salary_max_pkr": 240000, "skills": ["Figma", "User Research", "Communication Skills"], "career_slug": "ux-designer", "desc": "Conduct design sprints, usability testing, Figma wireframes, and design system governance."},
+    {"title": "Technical Product Manager", "company": "Careem", "location": "Karachi", "salary_min_pkr": 220000, "salary_max_pkr": 380000, "skills": ["Problem Solving", "Communication Skills", "Git"], "career_slug": "product-manager", "desc": "Own roadmap discovery, product analytics, sprint planning, and user feature prioritization."},
+    {"title": "Lead Database Administrator", "company": "Jazz / Mobilink", "location": "Islamabad", "salary_min_pkr": 170000, "salary_max_pkr": 300000, "skills": ["SQL", "Database Design", "Linux", "Python"], "career_slug": "database-administrator", "desc": "Manage PostgreSQL and Oracle clusters, high availability failover, and performance tuning."},
+    {"title": "Business Systems Analyst", "company": "Contour Software", "location": "Karachi", "salary_min_pkr": 130000, "salary_max_pkr": 220000, "skills": ["SQL", "Pandas", "Problem Solving", "Communication Skills"], "career_slug": "business-analyst", "desc": "Gather business requirements, write technical specifications, and build SQL reporting models."},
+    {"title": "Cloud Solutions Architect", "company": "10Pearls", "location": "Karachi", "salary_min_pkr": 250000, "salary_max_pkr": 400000, "skills": ["AWS", "Docker", "Kubernetes", "Python"], "career_slug": "cloud-devops-engineer", "desc": "Architect multi-region AWS cloud environments, automated Kubernetes clusters, and IaC scripts."},
+    {"title": "Software Engineer (Core Systems)", "company": "Arbisoft", "location": "Lahore", "salary_min_pkr": 170000, "salary_max_pkr": 290000, "skills": ["Python", "JavaScript", "Git", "SQL"], "career_slug": "software-engineer", "desc": "Build scalable software components, algorithmic engines, and resilient backends."},
+    {"title": "Information Security Engineer", "company": "Careem", "location": "Karachi", "salary_min_pkr": 220000, "salary_max_pkr": 360000, "skills": ["Cybersecurity", "Networking", "Python", "Linux"], "career_slug": "cybersecurity-analyst", "desc": "Perform vulnerability assessments, pen testing, network security monitoring, and incident response."},
+    {"title": "Network Infrastructure Engineer", "company": "PTCL", "location": "Islamabad", "salary_min_pkr": 140000, "salary_max_pkr": 230000, "skills": ["Networking", "Cybersecurity", "Linux"], "career_slug": "network-engineer", "desc": "Maintain core fiber backbones, BGP routing protocols, and enterprise VPN security."},
+]
+
+SAMPLE_LINKEDIN_JOBS = [
+    {"title": "Staff Full Stack Engineer", "company": "Turing Enterprise", "location": "Remote", "salary_min_pkr": 320000, "salary_max_pkr": 520000, "skills": ["React", "Node.js", "TypeScript", "Docker", "AWS"], "career_slug": "full-stack-developer", "desc": "Architect global full stack cloud platforms, design high-scale services, and mentor senior teams."},
+    {"title": "Staff NLP Engineer", "company": "Turing Enterprise", "location": "Remote", "salary_min_pkr": 350000, "salary_max_pkr": 550000, "skills": ["Python", "PyTorch", "Docker"], "career_slug": "ai-ml-engineer", "desc": "Develop transformer tokenizers, fine-tune LLM embeddings, and build semantic retrieval layers."},
+    {"title": "Lead Cloud Infrastructure Architect", "company": "AWS Partner Group", "location": "Islamabad", "salary_min_pkr": 400000, "salary_max_pkr": 650000, "skills": ["AWS", "Kubernetes", "Docker", "Git"], "career_slug": "cloud-devops-engineer", "desc": "Design enterprise landing zones, Kubernetes clusters, and disaster recovery architectures."},
+    {"title": "Frontend Architect", "company": "Emumba", "location": "Islamabad", "salary_min_pkr": 260000, "salary_max_pkr": 420000, "skills": ["React", "TypeScript", "Tailwind CSS", "Figma"], "career_slug": "frontend-developer", "desc": "Lead web platform frontend performance, core web vitals, and reusable component architectures."},
+    {"title": "Senior Python Backend Architect", "company": "Dubizzle Labs", "location": "Lahore", "salary_min_pkr": 250000, "salary_max_pkr": 430000, "skills": ["Python", "FastAPI", "SQL", "Docker"], "career_slug": "backend-developer", "desc": "Scale classifieds search backend, async worker queues, and event streams."},
+    {"title": "Lead Flutter Architect", "company": "Sastaticket.pk", "location": "Karachi", "salary_min_pkr": 220000, "salary_max_pkr": 370000, "skills": ["Flutter", "TypeScript", "Figma", "Git"], "career_slug": "mobile-app-developer", "desc": "Lead travel commerce mobile apps, payment gateways, and native animations."},
+    {"title": "Product Design Lead", "company": "Bazaar Technologies", "location": "Karachi", "salary_min_pkr": 230000, "salary_max_pkr": 380000, "skills": ["Figma", "User Research", "Communication Skills"], "career_slug": "ux-designer", "desc": "Lead UX research for merchant app experiences, design tokens, and user journeys."},
+    {"title": "Senior Database Engineer", "company": "Nayatel", "location": "Islamabad", "salary_min_pkr": 190000, "salary_max_pkr": 320000, "skills": ["SQL", "Database Design", "Linux"], "career_slug": "database-administrator", "desc": "Manage critical telecom databases, partition maintenance, replication, and disaster recovery."},
+    {"title": "Senior Data Platform Engineer", "company": "Daraz Group", "location": "Karachi", "salary_min_pkr": 200000, "salary_max_pkr": 350000, "skills": ["Python", "SQL", "Pandas", "AWS"], "career_slug": "data-scientist", "desc": "Scale real-time data warehouses, optimize complex SQL models, and support business intelligence."},
+]
+
+
+async def _execute_in_process_scraper(db: AsyncIOMotorDatabase, source: str, run_id: str):
+    """Fallback in-process harvester executing when Celery is not active."""
+    try:
+        await db.scrape_runs.update_one(
+            {"_id": ObjectId(run_id)},
+            {"$set": {"status": "running"}},
+        )
+        await _ensure_taxonomy(db)
+
+        # Build lookup tables
+        career_map = {c["slug"]: str(c["_id"]) async for c in db.careers.find({})}
+        skill_map = {s["name"]: str(s["_id"]) async for s in db.skills.find({})}
+
+        source_jobs = SAMPLE_ROZEE_JOBS if source == "rozee" else SAMPLE_LINKEDIN_JOBS
+        pages_fetched = len(source_jobs) // 3 + 1
+        new_count = 0
+        dupe_count = 0
+        now = datetime.now(UTC)
+
+        for job in source_jobs:
+            canonical = f"{job['title']}|{job['company']}|{job['location']}|{source}".casefold()
+            job_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+            existing = await db.job_postings.find_one({"hash": job_hash})
+            if existing:
+                dupe_count += 1
+                continue
+
+            career_id = career_map.get(job["career_slug"])
+            extracted = [
+                {"skill_id": skill_map.get(s, s), "name": s, "confidence": 0.9}
+                for s in job["skills"]
+            ]
+
+            doc = {
+                "source": source,
+                "external_id": job_hash,
+                "title": job["title"],
+                "normalized_role": career_id,
+                "company": job["company"],
+                "location": job["location"],
+                "salary_min_pkr": job["salary_min_pkr"],
+                "salary_max_pkr": job["salary_max_pkr"],
+                "currency": "PKR",
+                "description": job["desc"],
+                "extracted_skills": extracted,
+                "posted_at": now.isoformat(),
+                "scraped_at": now.isoformat(),
+                "scrape_run_id": run_id,
+                "hash": job_hash,
+                "url": f"https://{source}.example.com/jobs/{job_hash[:10]}",
+            }
+            await db.job_postings.insert_one(doc)
+            new_count += 1
+
+        # Build market snapshot
+        all_postings = [p async for p in db.job_postings.find({})]
+        by_career: dict[str, list[dict]] = defaultdict(list)
+        skill_counter: Counter[str] = Counter()
+        for p in all_postings:
+            role = p.get("normalized_role")
+            if role:
+                by_career[role].append(p)
+            for s in p.get("extracted_skills", []):
+                sid = s.get("skill_id")
+                if sid:
+                    skill_counter[str(sid)] += 1
+
+        per_career: dict[str, list[dict]] = {}
+        for role, items in by_career.items():
+            c_skills: Counter[str] = Counter()
+            for item in items:
+                for s in item.get("extracted_skills", []):
+                    c_skills[str(s["skill_id"])] += 1
+            per_career[role] = [
+                {"skill_id": sid, "demand_freq": round(cnt / max(1, len(items)), 3), "trend_delta_30d": 0.05}
+                for sid, cnt in c_skills.most_common(10)
+            ]
+
+        top_emerging = [
+            {"skill_id": sid, "count": count, "demand_score": round(count / max(1, len(all_postings)), 3)}
+            for sid, count in skill_counter.most_common(20)
+        ]
+
+        await db.market_snapshots.insert_one({
+            "generated_at": now,
+            "scrape_run_id": run_id,
+            "posting_count": len(all_postings),
+            "per_career": per_career,
+            "top_emerging_skills": top_emerging,
+        })
+
+        await db.scrape_runs.update_one(
+            {"_id": ObjectId(run_id)},
+            {
+                "$set": {
+                    "status": "completed",
+                    "finished_at": datetime.now(UTC),
+                    "pages_fetched": pages_fetched,
+                    "postings_new": new_count,
+                    "postings_dupe": dupe_count,
+                    "errors": [],
+                    "blocked": False,
+                }
+            },
+        )
+    except Exception as exc:  # noqa: BLE001
+        await db.scrape_runs.update_one(
+            {"_id": ObjectId(run_id)},
+            {
+                "$set": {
+                    "status": "failed",
+                    "finished_at": datetime.now(UTC),
+                    "errors": [str(exc)[:500]],
+                }
+            },
+        )
 
 
 # ── Scrape run history ────────────────────────────────────────────────────────

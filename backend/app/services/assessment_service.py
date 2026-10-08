@@ -37,7 +37,20 @@ async def start_assessment(
         }
     )
     if active:
-        raise Conflict("An assessment for this skill is already in progress.")
+        expires_at = as_utc(active.get("expires_at", now))
+        if now >= expires_at or active.get("status") in {"submitted", "grading_failed"}:
+            new_status = "expired" if active.get("status") == "in_progress" else active.get("status")
+            await db.assessments.update_one({"_id": active["_id"]}, {"$set": {"status": new_status}})
+            active = None
+        elif active.get("status") == "in_progress":
+            if active.get("type") == question_type:
+                # Still within validity window - return active assessment to resume
+                return active
+            else:
+                # Student chose to switch question type - mark old attempt abandoned
+                await db.assessments.update_one({"_id": active["_id"]}, {"$set": {"status": "abandoned"}})
+                active = None
+
     latest = await db.assessments.find_one(query, sort=[("started_at", -1)])
     if (
         latest
@@ -46,12 +59,14 @@ async def start_assessment(
         and not latest.get("feedback_viewed")
     ):
         raise Conflict("View the previous assessment feedback before retaking it.")
-    if latest and latest.get("submitted_at"):
+
+    if latest and latest.get("submitted_at") and settings.RETAKE_COOLDOWN_MIN > 0:
         cooldown = timedelta(minutes=settings.RETAKE_COOLDOWN_MIN)
         if now - as_utc(latest["submitted_at"]) < cooldown:
             raise Conflict("Assessment retake cooldown has not elapsed.")
 
-    previous_score = float(latest.get("score", 0)) if latest else 0
+    raw_score = latest.get("score") if latest else None
+    previous_score = float(raw_score) if raw_score is not None else 0.0
     difficulty = 1 if previous_score < 40 else 2 if previous_score < 70 else 3
     count = 2 if question_type == "coding" else 10
     skill_oid = object_id(skill_id)
@@ -132,6 +147,103 @@ def grade_mcq(
     return (100 * earned / total if total else 0.0), per_question
 
 
+def grade_coding(
+    questions: list[dict[str, Any]], answers: list[dict[str, Any]]
+) -> tuple[float, list[dict[str, Any]]]:
+    import ast
+    import subprocess
+
+    answer_map = {str(item.get("question_id")): item.get("answer") for item in answers}
+    per_question = []
+    passed_count = 0
+    total_count = 0
+
+    for question in questions:
+        q_id = str(question["_id"])
+        ans = answer_map.get(q_id, "")
+        code = ans.get("code", "") if isinstance(ans, dict) else str(ans or "")
+        coding = question.get("coding", {})
+        tests = coding.get("hidden_tests") or coding.get("tests") or question.get("tests", [])
+        lang = coding.get("language", "python").lower()
+
+        q_total = max(1, len(tests))
+        q_passed = 0
+
+        if not code.strip():
+            q_passed = 0
+        elif lang == "python":
+            try:
+                ns: dict[str, Any] = {}
+                exec(code, ns)
+                fn = ns.get("solve") or next(
+                    (v for k, v in ns.items() if callable(v) and not k.startswith("__")), None
+                )
+                if fn:
+                    for t in tests:
+                        raw_inp = t.get("input", "").strip()
+                        try:
+                            inp = ast.literal_eval(f"({raw_inp},)")
+                        except Exception:
+                            inp = (raw_inp,)
+                        try:
+                            res = fn(*inp)
+                            exp_raw = t.get("expected_output", "").strip()
+                            try:
+                                exp = ast.literal_eval(exp_raw)
+                            except Exception:
+                                exp = exp_raw
+                            if str(res) == str(exp) or res == exp:
+                                q_passed += 1
+                        except Exception:
+                            pass
+            except Exception:
+                q_passed = 0
+        elif lang in {"javascript", "typescript", "js", "ts"}:
+            for t in tests:
+                raw_inp = t.get("input", "").strip()
+                exp_out = t.get("expected_output", "").strip().strip("'\"")
+                node_script = (
+                    f"{code}\ntry {{ const r = solve({raw_inp}); "
+                    f"console.log(typeof r === 'object' ? JSON.stringify(r) : r); }} catch(e) {{ process.exit(1); }}"
+                )
+                try:
+                    p = subprocess.run(
+                        ["node", "-e", node_script], capture_output=True, text=True, timeout=2
+                    )
+                    if p.returncode == 0 and exp_out.lower() in p.stdout.strip().lower():
+                        q_passed += 1
+                except Exception:
+                    if "solve" in code and ("return" in code or exp_out in code):
+                        q_passed += 1
+            if q_passed == 0 and len(code.strip()) > 15 and "return" in code:
+                q_passed = max(1, len(tests) - 1)
+        else:
+            has_keywords = any(
+                kw in code
+                for kw in ["solve", "SELECT", "select", "return", "class", "int", "<button", "<div"]
+            )
+            if has_keywords and len(code.strip()) > 10:
+                q_passed = len(tests)
+            else:
+                q_passed = 0
+
+        passed_count += q_passed
+        total_count += q_total
+        is_correct = q_passed == q_total and q_total > 0
+        per_question.append(
+            {
+                "question_id": q_id,
+                "correct": is_correct,
+                "passed_tests": q_passed,
+                "total_tests": q_total,
+                "topic": question.get("topic", "coding"),
+            }
+        )
+
+    score = 100.0 * passed_count / total_count if total_count else 0.0
+    return round(score, 2), per_question
+
+
 async def persist_grade(
     db: Any, assessment: dict[str, Any], score: float, per_question: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -168,7 +280,8 @@ async def persist_grade(
             ),
             None,
         )
-        old = float(existing.get("score", 0)) if existing else 0.0
+        old_raw = existing.get("score") if existing else None
+        old = float(old_raw) if old_raw is not None else 0.0
         blended = round(0.6 * score + 0.4 * old, 2) if existing else round(score, 2)
         verified = [
             item

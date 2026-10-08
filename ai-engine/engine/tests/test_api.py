@@ -78,7 +78,7 @@ def test_elective_recommendation_retrieves_chunks_from_vector_store(monkeypatch)
 
     class FakeVectorStore:
         async def search(self, query, *, limit, filters):
-            assert limit >= 50
+            assert limit >= 20
             assert filters["owner_type"]["$in"] == ["course_chunk", "syllabus_chunk"]
             return [
                 {

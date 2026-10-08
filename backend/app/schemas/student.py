@@ -1,21 +1,21 @@
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class StudentRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
 
 
 class CompletedCourse(StudentRequest):
-    course_code: str = Field(min_length=2, max_length=32)
-    course_title: str = Field(min_length=2, max_length=200)
-    grade: str = Field(min_length=1, max_length=3)
-    grade_points: float = Field(ge=0, le=4)
-    semester: int = Field(ge=1, le=8)
-    credit_hours: int = Field(ge=1, le=6)
+    course_code: str = Field(min_length=1, max_length=32)
+    course_title: str = Field(min_length=1, max_length=200)
+    grade: str = Field(min_length=1, max_length=10)
+    grade_points: float = Field(default=4.0, ge=0, le=4)
+    semester: int = Field(default=1, ge=1, le=8)
+    credit_hours: int = Field(default=3, ge=0, le=6)
     skill_ids: list[str] = Field(default_factory=list, max_length=100)
 
     @field_validator("course_code")
@@ -27,8 +27,8 @@ class CompletedCourse(StudentRequest):
 class InterestTag(StudentRequest):
     domain_id: str
     tag: str = Field(min_length=1, max_length=100)
-    confidence: float = Field(ge=0, le=1)
-    source: Literal["nlp", "manual"]
+    confidence: float = Field(default=0.8, ge=0, le=1)
+    source: Literal["nlp", "manual"] = "manual"
 
 
 class VerifiedSkill(StudentRequest):
@@ -36,7 +36,8 @@ class VerifiedSkill(StudentRequest):
     score: float = Field(ge=0, le=100)
     confidence: float = Field(ge=0, le=1)
     attempts: int = Field(default=0, ge=0)
-    source: Literal["assessment", "course", "self"]
+    source: Literal["assessment", "course", "self"] = "self"
+    last_assessed_at: Any = None
 
 
 class ProfileUpdate(StudentRequest):

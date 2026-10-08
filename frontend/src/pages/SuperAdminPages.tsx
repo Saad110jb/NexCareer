@@ -8,7 +8,11 @@
  */
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Activity, Bell, Brain, Check, Copy, LogOut, Play, RefreshCw, Send, ShieldCheck, Terminal, Unlock, UserPlus } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { api } from '../api/client';
+import { useAuthStore } from '../store/authStore';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -138,11 +142,87 @@ function statusColor(status: string) {
   return map[status] ?? '#7c3aed';
 }
 
+export function SuperAdminNav({ current }: { current: 'models' | 'scraper' | 'system' | 'admins' }) {
+  const clearSession = useAuthStore((state) => state.clearSession);
+  const navigate = useNavigate();
+
+  const signOut = async () => {
+    try {
+      await api.post('/auth/logout');
+    } catch {
+      // ignore
+    }
+    clearSession();
+    navigate('/login');
+  };
+
+  const navLinkStyle = (active: boolean) => ({
+    padding: '0.5rem 1rem',
+    borderRadius: '8px',
+    color: active ? '#fff' : '#94a3b8',
+    background: active ? '#7c3aed' : 'transparent',
+    textDecoration: 'none',
+    fontWeight: 600,
+    fontSize: '0.875rem',
+    transition: 'all 0.15s ease',
+  });
+
+  return (
+    <header style={{
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingBottom: '1.5rem',
+      borderBottom: '1px solid rgba(124,58,237,0.2)',
+      marginBottom: '2rem',
+      flexWrap: 'wrap',
+      gap: '1rem',
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <img src="/logo-icon.png" alt="NexCareer" style={{ height: '36px', width: 'auto', objectFit: 'contain' }} />
+        <div>
+          <div style={{ fontWeight: 800, fontSize: '1.15rem', letterSpacing: '-0.02em', display: 'flex', alignItems: 'center' }}>
+            <span style={{ color: '#22c55e' }}>Nex</span><span style={{ color: '#ffffff' }}>Career</span>
+          </div>
+          <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Super Admin Control Plane</div>
+        </div>
+      </div>
+      <nav style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <Link to="/super/models" style={navLinkStyle(current === 'models')}>AI Models</Link>
+        <Link to="/super/scraper" style={navLinkStyle(current === 'scraper')}>Job Scraper</Link>
+        <Link to="/super/system" style={navLinkStyle(current === 'system')}>System Health</Link>
+        <Link to="/super/admins" style={navLinkStyle(current === 'admins')}>University Admins</Link>
+        <button
+          onClick={signOut}
+          title="Sign out"
+          style={{
+            background: 'rgba(239,68,68,0.15)',
+            border: '1px solid rgba(239,68,68,0.3)',
+            color: '#f87171',
+            borderRadius: '8px',
+            padding: '0.5rem 1rem',
+            cursor: 'pointer',
+            fontSize: '0.875rem',
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.4rem',
+            marginLeft: '0.5rem',
+          }}
+        >
+          <LogOut size={16} /> Sign out
+        </button>
+      </nav>
+    </header>
+  );
+}
+
 // ── Super Admin: Models & Training ────────────────────────────────────────────
 
 export function SuperAdminModelsPage() {
   const [models, setModels] = useState<ModelItem[]>([]);
   const [runs, setRuns] = useState<TrainingRunItem[]>([]);
+  const [selectedModel, setSelectedModel] = useState<string>('career_xgb');
   const [trainingLog, setTrainingLog] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -197,13 +277,76 @@ export function SuperAdminModelsPage() {
 
   return (
     <main style={{ minHeight: '100vh', background: '#0f0a1a', color: '#e2e8f0', padding: '2rem', fontFamily: 'Inter, sans-serif' }}>
+      <SuperAdminNav current="models" />
       <h1 style={{ fontSize: '2rem', fontWeight: 700, marginBottom: '0.5rem', background: 'linear-gradient(135deg, #7c3aed, #06b6d4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         AI Model Management
       </h1>
+      <p style={{ color: '#94a3b8', fontSize: '0.95rem', marginBottom: '1.5rem' }}>
+        Configure, evaluate, calibrate, and trigger automated retraining loops for the XGBoost career prediction engine and semantic NLP layers.
+      </p>
       {error && <div style={{ color: '#ef4444', marginBottom: '1rem', padding: '0.75rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px' }}>{error}</div>}
 
+      {/* Model Retraining Console (Matching Legacy Server-Node / SuperAdminDashboard) */}
+      <Card>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'linear-gradient(135deg, #6366f1, #3b82f6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Brain size={18} color="#fff" />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#fff', fontWeight: 600 }}>Model Retraining &amp; Integrity Console</h3>
+              <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>XGBoost calibrated multiclass model &amp; BERT skill matching pipeline</span>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <select
+              aria-label="Target model"
+              value={selectedModel}
+              onChange={(e) => setSelectedModel(e.target.value)}
+              style={{ padding: '0.55rem 0.85rem', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', color: '#fff', fontSize: '0.875rem' }}
+            >
+              <option value="career_xgb">career_xgb (XGBoost Career Engine)</option>
+              <option value="skill_bert">skill_bert (BERT Skill Extraction)</option>
+              <option value="interest_nlp">interest_nlp (Interest NLP Mapping)</option>
+            </select>
+            <button
+              id="btn-model-retrain"
+              onClick={() => void triggerRetrain(selectedModel)}
+              disabled={loading}
+              style={{
+                background: 'linear-gradient(135deg, #7c3aed, #6366f1)',
+                color: '#fff',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '0.55rem 1.25rem',
+                cursor: loading ? 'not-allowed' : 'pointer',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                boxShadow: '0 4px 12px rgba(124,58,237,0.3)',
+              }}
+            >
+              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+              {loading ? 'Retraining in Progress...' : 'Trigger Retraining Cycle'}
+            </button>
+          </div>
+        </div>
+
+        {trainingLog && (
+          <div style={{ marginTop: '1rem', background: '#020617', border: '1px solid #1e293b', borderRadius: '8px', padding: '0.75rem 1rem' }}>
+            <div style={{ fontSize: '0.75rem', color: '#38bdf8', fontWeight: 600, marginBottom: '0.25rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Terminal size={14} /> Training Telemetry Stream
+            </div>
+            <pre style={{ margin: 0, fontSize: '0.8rem', color: '#a78bfa', fontFamily: 'monospace', whiteSpace: 'pre-wrap' }}>
+              {trainingLog}
+            </pre>
+          </div>
+        )}
+      </Card>
+
       {Object.entries(byName).length === 0 && !loading && (
-        <Card><p style={{ color: '#94a3b8' }}>No model versions found. Train a model to get started.</p></Card>
+        <Card><p style={{ color: '#94a3b8' }}>No model versions in database. Click "Trigger Retraining Cycle" above to train.</p></Card>
       )}
 
       {Object.entries(byName).map(([name, versions]) => (
@@ -289,6 +432,9 @@ export function SuperAdminModelsPage() {
 export function SuperAdminScraperPage() {
   const [schedules, setSchedules] = useState<ScraperScheduleItem[]>([]);
   const [runs, setRuns] = useState<ScrapeRunItem[]>([]);
+  const [selectedSource, setSelectedSource] = useState('rozee');
+  const [selectedCron, setSelectedCron] = useState('0 */6 * * *');
+  const [harvesting, setHarvesting] = useState(false);
   const [error, setError] = useState('');
 
   const fetch = () => {
@@ -299,11 +445,25 @@ export function SuperAdminScraperPage() {
   useEffect(() => { fetch(); }, []);
 
   const runNow = async (source: string) => {
+    setHarvesting(true);
     try {
       await api.post('/superadmin/scraper/run', { source });
+      toast.success(`Harvest triggered for ${source}`);
       fetch();
     } catch (e: unknown) {
       setError(getErrorMessage(e, 'Failed to trigger run'));
+    } finally {
+      setHarvesting(false);
+    }
+  };
+
+  const updateScheduleCron = async () => {
+    try {
+      await api.put(`/superadmin/scraper/schedules/${selectedSource}`, { cron: selectedCron, enabled: true });
+      toast.success(`Schedule updated for ${selectedSource}`);
+      fetch();
+    } catch (e: unknown) {
+      setError(getErrorMessage(e, 'Failed to update schedule'));
     }
   };
 
@@ -314,13 +474,82 @@ export function SuperAdminScraperPage() {
 
   return (
     <main style={{ minHeight: '100vh', background: '#0f0a1a', color: '#e2e8f0', padding: '2rem', fontFamily: 'Inter, sans-serif' }}>
+      <SuperAdminNav current="scraper" />
       <h1 style={{ fontSize: '2rem', fontWeight: 700, marginBottom: '0.5rem', background: 'linear-gradient(135deg, #7c3aed, #06b6d4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Scraper Governance
       </h1>
+      <p style={{ color: '#94a3b8', fontSize: '0.95rem', marginBottom: '1.5rem' }}>
+        Control automated data harvesting cron jobs, bypass schedules with manual overrides, and review scrape history.
+      </p>
       {error && <div style={{ color: '#ef4444', marginBottom: '1rem', padding: '0.75rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px' }}>{error}</div>}
 
-      <Section title="Scraper Schedules">
-        {schedules.length === 0 && <p style={{ color: '#94a3b8' }}>No schedules configured.</p>}
+      {/* Scraper Execution Console (Matching Legacy Server-Node / SuperAdminDashboard) */}
+      <Card>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'linear-gradient(135deg, #a855f7, #6366f1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Activity size={18} color="#fff" />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#fff', fontWeight: 600 }}>Scraper Execution Console</h3>
+              <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Selenium &amp; BeautifulSoup automation module for Pakistani tech job market</span>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <select
+              aria-label="Scraper target"
+              value={selectedSource}
+              onChange={(e) => setSelectedSource(e.target.value)}
+              style={{ padding: '0.55rem 0.85rem', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', color: '#fff', fontSize: '0.875rem' }}
+            >
+              <option value="rozee">Rozee.pk (Primary Job Portal)</option>
+              <option value="linkedin">LinkedIn Jobs (Enterprise)</option>
+            </select>
+            <button
+              onClick={() => void runNow(selectedSource)}
+              disabled={harvesting}
+              style={{
+                background: 'linear-gradient(135deg, #a855f7, #6366f1)',
+                color: '#fff',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '0.55rem 1.25rem',
+                cursor: harvesting ? 'not-allowed' : 'pointer',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                boxShadow: '0 4px 12px rgba(168,85,247,0.3)',
+              }}
+            >
+              <Play size={15} /> {harvesting ? 'Harvesting in Progress...' : 'Execute Manual Harvest Override'}
+            </button>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '1rem' }}>
+          <span style={{ fontSize: '0.85rem', color: '#cbd5e1' }}>Update Harvest Frequency:</span>
+          <select
+            value={selectedCron}
+            onChange={(e) => setSelectedCron(e.target.value)}
+            style={{ padding: '0.45rem 0.75rem', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', color: '#fff', fontSize: '0.8rem' }}
+          >
+            <option value="0 */1 * * *">Every Hour (0 */1 * * *)</option>
+            <option value="0 */6 * * *">Every 6 Hours (0 */6 * * *)</option>
+            <option value="0 */12 * * *">Every 12 Hours (0 */12 * * *)</option>
+            <option value="0 0 * * *">Daily at Midnight (0 0 * * *)</option>
+          </select>
+          <button
+            onClick={() => void updateScheduleCron()}
+            style={{ background: 'transparent', border: '1px solid rgba(168,85,247,0.4)', color: '#c4b5fd', borderRadius: '8px', padding: '0.45rem 0.85rem', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}
+          >
+            Save Frequency
+          </button>
+        </div>
+      </Card>
+
+      <Section title="Active Scraper Schedules">
+        {schedules.length === 0 && <p style={{ color: '#94a3b8' }}>Loading schedules...</p>}
         {schedules.map((s) => (
           <Card key={s.source}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -378,6 +607,13 @@ export function SuperAdminSystemPage() {
   const [flagsDirty, setFlagsDirty] = useState(false);
   const [error, setError] = useState('');
 
+  // Live Incident Center & System Broadcast state
+  const [broadcastTarget, setBroadcastTarget] = useState<'all' | 'student' | 'counselor' | 'admin'>('all');
+  const [broadcastPriority, setBroadcastPriority] = useState<'low' | 'medium' | 'high' | 'urgent'>('medium');
+  const [broadcastTitle, setBroadcastTitle] = useState('Global System Announcement');
+  const [broadcastMessage, setBroadcastMessage] = useState('');
+  const [broadcasting, setBroadcasting] = useState(false);
+
   useEffect(() => {
     api.get<SystemHealthData>('/superadmin/system/health').then(r => setHealth(r.data)).catch(() => {});
     api.get<{ items: AuditLogItem[] }>('/superadmin/audit-logs?page_size=20').then(r => setAuditLogs(r.data.items)).catch(() => {});
@@ -393,12 +629,130 @@ export function SuperAdminSystemPage() {
     }
   };
 
+  const handleBroadcast = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!broadcastMessage.trim()) return;
+    setBroadcasting(true);
+    try {
+      const res = await api.post<{ message: string; recipients_count: number }>('/superadmin/broadcast', {
+        target_role: broadcastTarget,
+        priority: broadcastPriority,
+        title: broadcastTitle.trim() || 'Global System Announcement',
+        message: broadcastMessage.trim(),
+      });
+      toast.success(res.data.message || 'System broadcast dispatched successfully!');
+      setBroadcastMessage('');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Failed to dispatch broadcast.'));
+    } finally {
+      setBroadcasting(false);
+    }
+  };
+
   return (
     <main style={{ minHeight: '100vh', background: '#0f0a1a', color: '#e2e8f0', padding: '2rem', fontFamily: 'Inter, sans-serif' }}>
+      <SuperAdminNav current="system" />
       <h1 style={{ fontSize: '2rem', fontWeight: 700, marginBottom: '0.5rem', background: 'linear-gradient(135deg, #7c3aed, #06b6d4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         System & Audit
       </h1>
       {error && <div style={{ color: '#ef4444', marginBottom: '1rem', padding: '0.75rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px' }}>{error}</div>}
+
+      {/* Live Incident Center & Global System Broadcast Console */}
+      <Section title="Live Incident Center &amp; System Broadcast">
+        <Card>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1rem' }}>
+            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'linear-gradient(135deg, #ef4444, #f59e0b)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Bell size={18} color="#fff" />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#fff', fontWeight: 600 }}>Emergency Broadcast &amp; Alert Dispatcher</h3>
+              <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+                Broadcast high-priority system announcements globally or role-targeted across active user sessions.
+              </span>
+            </div>
+          </div>
+
+          <form onSubmit={handleBroadcast} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.35rem' }}>Target Audience</label>
+                <select
+                  aria-label="Broadcast Target Audience"
+                  value={broadcastTarget}
+                  onChange={(e) => setBroadcastTarget(e.target.value as 'all' | 'student' | 'counselor' | 'admin')}
+                  style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', color: '#fff', fontSize: '0.875rem' }}
+                >
+                  <option value="all">Global (All Registered Users)</option>
+                  <option value="student">Students Only</option>
+                  <option value="counselor">Career Counselors Only</option>
+                  <option value="admin">University Administrators Only</option>
+                </select>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.35rem' }}>Priority Level</label>
+                <select
+                  aria-label="Broadcast Priority Level"
+                  value={broadcastPriority}
+                  onChange={(e) => setBroadcastPriority(e.target.value as 'low' | 'medium' | 'high' | 'urgent')}
+                  style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', color: '#fff', fontSize: '0.875rem' }}
+                >
+                  <option value="low">Low (General Notice)</option>
+                  <option value="medium">Medium (Standard Announcement)</option>
+                  <option value="high">High (Important Action Required)</option>
+                  <option value="urgent">Urgent (Immediate System Alert)</option>
+                </select>
+              </div>
+
+              <div style={{ gridColumn: 'span 2' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.35rem' }}>Announcement Title</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Course Registration Deadline Extended / System Maintenance Window"
+                  value={broadcastTitle}
+                  onChange={(e) => setBroadcastTitle(e.target.value)}
+                  style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', color: '#fff', fontSize: '0.875rem', boxSizing: 'border-box' }}
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.35rem' }}>Announcement Body</label>
+              <textarea
+                rows={3}
+                placeholder="Enter announcement text to display in notification banners and push to all active sessions..."
+                value={broadcastMessage}
+                onChange={(e) => setBroadcastMessage(e.target.value)}
+                style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', color: '#fff', fontSize: '0.875rem', boxSizing: 'border-box', resize: 'vertical' }}
+                required
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                type="submit"
+                disabled={broadcasting || !broadcastMessage.trim()}
+                style={{
+                  background: 'linear-gradient(135deg, #ef4444, #f59e0b)',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '0.55rem 1.25rem',
+                  cursor: broadcasting || !broadcastMessage.trim() ? 'not-allowed' : 'pointer',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  boxShadow: '0 4px 12px rgba(239,68,68,0.3)',
+                }}
+              >
+                <Send size={15} /> {broadcasting ? 'Dispatching Broadcast...' : 'Dispatch System Broadcast'}
+              </button>
+            </div>
+          </form>
+        </Card>
+      </Section>
 
       <Section title="System Health">
         {!health && <p style={{ color: '#94a3b8' }}>Loading...</p>}
@@ -459,3 +813,423 @@ export function SuperAdminSystemPage() {
     </main>
   );
 }
+
+// ── University Admin Governance & Head Admin Provisioning ─────────────────────
+
+interface AdminUserItem {
+  id: string;
+  full_name: string;
+  email: string;
+  role: string;
+  department?: string;
+  is_head_admin?: boolean;
+  is_active?: boolean;
+  locked_until?: string | null;
+  created_at?: string | null;
+  last_login_at?: string | null;
+}
+
+export function SuperAdminAdminsPage() {
+  const user = useAuthStore((state) => state.user);
+  const [admins, setAdmins] = useState<AdminUserItem[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  // Head Admin creation form state
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [department, setDepartment] = useState('Computer Science');
+  const [password, setPassword] = useState('');
+  const [provisioning, setProvisioning] = useState(false);
+  const [provisionResult, setProvisionResult] = useState<{
+    success: boolean;
+    message: string;
+    email?: string;
+    temp_password?: string;
+  } | null>(null);
+
+  const loadAdmins = async () => {
+    setLoading(true);
+    try {
+      const res = await api.get<{ items: AdminUserItem[]; total: number }>('/superadmin/admins');
+      setAdmins(res.data.items);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to load university administrators.'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadAdmins();
+  }, []);
+
+  const handleProvision = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setProvisioning(true);
+    setProvisionResult(null);
+    try {
+      const res = await api.post<{
+        message: string;
+        user: { id: string; email: string; temp_password?: string; full_name: string };
+      }>('/superadmin/head-admin/create', {
+        name,
+        email,
+        department,
+        password: password.trim() || undefined,
+      });
+
+      setProvisionResult({
+        success: true,
+        message: res.data.message || 'Head Admin provisioned successfully!',
+        email: res.data.user.email,
+        temp_password: res.data.user.temp_password,
+      });
+      setName('');
+      setEmail('');
+      setPassword('');
+      toast.success('Head Admin provisioned successfully!');
+      await loadAdmins();
+    } catch (err) {
+      const msg = getErrorMessage(err, 'Failed to provision Head Admin.');
+      setProvisionResult({ success: false, message: msg });
+      toast.error(msg);
+    } finally {
+      setProvisioning(false);
+    }
+  };
+
+  const toggleActive = async (admin: AdminUserItem) => {
+    try {
+      await api.put(`/superadmin/admins/${admin.id}/status`, {
+        is_active: !admin.is_active,
+      });
+      toast.success(`Admin account ${admin.is_active ? 'deactivated' : 'activated'}.`);
+      await loadAdmins();
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to update admin account status.'));
+    }
+  };
+
+  const unlockAccount = async (admin: AdminUserItem) => {
+    try {
+      await api.put(`/superadmin/admins/${admin.id}/status`, {
+        unlock: true,
+      });
+      toast.success('Admin account unlocked.');
+      await loadAdmins();
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to unlock admin account.'));
+    }
+  };
+
+  const copyToClipboard = (text: string) => {
+    void navigator.clipboard.writeText(text);
+    toast.success('Password copied to clipboard!');
+  };
+
+  if (!user || user.role !== 'super_admin') {
+    return (
+      <main style={{ padding: '2rem', color: '#f87171' }}>
+        Access denied. Super administrator privileges required.
+      </main>
+    );
+  }
+
+  return (
+    <main style={{ padding: '2rem', maxWidth: '1200px', margin: '0 auto', color: '#e2e8f0', minHeight: '100vh', background: '#0b0f19' }}>
+      <SuperAdminNav current="admins" />
+
+      <div style={{ marginBottom: '2rem' }}>
+        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, color: '#fff', marginBottom: '0.5rem' }}>
+          University Administration &amp; Head Admin Provisioning
+        </h1>
+        <p style={{ color: '#94a3b8', fontSize: '0.95rem' }}>
+          Provision new campus Head University Administrators with elevated academic authorities. Dedicated role-isolated portal: University Admins access their own curriculum, catalog, and student admissions workspaces.
+        </p>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '2rem', marginBottom: '2rem' }}>
+        {/* Head Admin Provisioning Widget */}
+        <Card>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1.25rem' }}>
+            <div style={{
+              width: '40px', height: '40px', borderRadius: '10px',
+              background: 'linear-gradient(135deg, #a855f7, #6366f1)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
+            }}>
+              <UserPlus size={20} color="#fff" />
+            </div>
+            <div>
+              <h2 style={{ fontSize: '1.15rem', fontWeight: 600, color: '#fff', margin: 0 }}>Provision Head Admin</h2>
+              <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Assign institutional governance leadership</span>
+            </div>
+          </div>
+
+          {provisionResult && (
+            <div style={{
+              padding: '1rem',
+              borderRadius: '8px',
+              marginBottom: '1.25rem',
+              background: provisionResult.success ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+              border: `1px solid ${provisionResult.success ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)'}`,
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, fontSize: '0.9rem', color: provisionResult.success ? '#4ade80' : '#f87171' }}>
+                <Check size={16} />
+                {provisionResult.message}
+              </div>
+              {provisionResult.success && provisionResult.temp_password && (
+                <div style={{ marginTop: '0.75rem', fontSize: '0.85rem' }}>
+                  <div style={{ color: '#94a3b8', marginBottom: '0.25rem' }}>Account: <strong style={{ color: '#fff' }}>{provisionResult.email}</strong></div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem' }}>
+                    <span style={{ color: '#94a3b8' }}>Password:</span>
+                    <code style={{ background: '#1e293b', padding: '4px 8px', borderRadius: '4px', color: '#38bdf8', fontFamily: 'monospace', fontWeight: 'bold' }}>
+                      {provisionResult.temp_password}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(provisionResult.temp_password!)}
+                      style={{ background: 'transparent', border: 'none', color: '#a78bfa', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                      title="Copy Password"
+                    >
+                      <Copy size={15} />
+                    </button>
+                  </div>
+                  <p style={{ marginTop: '0.75rem', fontSize: '0.75rem', color: '#a78bfa' }}>
+                    The Head Admin can now sign in immediately at <code>/login</code> to enter their University Admin Portal.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          <form onSubmit={handleProvision} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div>
+              <label htmlFor="ha-name" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                Full Name *
+              </label>
+              <input
+                id="ha-name"
+                type="text"
+                required
+                placeholder="e.g. Dr. Amina Malik"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', color: '#fff' }}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="ha-email" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                University Email *
+              </label>
+              <input
+                id="ha-email"
+                type="email"
+                required
+                placeholder="e.g. amina.malik@nu.edu.pk"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', color: '#fff' }}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="ha-dept" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                Department
+              </label>
+              <select
+                id="ha-dept"
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', color: '#fff' }}
+              >
+                <option value="Computer Science">Computer Science</option>
+                <option value="Software Engineering">Software Engineering</option>
+                <option value="Data Science">Data Science</option>
+                <option value="Artificial Intelligence">Artificial Intelligence</option>
+                <option value="Electrical Engineering">Electrical Engineering</option>
+                <option value="Business Administration">Business Administration</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="ha-pwd" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                Temporary Password <span style={{ color: '#94a3b8', fontWeight: 'normal' }}>(optional)</span>
+              </label>
+              <input
+                id="ha-pwd"
+                type="text"
+                placeholder="Leave blank to auto-generate"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', color: '#fff' }}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={provisioning}
+              style={{
+                marginTop: '0.5rem',
+                background: 'linear-gradient(135deg, #7c3aed, #6366f1)',
+                color: '#fff',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '0.75rem',
+                fontWeight: 600,
+                fontSize: '0.9rem',
+                cursor: provisioning ? 'not-allowed' : 'pointer',
+                opacity: provisioning ? 0.7 : 1,
+              }}
+            >
+              {provisioning ? 'Provisioning Head Admin...' : 'Provision Head Admin'}
+            </button>
+          </form>
+        </Card>
+
+        {/* Info & Separation Note */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          <Card>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1rem' }}>
+              <ShieldCheck size={22} color="#a78bfa" />
+              <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#fff', fontWeight: 600 }}>Role Isolation Matrix</h3>
+            </div>
+            <div style={{ fontSize: '0.875rem', color: '#cbd5e1', lineHeight: '1.6' }}>
+              <p style={{ marginBottom: '0.75rem' }}>
+                <strong>Super Admin:</strong> Manages AI model training/calibration, web scraper jobs, cluster health, and head administrator provisioning.
+              </p>
+              <p style={{ marginBottom: '0.75rem' }}>
+                <strong>University Admin (Head Admin):</strong> Oversees the institutional student admissions, curriculum course catalog, course capacities &amp; waitlists, and syllabus OCR uploads.
+              </p>
+              <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.8rem' }}>
+                University Administrators log in directly to their dedicated <strong>/admin/access</strong> workspace without crossing over into ML engine telemetry or system scraping controls.
+              </p>
+            </div>
+          </Card>
+
+          <Card>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#fff', fontWeight: 600 }}>Admin Accounts Status</h3>
+              <button
+                type="button"
+                onClick={() => void loadAdmins()}
+                style={{ background: 'transparent', border: 'none', color: '#a78bfa', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem' }}
+              >
+                <RefreshCw size={14} /> Refresh
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', textAlign: 'center' }}>
+              <div style={{ background: '#0f172a', padding: '1rem', borderRadius: '8px', border: '1px solid #1e293b' }}>
+                <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#38bdf8' }}>{admins.length}</div>
+                <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.25rem' }}>Registered Admins</div>
+              </div>
+              <div style={{ background: '#0f172a', padding: '1rem', borderRadius: '8px', border: '1px solid #1e293b' }}>
+                <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#4ade80' }}>
+                  {admins.filter(a => a.is_active !== false).length}
+                </div>
+                <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.25rem' }}>Active Admins</div>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      {/* Admin Users Table */}
+      <Section title="Provisioned University Administrators">
+        <Card>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid #334155', textAlign: 'left', color: '#94a3b8' }}>
+                  <th style={{ padding: '0.75rem' }}>Administrator</th>
+                  <th style={{ padding: '0.75rem' }}>Department</th>
+                  <th style={{ padding: '0.75rem' }}>Status</th>
+                  <th style={{ padding: '0.75rem' }}>Provisioned Date</th>
+                  <th style={{ padding: '0.75rem' }}>Last Login</th>
+                  <th style={{ padding: '0.75rem', textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading && (
+                  <tr>
+                    <td colSpan={6} style={{ padding: '2rem', textAlign: 'center', color: '#94a3b8' }}>
+                      Loading administrator roster...
+                    </td>
+                  </tr>
+                )}
+                {!loading && admins.length === 0 && (
+                  <tr>
+                    <td colSpan={6} style={{ padding: '2rem', textAlign: 'center', color: '#94a3b8' }}>
+                      No university administrators provisioned yet. Use the form above to provision the Head Admin.
+                    </td>
+                  </tr>
+                )}
+                {!loading && admins.map((admin) => (
+                  <tr key={admin.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                    <td style={{ padding: '0.75rem' }}>
+                      <div style={{ fontWeight: 600, color: '#fff' }}>{admin.full_name}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{admin.email}</div>
+                    </td>
+                    <td style={{ padding: '0.75rem' }}>
+                      <span style={{ color: '#cbd5e1' }}>{admin.department || 'Computer Science'}</span>
+                    </td>
+                    <td style={{ padding: '0.75rem' }}>
+                      <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                        <Badge
+                          value={admin.is_active !== false ? 'Active' : 'Inactive'}
+                          color={admin.is_active !== false ? '#16a34a' : '#dc2626'}
+                        />
+                        {admin.is_head_admin && <Badge value="Head Admin" color="#7c3aed" />}
+                        {admin.locked_until && <Badge value="Locked" color="#ea580c" />}
+                      </div>
+                    </td>
+                    <td style={{ padding: '0.75rem', color: '#94a3b8', fontSize: '0.8rem' }}>
+                      {admin.created_at ? new Date(admin.created_at).toLocaleDateString() : '—'}
+                    </td>
+                    <td style={{ padding: '0.75rem', color: '#94a3b8', fontSize: '0.8rem' }}>
+                      {admin.last_login_at ? new Date(admin.last_login_at).toLocaleString() : 'Never'}
+                    </td>
+                    <td style={{ padding: '0.75rem', textAlign: 'right' }}>
+                      <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+                        {admin.locked_until && (
+                          <button
+                            type="button"
+                            onClick={() => void unlockAccount(admin)}
+                            title="Unlock Account"
+                            style={{ background: 'rgba(234,88,12,0.15)', border: '1px solid #ea580c', color: '#ea580c', borderRadius: '6px', padding: '4px 8px', cursor: 'pointer', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                          >
+                            <Unlock size={13} /> Unlock
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void toggleActive(admin)}
+                          style={{
+                            background: admin.is_active !== false ? 'rgba(239,68,68,0.1)' : 'rgba(34,197,94,0.1)',
+                            border: `1px solid ${admin.is_active !== false ? '#ef4444' : '#22c55e'}`,
+                            color: admin.is_active !== false ? '#f87171' : '#4ade80',
+                            borderRadius: '6px',
+                            padding: '4px 8px',
+                            cursor: 'pointer',
+                            fontSize: '0.75rem',
+                          }}
+                        >
+                          {admin.is_active !== false ? 'Deactivate' : 'Activate'}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      </Section>
+
+      <footer style={{ marginTop: '3rem', textAlign: 'center', color: '#4b5563', fontSize: '0.75rem' }}>
+        NexCareer provides guidance; it does not guarantee job placement or replace human counselors.
+      </footer>
+    </main>
+  );
+}
+

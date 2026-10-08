@@ -84,7 +84,11 @@ def test_audit_service_does_not_raise_on_db_error():
 
 # ── Model management endpoints ────────────────────────────────────────────────
 
-def test_list_models_returns_empty_when_none():
+def test_list_models_returns_empty_when_none(monkeypatch):
+    async def mock_get(*args, **kwargs):
+        raise httpx.ConnectError("Mock AI Engine offline")
+    monkeypatch.setattr("httpx.AsyncClient.get", mock_get)
+
     db = _make_db()
     client = _client_overrides(db)
     try:

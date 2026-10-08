@@ -20,6 +20,10 @@ CAREER_AFFINITIES = {
     "business_analyst": (0, 1, 1, 0, 0, 0, 0, 1),
     "database_administrator": (1, 1, 0, 0, 0, 0, 0, 1),
     "network_engineer": (1, 0, 0, 0, 1, 0, 1, 0),
+    "full_stack_developer": (1, 0, 0, 1, 0, 1, 0, 0),
+    "frontend_developer": (1, 0, 0, 1, 0, 0, 0, 0),
+    "backend_developer": (1, 1, 0, 0, 0, 1, 0, 0),
+    "mobile_app_developer": (1, 0, 0, 1, 0, 0, 0, 0),
 }
 
 CAREER_SKILLS = {
@@ -33,6 +37,10 @@ CAREER_SKILLS = {
     "business_analyst": ("sql", "communication", "problem_solving", "data_visualization", "project_management"),
     "database_administrator": ("sql", "database_design", "linux", "python", "security_tools"),
     "network_engineer": ("networking", "linux", "cybersecurity", "cloud_computing", "problem_solving"),
+    "full_stack_developer": ("javascript", "python", "git", "rest_apis", "database_design", "docker"),
+    "frontend_developer": ("javascript", "figma", "git", "rest_apis", "problem_solving"),
+    "backend_developer": ("python", "sql", "rest_apis", "database_design", "docker", "linux"),
+    "mobile_app_developer": ("javascript", "git", "rest_apis", "data_structures", "problem_solving"),
 }
 
 

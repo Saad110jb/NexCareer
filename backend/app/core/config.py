@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     SUPER_ADMIN_PASSWORD: str = "change-me"
 
     # ── AI Engine ────────────────────────────────────────
-    AI_ENGINE_URL: str = "http://ai-engine:8000"
+    AI_ENGINE_URL: str = "http://127.0.0.1:8001"
     AI_TIMEOUT_S: int = 8
     AI_RETRIES: int = 2
     AI_INTERNAL_KEY: str = "change-me"
@@ -80,7 +80,7 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
 
     # ── CORS ─────────────────────────────────────────────
-    CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000"
 
     @property
     def cors_origins(self) -> list[str]:
@@ -97,7 +97,7 @@ class Settings(BaseSettings):
 
     # ── Assessments ──────────────────────────────────────
     PROFICIENCY_THRESHOLD: int = 60
-    RETAKE_COOLDOWN_MIN: int = 30
+    RETAKE_COOLDOWN_MIN: int = 0
 
     # ── Quiz ─────────────────────────────────────────────
     QUIZ_LLM_PROVIDER: str = ""

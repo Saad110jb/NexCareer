@@ -76,9 +76,22 @@ async def upload_transcript(
     content = await file.read(MAX_TRANSCRIPT_BYTES + 1)
     if len(content) > MAX_TRANSCRIPT_BYTES:
         raise UploadInvalid("Transcript exceeds the configured upload limit.")
-    if not content.startswith(b"%PDF-"):
-        raise UploadInvalid("Transcript must be a valid PDF file.")
     filename = Path(file.filename or "transcript.pdf").name[:255]
+    ext = Path(filename).suffix.lower()
+
+    if content.startswith(b"%PDF-"):
+        mime = "application/pdf"
+    elif content.startswith(b"\x89PNG\r\n\x1a\n") or ext == ".png":
+        mime = "image/png"
+    elif content.startswith(b"\xff\xd8\xff") or ext in {".jpg", ".jpeg"}:
+        mime = "image/jpeg"
+    elif (content.startswith(b"RIFF") and len(content) >= 12 and content[8:12] == b"WEBP") or ext == ".webp":
+        mime = "image/webp"
+    elif content.startswith(b"BM") or ext == ".bmp":
+        mime = "image/bmp"
+    else:
+        raise UploadInvalid("Transcript must be a valid PDF or Image file (PNG, JPG, WEBP, BMP).")
+
     digest = hashlib.sha256(content).hexdigest()
     file_id = await gridfs_bucket(db).upload_from_stream(
         filename,
@@ -86,7 +99,7 @@ async def upload_transcript(
         metadata={
             "owner_id": user["id"],
             "purpose": "transcript",
-            "mime": "application/pdf",
+            "mime": mime,
             "size": len(content),
             "sha256": digest,
             "created_at": datetime.now(UTC),
@@ -99,7 +112,7 @@ async def upload_transcript(
             "owner_id": user["id"],
             "purpose": "transcript",
             "filename": filename,
-            "mime": "application/pdf",
+            "mime": mime,
             "size": len(content),
             "sha256": digest,
             "created_at": now,
@@ -121,16 +134,43 @@ async def upload_transcript(
             "created_at": now,
         }
     )
+    celery_dispatched = False
     try:
         parse_student_transcript.apply_async(
             args=[task_id, user["id"], str(file_id)],
             task_id=task_id,
         )
-    except Exception as exc:
-        await db["tasks"].update_one(
-            {"task_id": task_id}, {"$set": {"status": "failed", "error": "Background worker unavailable"}}
-        )
-        raise Conflict("Transcript processing could not be queued.") from exc
+        celery_dispatched = True
+    except Exception:
+        celery_dispatched = False
+
+    import asyncio
+    from app.services.transcript_parser import parse_transcript
+
+    async def _run_parse_in_process(t_id: str, u_id: str, f_id: str):
+        try:
+            if celery_dispatched:
+                await asyncio.sleep(1.0)
+                existing = await db["tasks"].find_one({"task_id": t_id})
+                if existing and existing.get("status") in {"processing", "completed", "success"}:
+                    return
+
+            await db["tasks"].update_one(
+                {"task_id": t_id, "status": "queued"},
+                {"$set": {"status": "processing"}},
+            )
+            result = await parse_transcript(db, u_id, f_id)
+            await db["tasks"].update_one(
+                {"task_id": t_id},
+                {"$set": {"status": "completed", "result": result, "completed_at": datetime.now(UTC)}},
+            )
+        except Exception as exc:
+            await db["tasks"].update_one(
+                {"task_id": t_id},
+                {"$set": {"status": "failed", "error": str(exc)[:500]}},
+            )
+
+    asyncio.create_task(_run_parse_in_process(task_id, user["id"], str(file_id)))
     return {"task_id": task_id, "status": "queued"}
 
 
@@ -141,7 +181,7 @@ async def confirm_transcript(
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
 ):
     task = await db["tasks"].find_one(
-        {"task_id": payload.task_id, "owner_id": user["id"], "type": "transcript_parse", "status": "completed"}
+        {"task_id": payload.task_id, "owner_id": user["id"], "type": "transcript_parse", "status": {"$in": ["completed", "success"]}}
     )
     if task is None:
         raise Conflict("Parsed transcript task is not ready for confirmation.")
@@ -182,14 +222,30 @@ async def confirm_my_interests(
     user=Depends(get_current_user),  # noqa: B008
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
 ):
-    domain_ids = {item.domain_id for item in payload.interest_tags}
-    if domain_ids:
-        ids = [_object_id(value, "domain") for value in domain_ids]
-        if await db["domains"].count_documents({"_id": {"$in": ids}, "is_active": True}) != len(ids):
-            raise NotFound("One or more selected domains do not exist.")
+    active_domains = await db["domains"].find({"is_active": True}).to_list(100)
+    domain_id_set = {str(d["_id"]) for d in active_domains}
+    fallback_domain_id = next(
+        (str(d["_id"]) for d in active_domains if d.get("slug") in ("computer-science", "data")),
+        str(active_domains[0]["_id"]) if active_domains else "",
+    )
+
+    sanitized_tags = []
+    for item in payload.interest_tags:
+        did = str(item.domain_id) if item.domain_id else ""
+        if did not in domain_id_set:
+            did = fallback_domain_id
+        sanitized_tags.append(
+            {
+                "domain_id": did,
+                "tag": item.tag.strip(),
+                "confidence": max(0.1, min(1.0, float(item.confidence or 0.8))),
+                "source": item.source or "manual",
+            }
+        )
+
     values = {
         "interests_text": payload.interests_text,
-        "interest_tags": [item.model_dump(mode="json") for item in payload.interest_tags],
+        "interest_tags": sanitized_tags,
     }
     saved = await profile_service.update_profile(db, user["id"], values)
     await event_bus.emit("interests.updated", {"student_id": user["id"], "data_version": saved["data_version"]})

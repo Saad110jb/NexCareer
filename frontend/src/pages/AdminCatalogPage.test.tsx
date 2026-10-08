@@ -31,4 +31,29 @@ describe('AdminCatalogPage', () => {
     fireEvent.click(screen.getByRole('tab', { name: /domains & skills/i }));
     expect(await screen.findByText('Python')).toBeInTheDocument();
   });
+
+  it('renders embedding column and triggers embedding generation', async () => {
+    vi.mocked(api.get).mockImplementation(async (url) => ({
+      data: {
+        items: url.includes('/courses')
+          ? [
+              { id: 'c-1', code: 'CS-020', title: 'NLP', department: 'CS', status: 'offered', seats_total: 40, seats_taken: 0, has_embedding: true },
+              { id: 'c-2', code: 'CS-040', title: 'AI', department: 'CS', status: 'offered', seats_total: 40, seats_taken: 0, has_embedding: false },
+            ]
+          : [],
+      },
+    }) as never);
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { success: true } } as never);
+
+    render(<MemoryRouter><AdminCatalogPage /></MemoryRouter>);
+    expect(await screen.findByText('CS-020')).toBeInTheDocument();
+
+    expect(screen.getByText('Embedding')).toBeInTheDocument();
+    expect(screen.getByText('Yes')).toBeInTheDocument();
+    expect(screen.getByText('No')).toBeInTheDocument();
+
+    // Click No to generate embedding for CS-040
+    fireEvent.click(screen.getByText('No'));
+    expect(api.post).toHaveBeenCalledWith('/admin/courses/c-2/embed');
+  });
 });
