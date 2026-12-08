@@ -645,22 +645,20 @@ export function AdminAccessPage() {
                           <td>
                             <strong>{record.email}</strong>
                             {isSelf && (
-                              <span style={{ marginLeft: '6px', fontSize: '0.68rem', padding: '1px 6px', borderRadius: '999px', background: '#dcfce7', color: '#166534', fontWeight: 600 }}>
+                              <span className="ml-1.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[0.68rem] font-semibold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
                                 You
                               </span>
                             )}
                           </td>
                           <td>
                             <span
-                              style={{
-                                textTransform: 'uppercase',
-                                fontSize: '0.72rem',
-                                padding: '2px 6px',
-                                borderRadius: '4px',
-                                background: record.role === 'admin' ? '#ede9fe' : record.role === 'counselor' ? '#e0f2fe' : '#f1f5f9',
-                                color: record.role === 'admin' ? '#6d28d9' : record.role === 'counselor' ? '#0369a1' : '#334155',
-                                fontWeight: 600,
-                              }}
+                              className={`inline-block rounded px-1.5 py-0.5 text-[0.72rem] font-semibold uppercase ${
+                                record.role === 'admin'
+                                  ? 'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300'
+                                  : record.role === 'counselor'
+                                    ? 'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300'
+                                    : 'bg-slate-100 text-slate-700 dark:bg-slate-700/60 dark:text-slate-200'
+                              }`}
                             >
                               {record.role}
                             </span>
@@ -863,11 +861,11 @@ export function AdminAccessPage() {
                         <td>
                           <strong>{assignment.counselor_name || assignment.counselor_id}</strong>
                           {assignment.counselor_email && (
-                            <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{assignment.counselor_email}</div>
+                            <div className="text-[0.75rem] text-slate-500 dark:text-slate-400">{assignment.counselor_email}</div>
                           )}
                         </td>
                         <td>
-                          <span style={{ textTransform: 'uppercase', fontSize: '0.72rem', background: '#f1f5f9', padding: '2px 6px', borderRadius: '4px' }}>
+                          <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-[0.72rem] font-semibold uppercase text-slate-700 dark:bg-blue-500/20 dark:text-blue-200 dark:border dark:border-blue-500/30">
                             {assignment.scope}
                           </span>
                         </td>

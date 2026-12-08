@@ -1,0 +1,80 @@
+# NexCareer Render Blueprint (AI Engine + Backend API + Static Frontend)
+# Deploy via Render Dashboard -> New + -> Blueprint -> select this repository.
+
+services:
+  # 1. Private/Internal AI Engine (XGBoost + SHAP + TF-IDF/LogReg + Hash Embeddings)
+  - type: web
+    name: nexcareer-ai-engine
+    runtime: python
+    plan: free
+    rootDir: ai-engine
+    buildCommand: pip install --upgrade pip && pip install -r requirements-render.txt
+    startCommand: uvicorn engine.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: VECTOR_BACKEND
+        value: "local"
+      - key: MONGO_DB
+        value: "NexCareer"
+      - key: MONGO_URI
+        sync: false
+      - key: AI_INTERNAL_KEY
+        generateValue: true
+
+  # 2. FastAPI Backend API
+  - type: web
+    name: nexcareer-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install --upgrade pip && pip install . dnspython
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: LOCAL_DEV
+        value: "1"
+      - key: VECTOR_BACKEND
+        value: "local"
+      - key: MONGO_DB
+        value: "NexCareer"
+      - key: MONGO_URI
+        sync: false
+      - key: AI_ENGINE_URL
+        value: "https://nexcareer-ai-engine.onrender.com"
+      - key: AI_INTERNAL_KEY
+        fromService:
+          type: web
+          name: nexcareer-ai-engine
+          envVarKey: AI_INTERNAL_KEY
+      - key: AI_TIMEOUT_S
+        value: "30"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SUPER_ADMIN_EMAIL
+        value: "superadmin@nu.edu.pk"
+      - key: SUPER_ADMIN_PASSWORD
+        sync: false
+      - key: ALLOWED_EMAIL_DOMAINS
+        value: "nu.edu.pk,isb.nu.edu.pk,cfd.nu.edu.pk,chiniot.nu.edu.pk"
+
+  # 3. React + TypeScript Frontend (Static Site with Same-Origin /api/* Rewrite)
+  - type: web
+    name: nexcareer-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        value: "/api/v1"
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://nexcareer-backend.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html

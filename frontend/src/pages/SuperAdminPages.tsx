@@ -85,6 +85,15 @@ interface AuditLogItem {
   actor_id?: string;
 }
 
+function formatLocalTime(iso?: string | null, fallback = '-'): string {
+  if (!iso) return fallback;
+  const trimmed = iso.trim();
+  // MongoDB stores UTC; append 'Z' if timezone offset is missing so browser converts to local time (PKT +5:00)
+  const hasTz = /([zZ]|[+-]\d{2}:?\d{2})$/.test(trimmed);
+  const parsed = new Date(hasTz ? trimmed : `${trimmed}Z`);
+  return Number.isNaN(parsed.getTime()) ? trimmed : parsed.toLocaleString();
+}
+
 function getErrorMessage(err: unknown, defaultMsg: string): string {
   if (typeof err === 'object' && err !== null && 'response' in err) {
     const res = (err as { response?: { data?: { error?: { message?: string } } } }).response;
@@ -100,7 +109,7 @@ function getErrorMessage(err: unknown, defaultMsg: string): string {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section style={{ marginBottom: '2rem' }}>
-      <h2 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: '1rem', color: '#7c3aed' }}>{title}</h2>
+      <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '1rem', color: '#ffffff', letterSpacing: '-0.01em' }}>{title}</h2>
       {children}
     </section>
   );
@@ -159,7 +168,7 @@ export function SuperAdminNav({ current }: { current: 'models' | 'scraper' | 'sy
   const navLinkStyle = (active: boolean) => ({
     padding: '0.5rem 1rem',
     borderRadius: '8px',
-    color: active ? '#fff' : '#94a3b8',
+    color: '#ffffff',
     background: active ? '#7c3aed' : 'transparent',
     textDecoration: 'none',
     fontWeight: 600,
@@ -184,7 +193,7 @@ export function SuperAdminNav({ current }: { current: 'models' | 'scraper' | 'sy
           <div style={{ fontWeight: 800, fontSize: '1.15rem', letterSpacing: '-0.02em', display: 'flex', alignItems: 'center' }}>
             <span style={{ color: '#22c55e' }}>Nex</span><span style={{ color: '#ffffff' }}>Career</span>
           </div>
-          <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Super Admin Control Plane</div>
+          <div style={{ fontSize: '0.75rem', color: '#e2e8f0' }}>Super Admin Control Plane</div>
         </div>
       </div>
       <nav style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -226,6 +235,7 @@ export function SuperAdminModelsPage() {
   const [trainingLog, setTrainingLog] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [expandedModels, setExpandedModels] = useState<Record<string, boolean>>({});
 
   const fetchData = () => {
     api.get<{ items: ModelItem[] }>('/superadmin/models').then(r => setModels(r.data.items)).catch(() => {});
@@ -240,21 +250,43 @@ export function SuperAdminModelsPage() {
     try {
       const r = await api.post<{ training_run_id: string }>(`/superadmin/models/${modelName}/retrain`);
       const runId = r.data.training_run_id;
-      setTrainingLog(`Training run started: ${runId}\n`);
-      // Stream SSE
-      const es = new EventSource(`/api/v1/superadmin/training-runs/${runId}/stream`);
-      es.onmessage = (e) => {
-        const data = JSON.parse(e.data) as { progress_pct: number; status: string; logs?: string[] };
-        setTrainingLog(prev => prev + `[${data.progress_pct}%] ${data.status} - ${(data.logs || []).slice(-1)[0] || ''}\n`);
-        if (data.status === 'completed' || data.status === 'failed') {
-          es.close();
+      setTrainingLog(`Training run started: ${runId} (${modelName})\n[5%] queued - Waiting for AI Engine...\n`);
+
+      // Poll authenticated endpoint (EventSource cannot send Bearer Authorization header)
+      const poll = async (attempt: number) => {
+        try {
+          const res = await api.get<TrainingRunItem>(`/superadmin/training-runs/${runId}`);
+          const data = res.data;
+          const logs = data.logs || [];
+          const logLines = logs.map((line) => `  • ${line}`).join('\n');
+          setTrainingLog(
+            `Training run: ${runId} (${modelName})\n[${data.progress_pct ?? 0}%] ${data.status}${logLines ? `\n${logLines}` : ''}\n`
+          );
+          if (data.status === 'completed') {
+            toast.success(`${modelName} retraining completed!`);
+            fetchData();
+            setLoading(false);
+            return;
+          }
+          if (data.status === 'failed' || data.status === 'rejected') {
+            toast.error(`${modelName} retraining ${data.status}.`);
+            fetchData();
+            setLoading(false);
+            return;
+          }
+        } catch {
+          // transient poll failure; retry
+        }
+        if (attempt < 60) {
+          window.setTimeout(() => void poll(attempt + 1), 1500);
+        } else {
+          setLoading(false);
           fetchData();
         }
       };
-      es.onerror = () => es.close();
+      window.setTimeout(() => void poll(1), 1000);
     } catch (e: unknown) {
       setError(getErrorMessage(e, 'Failed to trigger retraining'));
-    } finally {
       setLoading(false);
     }
   };
@@ -262,6 +294,7 @@ export function SuperAdminModelsPage() {
   const rollback = async (modelName: string, version: string) => {
     try {
       await api.post(`/superadmin/models/${modelName}/rollback/${version}`);
+      toast.success(`Rolled back ${modelName} to ${version}`);
       fetchData();
     } catch (e: unknown) {
       setError(getErrorMessage(e, 'Rollback failed'));
@@ -276,12 +309,12 @@ export function SuperAdminModelsPage() {
   }, {});
 
   return (
-    <main style={{ minHeight: '100vh', background: '#0f0a1a', color: '#e2e8f0', padding: '2rem', fontFamily: 'Inter, sans-serif' }}>
+    <main style={{ minHeight: '100vh', background: '#0f0a1a', color: '#ffffff', padding: '2rem', fontFamily: 'Inter, sans-serif' }}>
       <SuperAdminNav current="models" />
-      <h1 style={{ fontSize: '2rem', fontWeight: 700, marginBottom: '0.5rem', background: 'linear-gradient(135deg, #7c3aed, #06b6d4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h1 style={{ fontSize: '2rem', fontWeight: 700, marginBottom: '0.5rem', color: '#ffffff' }}>
         AI Model Management
       </h1>
-      <p style={{ color: '#94a3b8', fontSize: '0.95rem', marginBottom: '1.5rem' }}>
+      <p style={{ color: '#e2e8f0', fontSize: '0.95rem', marginBottom: '1.5rem' }}>
         Configure, evaluate, calibrate, and trigger automated retraining loops for the XGBoost career prediction engine and semantic NLP layers.
       </p>
       {error && <div style={{ color: '#ef4444', marginBottom: '1rem', padding: '0.75rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px' }}>{error}</div>}
@@ -295,7 +328,7 @@ export function SuperAdminModelsPage() {
             </div>
             <div>
               <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#fff', fontWeight: 600 }}>Model Retraining &amp; Integrity Console</h3>
-              <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>XGBoost calibrated multiclass model &amp; BERT skill matching pipeline</span>
+              <span style={{ fontSize: '0.8rem', color: '#e2e8f0' }}>XGBoost calibrated multiclass model &amp; BERT skill matching pipeline</span>
             </div>
           </div>
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -346,12 +379,20 @@ export function SuperAdminModelsPage() {
       </Card>
 
       {Object.entries(byName).length === 0 && !loading && (
-        <Card><p style={{ color: '#94a3b8' }}>No model versions in database. Click "Trigger Retraining Cycle" above to train.</p></Card>
+        <Card><p style={{ color: '#e2e8f0' }}>No model versions in database. Click "Trigger Retraining Cycle" above to train.</p></Card>
       )}
 
-      {Object.entries(byName).map(([name, versions]) => (
+      {Object.entries(byName).map(([name, versions]) => {
+        const sortedVersions = [...versions].sort((a, b) => {
+          if (a.status === 'active' && b.status !== 'active') return -1;
+          if (b.status === 'active' && a.status !== 'active') return 1;
+          return (b.version || '').localeCompare(a.version || '');
+        });
+        const isExpanded = !!expandedModels[name];
+        const visibleVersions = isExpanded ? sortedVersions : sortedVersions.slice(0, 5);
+        return (
         <Section key={name} title={`${name} (${versions.length} versions)`}>
-          <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <button
               id={`retrain-${name}`}
               onClick={() => triggerRetrain(name)}
@@ -360,33 +401,42 @@ export function SuperAdminModelsPage() {
             >
               {loading ? '...' : 'Retrain Now'}
             </button>
+            {sortedVersions.length > 5 && (
+              <button
+                type="button"
+                onClick={() => setExpandedModels((prev) => ({ ...prev, [name]: !prev[name] }))}
+                style={{ background: 'transparent', color: '#e2e8f0', border: '1px solid rgba(124,58,237,0.45)', borderRadius: '8px', padding: '0.45rem 0.9rem', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}
+              >
+                {isExpanded ? 'Show latest 5 only' : `Show all ${sortedVersions.length} versions`}
+              </button>
+            )}
           </div>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem', color: '#ffffff' }}>
               <thead>
-                <tr style={{ borderBottom: '1px solid rgba(124,58,237,0.2)' }}>
+                <tr style={{ borderBottom: '1px solid rgba(124,58,237,0.35)' }}>
                   {['Version', 'Status', 'Trained On', 'Rows', 'Accuracy', 'macro_F1', 'Promoted By'].map(h => (
-                    <th key={h} style={{ textAlign: 'left', padding: '0.5rem', color: '#94a3b8', fontWeight: 500 }}>{h}</th>
+                    <th key={h} style={{ textAlign: 'left', padding: '0.65rem 0.5rem', color: '#e2e8f0', fontWeight: 600 }}>{h}</th>
                   ))}
-                  <th style={{ color: '#94a3b8', fontWeight: 500, padding: '0.5rem' }}>Actions</th>
+                  <th style={{ textAlign: 'left', color: '#e2e8f0', fontWeight: 600, padding: '0.65rem 0.5rem' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {versions.map((v) => (
-                  <tr key={v.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <td style={{ padding: '0.5rem' }}>{v.version}</td>
-                    <td style={{ padding: '0.5rem' }}><Badge value={v.status} color={statusColor(v.status)} /></td>
-                    <td style={{ padding: '0.5rem' }}>{v.trained_on}</td>
-                    <td style={{ padding: '0.5rem' }}>{v.n_rows}</td>
-                    <td style={{ padding: '0.5rem' }}>{v.metrics?.accuracy?.toFixed(3) ?? '-'}</td>
-                    <td style={{ padding: '0.5rem' }}>{v.metrics?.macro_f1?.toFixed(3) ?? '-'}</td>
-                    <td style={{ padding: '0.5rem' }}>{v.promoted_by ?? '-'}</td>
-                    <td style={{ padding: '0.5rem' }}>
+                {visibleVersions.map((v) => (
+                  <tr key={v.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                    <td style={{ padding: '0.65rem 0.5rem', color: '#ffffff', borderTop: '1px solid rgba(255,255,255,0.08)', fontWeight: 500 }}>{v.version}</td>
+                    <td style={{ padding: '0.65rem 0.5rem', color: '#ffffff', borderTop: '1px solid rgba(255,255,255,0.08)' }}><Badge value={v.status} color={statusColor(v.status)} /></td>
+                    <td style={{ padding: '0.65rem 0.5rem', color: '#ffffff', borderTop: '1px solid rgba(255,255,255,0.08)' }}>{v.trained_on}</td>
+                    <td style={{ padding: '0.65rem 0.5rem', color: '#ffffff', borderTop: '1px solid rgba(255,255,255,0.08)' }}>{v.n_rows}</td>
+                    <td style={{ padding: '0.65rem 0.5rem', color: '#ffffff', borderTop: '1px solid rgba(255,255,255,0.08)' }}>{v.metrics?.accuracy?.toFixed(3) ?? '-'}</td>
+                    <td style={{ padding: '0.65rem 0.5rem', color: '#ffffff', borderTop: '1px solid rgba(255,255,255,0.08)' }}>{v.metrics?.macro_f1?.toFixed(3) ?? '-'}</td>
+                    <td style={{ padding: '0.65rem 0.5rem', color: '#ffffff', borderTop: '1px solid rgba(255,255,255,0.08)' }}>{v.promoted_by ?? '-'}</td>
+                    <td style={{ padding: '0.65rem 0.5rem', color: '#ffffff', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                       {v.status !== 'active' && (
                         <button
                           id={`rollback-${v.id}`}
                           onClick={() => rollback(name, v.version)}
-                          style={{ background: 'transparent', color: '#7c3aed', border: '1px solid #7c3aed', borderRadius: '6px', padding: '2px 10px', cursor: 'pointer', fontSize: '0.75rem' }}
+                          style={{ background: 'transparent', color: '#ffffff', border: '1px solid #7c3aed', borderRadius: '6px', padding: '2px 10px', cursor: 'pointer', fontSize: '0.75rem' }}
                         >
                           Rollback
                         </button>
@@ -398,7 +448,8 @@ export function SuperAdminModelsPage() {
             </table>
           </div>
         </Section>
-      ))}
+        );
+      })}
 
       {trainingLog && (
         <Section title="Training Log">
@@ -413,15 +464,15 @@ export function SuperAdminModelsPage() {
           <Card key={run.id}>
             <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
               <Badge value={run.status} color={statusColor(run.status)} />
-              <span style={{ fontWeight: 600 }}>{run.model_name}</span>
-              <span style={{ color: '#94a3b8', fontSize: '0.875rem' }}>
-                {run.started_at ? new Date(run.started_at).toLocaleString() : '-'}
+              <span style={{ fontWeight: 600, color: '#ffffff' }}>{run.model_name}</span>
+              <span style={{ color: '#e2e8f0', fontSize: '0.875rem' }}>
+                {formatLocalTime(run.started_at)}
               </span>
-              <span style={{ color: '#94a3b8', fontSize: '0.875rem' }}>{run.progress_pct}%</span>
+              <span style={{ color: '#e2e8f0', fontSize: '0.875rem' }}>{run.progress_pct}%</span>
             </div>
           </Card>
         ))}
-        {runs.length === 0 && <p style={{ color: '#94a3b8' }}>No training runs yet.</p>}
+        {runs.length === 0 && <p style={{ color: '#e2e8f0' }}>No training runs yet.</p>}
       </Section>
     </main>
   );
@@ -490,13 +541,13 @@ export function SuperAdminScraperPage() {
   };
 
   return (
-    <main style={{ minHeight: '100vh', background: '#0f0a1a', color: '#e2e8f0', padding: '2rem', fontFamily: 'Inter, sans-serif' }}>
+    <main style={{ minHeight: '100vh', background: '#0f0a1a', color: '#ffffff', padding: '2rem', fontFamily: 'Inter, sans-serif' }}>
       <SuperAdminNav current="scraper" />
-      <h1 style={{ fontSize: '2rem', fontWeight: 700, marginBottom: '0.5rem', background: 'linear-gradient(135deg, #7c3aed, #06b6d4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h1 style={{ fontSize: '2rem', fontWeight: 700, marginBottom: '0.5rem', color: '#ffffff' }}>
         Scraper Governance
       </h1>
-      <p style={{ color: '#94a3b8', fontSize: '0.95rem', marginBottom: '1.5rem' }}>
-        Control automated data harvesting cron jobs, bypass schedules with manual overrides, and review scrape history.
+      <p style={{ color: '#e2e8f0', fontSize: '0.95rem', marginBottom: '1.5rem' }}>
+        Control automated data harvesting jobs, bypass schedules with manual overrides, and review scrape history.
       </p>
       {error && <div style={{ color: '#ef4444', marginBottom: '1rem', padding: '0.75rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px' }}>{error}</div>}
 
@@ -509,7 +560,7 @@ export function SuperAdminScraperPage() {
             </div>
             <div>
               <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#fff', fontWeight: 600 }}>Scraper Execution Console</h3>
-              <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Zero-block public JSON ATS/API feeds &amp; Selenium automation for Pakistani &amp; remote tech jobs</span>
+              <span style={{ fontSize: '0.8rem', color: '#e2e8f0' }}>Zero-block public JSON ATS/API feeds &amp; Selenium automation for Pakistani &amp; remote tech jobs</span>
             </div>
           </div>
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -550,26 +601,26 @@ export function SuperAdminScraperPage() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '1rem' }}>
-          <span style={{ fontSize: '0.85rem', color: '#cbd5e1' }}>Update Harvest Frequency:</span>
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '1rem' }}>
+          <span style={{ fontSize: '0.85rem', color: '#ffffff', fontWeight: 500 }}>Update Harvest Frequency:</span>
           <select
             value={selectedCron}
             onChange={(e) => setSelectedCron(e.target.value)}
             style={{ padding: '0.45rem 0.75rem', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', color: '#fff', fontSize: '0.8rem' }}
           >
-            <option value="0 */1 * * *">Every Hour (0 */1 * * *)</option>
-            <option value="0 */6 * * *">Every 6 Hours (0 */6 * * *)</option>
-            <option value="0 */12 * * *">Every 12 Hours (0 */12 * * *)</option>
-            <option value="0 0 * * *">Daily at Midnight (0 0 * * *)</option>
-            <option value="0 2 * * 1">Weekly — Mondays 2 AM (0 2 * * 1)</option>
-            <option value="0 2 1,15 * *">Twice a Month — 1st &amp; 15th (0 2 1,15 * *)</option>
-            <option value="0 2 1 * *">Monthly — 1st of Month (0 2 1 * *)</option>
-            <option value="0 2 1 */3 *">Every 3 Months — Quarterly (0 2 1 */3 *)</option>
-            <option value="0 2 1 */6 *">Every 6 Months — Per Semester (0 2 1 */6 *)</option>
+            <option value="0 */1 * * *">Every Hour</option>
+            <option value="0 */6 * * *">Every 6 Hours</option>
+            <option value="0 */12 * * *">Every 12 Hours</option>
+            <option value="0 0 * * *">Daily at Midnight</option>
+            <option value="0 2 * * 1">Weekly (Mondays 2 AM)</option>
+            <option value="0 2 1,15 * *">Twice a Month (1st &amp; 15th)</option>
+            <option value="0 2 1 * *">Monthly (1st of Month)</option>
+            <option value="0 2 1 */3 *">Every 3 Months (Quarterly)</option>
+            <option value="0 2 1 */6 *">Every 6 Months (Per Semester)</option>
           </select>
           <button
             onClick={() => void updateScheduleCron()}
-            style={{ background: 'transparent', border: '1px solid rgba(168,85,247,0.4)', color: '#c4b5fd', borderRadius: '8px', padding: '0.45rem 0.85rem', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}
+            style={{ background: 'transparent', border: '1px solid rgba(168,85,247,0.6)', color: '#ffffff', borderRadius: '8px', padding: '0.45rem 0.85rem', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}
           >
             Save Frequency
           </button>
@@ -577,20 +628,19 @@ export function SuperAdminScraperPage() {
       </Card>
 
       <Section title="Active Scraper Schedules">
-        {schedules.length === 0 && <p style={{ color: '#94a3b8' }}>Loading schedules...</p>}
+        {schedules.length === 0 && <p style={{ color: '#e2e8f0' }}>Loading schedules...</p>}
         {schedules.map((s) => (
           <Card key={s.source}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <div>
-                <strong style={{ fontSize: '1rem' }}>{s.source}</strong>
-                <span style={{ color: '#94a3b8', marginLeft: '0.75rem', fontSize: '0.875rem' }}>{s.cron}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <strong style={{ fontSize: '1rem', color: '#ffffff' }}>{s.source}</strong>
                 <Badge value={s.enabled ? 'enabled' : 'disabled'} color={s.enabled ? '#22c55e' : '#6b7280'} />
               </div>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 <button
                   id={`toggle-${s.source}`}
                   onClick={() => toggle(s.source, !s.enabled)}
-                  style={{ background: 'transparent', border: '1px solid rgba(124,58,237,0.4)', color: '#e2e8f0', borderRadius: '8px', padding: '0.4rem 0.75rem', cursor: 'pointer' }}
+                  style={{ background: 'transparent', border: '1px solid rgba(124,58,237,0.55)', color: '#ffffff', borderRadius: '8px', padding: '0.4rem 0.75rem', cursor: 'pointer' }}
                 >
                   {s.enabled ? 'Disable' : 'Enable'}
                 </button>
@@ -638,22 +688,22 @@ export function SuperAdminScraperPage() {
             </button>
           ))}
         </div>
-        {scrapedData.length === 0 && <p style={{ color: '#94a3b8' }}>No scraped records yet. Click Run Now above to harvest live data.</p>}
+        {scrapedData.length === 0 && <p style={{ color: '#e2e8f0' }}>No scraped records yet. Click Run Now above to harvest live data.</p>}
         {scrapedData.map((item) => (
           <Card key={`${item.kind}-${item.id}`}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
               <div>
                 <Badge value={item.source} color={item.kind === 'course' ? '#06b6d4' : '#7c3aed'} />
-                <strong style={{ marginLeft: '0.5rem', fontSize: '0.95rem' }}>{item.title}</strong>
-                <div style={{ color: '#94a3b8', fontSize: '0.8rem', marginTop: '0.2rem' }}>
+                <strong style={{ marginLeft: '0.5rem', fontSize: '0.95rem', color: '#ffffff' }}>{item.title}</strong>
+                <div style={{ color: '#e2e8f0', fontSize: '0.8rem', marginTop: '0.2rem' }}>
                   {item.subtitle}
                   {item.skills.length > 0 && ` · Skills: ${item.skills.slice(0, 5).join(', ')}`}
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                 {item.updated_at && (
-                  <span style={{ color: '#94a3b8', fontSize: '0.78rem' }}>
-                    Updated {new Date(item.updated_at).toLocaleString()}
+                  <span style={{ color: '#e2e8f0', fontSize: '0.78rem' }}>
+                    Updated {formatLocalTime(item.updated_at, '')}
                   </span>
                 )}
                 {item.url && (
@@ -668,13 +718,13 @@ export function SuperAdminScraperPage() {
       </Section>
 
       <Section title="Run History (Updated Runs)">
-        {runs.filter((r) => r.status !== 'skipped').length === 0 && <p style={{ color: '#94a3b8' }}>No completed scrape runs yet.</p>}
+        {runs.filter((r) => r.status !== 'skipped').length === 0 && <p style={{ color: '#e2e8f0' }}>No completed scrape runs yet.</p>}
         {runs.filter((r) => r.status !== 'skipped').map((run) => (
           <Card key={run.id}>
             <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
               <Badge value={run.status} color={statusColor(run.status)} />
-              <strong>{run.source}</strong>
-              <span style={{ color: '#94a3b8', fontSize: '0.875rem' }}>{run.started_at ? new Date(run.started_at).toLocaleString() : ''}</span>
+              <strong style={{ color: '#ffffff' }}>{run.source}</strong>
+              <span style={{ color: '#e2e8f0', fontSize: '0.875rem' }}>{formatLocalTime(run.started_at, '')}</span>
               <span style={{ color: '#22c55e', fontSize: '0.875rem' }}>+{run.postings_new ?? 0} new</span>
               <span style={{ color: '#f59e0b', fontSize: '0.875rem' }}>{run.postings_dupe ?? 0} dup</span>
               {run.blocked && <Badge value="BLOCKED" color="#ef4444" />}
@@ -738,10 +788,10 @@ export function SuperAdminSystemPage() {
   };
 
   return (
-    <main style={{ minHeight: '100vh', background: '#0f0a1a', color: '#e2e8f0', padding: '2rem', fontFamily: 'Inter, sans-serif' }}>
+    <main style={{ minHeight: '100vh', background: '#0f0a1a', color: '#ffffff', padding: '2rem', fontFamily: 'Inter, sans-serif' }}>
       <SuperAdminNav current="system" />
-      <h1 style={{ fontSize: '2rem', fontWeight: 700, marginBottom: '0.5rem', background: 'linear-gradient(135deg, #7c3aed, #06b6d4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-        System & Audit
+      <h1 style={{ fontSize: '2rem', fontWeight: 700, marginBottom: '0.5rem', color: '#ffffff' }}>
+        System &amp; Audit
       </h1>
       {error && <div style={{ color: '#ef4444', marginBottom: '1rem', padding: '0.75rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px' }}>{error}</div>}
 
@@ -754,7 +804,7 @@ export function SuperAdminSystemPage() {
             </div>
             <div>
               <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#fff', fontWeight: 600 }}>Emergency Broadcast &amp; Alert Dispatcher</h3>
-              <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+              <span style={{ fontSize: '0.8rem', color: '#e2e8f0' }}>
                 Broadcast high-priority system announcements globally or role-targeted across active user sessions.
               </span>
             </div>
@@ -763,7 +813,7 @@ export function SuperAdminSystemPage() {
           <form onSubmit={handleBroadcast} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.35rem' }}>Target Audience</label>
+                <label style={{ display: 'block', fontSize: '0.8rem', color: '#e2e8f0', marginBottom: '0.35rem' }}>Target Audience</label>
                 <select
                   aria-label="Broadcast Target Audience"
                   value={broadcastTarget}
@@ -778,7 +828,7 @@ export function SuperAdminSystemPage() {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.35rem' }}>Priority Level</label>
+                <label style={{ display: 'block', fontSize: '0.8rem', color: '#e2e8f0', marginBottom: '0.35rem' }}>Priority Level</label>
                 <select
                   aria-label="Broadcast Priority Level"
                   value={broadcastPriority}
@@ -793,7 +843,7 @@ export function SuperAdminSystemPage() {
               </div>
 
               <div style={{ gridColumn: 'span 2' }}>
-                <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.35rem' }}>Announcement Title</label>
+                <label style={{ display: 'block', fontSize: '0.8rem', color: '#e2e8f0', marginBottom: '0.35rem' }}>Announcement Title</label>
                 <input
                   type="text"
                   placeholder="e.g. Course Registration Deadline Extended / System Maintenance Window"
@@ -806,7 +856,7 @@ export function SuperAdminSystemPage() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.35rem' }}>Announcement Body</label>
+              <label style={{ display: 'block', fontSize: '0.8rem', color: '#e2e8f0', marginBottom: '0.35rem' }}>Announcement Body</label>
               <textarea
                 rows={3}
                 placeholder="Enter announcement text to display in notification banners and push to all active sessions..."
@@ -882,20 +932,20 @@ export function SuperAdminSystemPage() {
       </Section>
 
       <Section title="Audit Log (last 20)">
-        {auditLogs.length === 0 && <p style={{ color: '#94a3b8' }}>No audit records found.</p>}
+        {auditLogs.length === 0 && <p style={{ color: '#e2e8f0' }}>No audit records found.</p>}
         {auditLogs.map((log) => (
           <Card key={log.id}>
             <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', fontSize: '0.875rem' }}>
-              <span style={{ color: '#94a3b8' }}>{log.created_at ? new Date(log.created_at).toLocaleString() : ''}</span>
+              <span style={{ color: '#e2e8f0' }}>{formatLocalTime(log.created_at, '')}</span>
               <Badge value={log.role || 'system'} color="#7c3aed" />
-              <strong>{log.action}</strong>
-              <span style={{ color: '#94a3b8' }}>{log.resource_type}:{log.resource_id}</span>
+              <strong style={{ color: '#ffffff' }}>{log.action}</strong>
+              <span style={{ color: '#e2e8f0' }}>{log.resource_type}:{log.resource_id}</span>
             </div>
           </Card>
         ))}
       </Section>
 
-      <footer style={{ marginTop: '3rem', textAlign: 'center', color: '#4b5563', fontSize: '0.75rem' }}>
+      <footer style={{ marginTop: '3rem', textAlign: 'center', color: '#cbd5e1', fontSize: '0.75rem' }}>
         NexCareer provides guidance; it does not guarantee job placement or replace human counselors.
       </footer>
     </main>
@@ -1031,7 +1081,7 @@ export function SuperAdminAdminsPage() {
         <h1 style={{ fontSize: '1.75rem', fontWeight: 700, color: '#fff', marginBottom: '0.5rem' }}>
           University Administration &amp; Head Admin Provisioning
         </h1>
-        <p style={{ color: '#94a3b8', fontSize: '0.95rem' }}>
+        <p style={{ color: '#e2e8f0', fontSize: '0.95rem' }}>
           Provision new campus Head University Administrators with elevated academic authorities. Dedicated role-isolated portal: University Admins access their own curriculum, catalog, and student admissions workspaces.
         </p>
       </div>
@@ -1226,42 +1276,42 @@ export function SuperAdminAdminsPage() {
       <Section title="Provisioned University Administrators">
         <Card>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem', color: '#ffffff' }}>
               <thead>
-                <tr style={{ borderBottom: '1px solid #334155', textAlign: 'left', color: '#94a3b8' }}>
-                  <th style={{ padding: '0.75rem' }}>Administrator</th>
-                  <th style={{ padding: '0.75rem' }}>Department</th>
-                  <th style={{ padding: '0.75rem' }}>Status</th>
-                  <th style={{ padding: '0.75rem' }}>Provisioned Date</th>
-                  <th style={{ padding: '0.75rem' }}>Last Login</th>
-                  <th style={{ padding: '0.75rem', textAlign: 'right' }}>Actions</th>
+                <tr style={{ borderBottom: '1px solid #334155', textAlign: 'left', color: '#e2e8f0' }}>
+                  <th style={{ padding: '0.75rem', color: '#e2e8f0' }}>Administrator</th>
+                  <th style={{ padding: '0.75rem', color: '#e2e8f0' }}>Department</th>
+                  <th style={{ padding: '0.75rem', color: '#e2e8f0' }}>Status</th>
+                  <th style={{ padding: '0.75rem', color: '#e2e8f0' }}>Provisioned Date</th>
+                  <th style={{ padding: '0.75rem', color: '#e2e8f0' }}>Last Login</th>
+                  <th style={{ padding: '0.75rem', textAlign: 'right', color: '#e2e8f0' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {loading && (
                   <tr>
-                    <td colSpan={6} style={{ padding: '2rem', textAlign: 'center', color: '#94a3b8' }}>
+                    <td colSpan={6} style={{ padding: '2rem', textAlign: 'center', color: '#e2e8f0', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                       Loading administrator roster...
                     </td>
                   </tr>
                 )}
                 {!loading && admins.length === 0 && (
                   <tr>
-                    <td colSpan={6} style={{ padding: '2rem', textAlign: 'center', color: '#94a3b8' }}>
+                    <td colSpan={6} style={{ padding: '2rem', textAlign: 'center', color: '#e2e8f0', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                       No university administrators provisioned yet. Use the form above to provision the Head Admin.
                     </td>
                   </tr>
                 )}
                 {!loading && admins.map((admin) => (
-                  <tr key={admin.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <td style={{ padding: '0.75rem' }}>
+                  <tr key={admin.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                    <td style={{ padding: '0.75rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                       <div style={{ fontWeight: 600, color: '#fff' }}>{admin.full_name}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{admin.email}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#e2e8f0' }}>{admin.email}</div>
                     </td>
-                    <td style={{ padding: '0.75rem' }}>
-                      <span style={{ color: '#cbd5e1' }}>{admin.department || 'Computer Science'}</span>
+                    <td style={{ padding: '0.75rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                      <span style={{ color: '#ffffff' }}>{admin.department || 'Computer Science'}</span>
                     </td>
-                    <td style={{ padding: '0.75rem' }}>
+                    <td style={{ padding: '0.75rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                       <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                         <Badge
                           value={admin.is_active !== false ? 'Active' : 'Inactive'}
@@ -1271,13 +1321,13 @@ export function SuperAdminAdminsPage() {
                         {admin.locked_until && <Badge value="Locked" color="#ea580c" />}
                       </div>
                     </td>
-                    <td style={{ padding: '0.75rem', color: '#94a3b8', fontSize: '0.8rem' }}>
+                    <td style={{ padding: '0.75rem', color: '#e2e8f0', fontSize: '0.8rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                       {admin.created_at ? new Date(admin.created_at).toLocaleDateString() : '—'}
                     </td>
-                    <td style={{ padding: '0.75rem', color: '#94a3b8', fontSize: '0.8rem' }}>
-                      {admin.last_login_at ? new Date(admin.last_login_at).toLocaleString() : 'Never'}
+                    <td style={{ padding: '0.75rem', color: '#e2e8f0', fontSize: '0.8rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                      {formatLocalTime(admin.last_login_at, 'Never')}
                     </td>
-                    <td style={{ padding: '0.75rem', textAlign: 'right' }}>
+                    <td style={{ padding: '0.75rem', textAlign: 'right', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                       <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
                         {admin.locked_until && (
                           <button
@@ -1314,7 +1364,7 @@ export function SuperAdminAdminsPage() {
         </Card>
       </Section>
 
-      <footer style={{ marginTop: '3rem', textAlign: 'center', color: '#4b5563', fontSize: '0.75rem' }}>
+      <footer style={{ marginTop: '3rem', textAlign: 'center', color: '#cbd5e1', fontSize: '0.75rem' }}>
         NexCareer provides guidance; it does not guarantee job placement or replace human counselors.
       </footer>
     </main>

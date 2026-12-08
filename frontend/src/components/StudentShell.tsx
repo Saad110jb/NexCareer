@@ -301,7 +301,7 @@ export function StudentShell({ active, children }: { active: string; children: R
       <style>{`
         @media (min-width: 1024px) {
           .student-main-column {
-            margin-left: ${pinned ? '248px' : '68px'};
+            margin-left: ${expanded ? '248px' : '68px'};
             transition: margin-left 200ms cubic-bezier(0.2, 0, 0, 1);
           }
         }

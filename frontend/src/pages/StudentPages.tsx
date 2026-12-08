@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen, BrainCircuit, Calendar, Check, CheckSquare, Clock, Cpu, FileUp, GitBranch, ListTodo, MapPin, Plus, RefreshCw, SlidersHorizontal, Trash2, UserCheck, Video, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, BrainCircuit, Calendar, Check, CheckSquare, Clock, Compass, Cpu, FileUp, GitBranch, ListTodo, MapPin, Plus, RefreshCw, SlidersHorizontal, Trash2, UserCheck, Video, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../api/client';
 import { useAuthStore } from '../store/authStore';
@@ -646,23 +646,26 @@ export function StudentInterestsPage() {
           </div>
         </form>
 
-        <form onSubmit={addCustomSkill} style={{ marginTop: '1.25rem', padding: '1rem', background: 'var(--surface-muted, #f8fafc)', borderRadius: '10px', border: '1px dashed var(--border, #cbd5e1)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.6rem' }}>
-            <Plus size={16} style={{ color: 'var(--primary, #2563eb)' }} />
-            <strong style={{ fontSize: '0.95rem' }}>Don't see your skill? Add it directly</strong>
+        <form
+          onSubmit={addCustomSkill}
+          className="mt-5 rounded-[10px] border border-dashed border-slate-300 bg-slate-50 p-4 dark:border-slate-700 dark:bg-[#161E2E]"
+        >
+          <div className="mb-2.5 flex items-center gap-2">
+            <Plus size={16} className="text-blue-600 dark:text-blue-400" />
+            <strong className="text-[0.95rem] text-slate-900 dark:text-slate-100">Don&apos;t see your skill? Add it directly</strong>
           </div>
-          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="flex flex-wrap items-center gap-2.5">
             <input
               type="text"
               placeholder="e.g. Web Development, Three.js, Rust, Solidity..."
               value={customSkill}
               onChange={(event) => setCustomSkill(event.target.value)}
-              style={{ flex: '1 1 220px', minWidth: '200px' }}
+              className="min-w-[180px] flex-1"
             />
             <select
               value={customDomainId}
               onChange={(event) => setCustomDomainId(event.target.value)}
-              style={{ flex: '0 1 240px' }}
+              className="min-w-[160px] flex-1 sm:max-w-[220px]"
             >
               {domains.map((d) => (
                 <option key={d.id} value={d.id}>{d.name}</option>
@@ -670,7 +673,7 @@ export function StudentInterestsPage() {
             </select>
             <button
               type="submit"
-              className="button-primary compact"
+              className="button-primary compact shrink-0"
               disabled={!customSkill.trim()}
             >
               <Plus size={15} /> Add skill
@@ -859,7 +862,7 @@ export function StudentMarketPage() {
                   <p className="text-xs opacity-75">No explicit technical skills were detected. Try pasting the full job requirements (e.g., Python, PyTorch, SQL).</p>
                 )}
                 {matchResult.recommended_electives.length > 0 && (
-                  <div style={{ marginTop: '0.25rem', paddingTop: '0.5rem', borderTop: '1px solid #e2e8f0' }}>
+                  <div className="mt-1 border-t border-slate-200 pt-2 dark:border-slate-700">
                     <strong className="text-xs">Electives that close this gap:</strong>
                     {matchResult.recommended_electives.map((el) => (
                       <div key={el.code} className="text-xs" style={{ marginTop: '0.25rem' }}>
@@ -889,7 +892,7 @@ export function StudentMarketPage() {
             ))}
           </div>
           {alumni.top_companies && alumni.top_companies.length > 0 && (
-            <div style={{ marginTop: '0.85rem', paddingTop: '0.75rem', borderTop: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+            <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
               <span className="text-xs opacity-75"><strong>Top hiring companies (scraped):</strong></span>
               {alumni.top_companies.map((c) => (
                 <span key={c.name} className="role-chip text-xs">{c.name} ({c.openings})</span>
@@ -1029,7 +1032,49 @@ export function StudentRecommendationsPage() {
   const [waitlists, setWaitlists] = useState<Record<string, { position: number; status: string }>>({});
   const [semesterCatalog, setSemesterCatalog] = useState<{ current_semester: number | null; departments: string[]; items: { course_id: string; code: string; title: string; department: string; semester_offered: number[]; credit_hours: number; status: string; seats_total: number; seats_taken: number }[] } | null>(null);
   const [selectedDept, setSelectedDept] = useState('');
-  const [onlineCourses, setOnlineCourses] = useState<{ id: string; provider: string; title: string; url: string; rating?: number; level?: string; skills?: string[] }[]>([]);
+  const [courseTab, setCourseTab] = useState<'electives' | 'scraped'>('electives');
+  const [onlineCourses, setOnlineCourses] = useState<{
+    id: string;
+    provider: string;
+    title: string;
+    description?: string;
+    url: string;
+    rating?: number;
+    level?: string;
+    skills?: string[];
+    matched_skills?: string[];
+  }[]>([]);
+  const [onlineProvider, setOnlineProvider] = useState<string>('all');
+  const [onlineQuery, setOnlineQuery] = useState<string>('');
+  const [onlineMode, setOnlineMode] = useState<'matched' | 'all'>('matched');
+  const [onlineProvidersCount, setOnlineProvidersCount] = useState<Record<string, number>>({});
+  const [onlineTotal, setOnlineTotal] = useState<number>(0);
+  const [onlineMatchedTerms, setOnlineMatchedTerms] = useState<string[]>([]);
+  const [onlineLoading, setOnlineLoading] = useState<boolean>(false);
+
+  const loadOnlineCourses = (opts?: { provider?: string; q?: string; mode?: 'matched' | 'all' }) => {
+    const prov = opts?.provider ?? onlineProvider;
+    const qVal = opts?.q ?? onlineQuery;
+    const mVal = opts?.mode ?? onlineMode;
+    setOnlineLoading(true);
+    api
+      .get('/recommendations/online-courses', {
+        params: {
+          limit: 24,
+          ...(prov && prov !== 'all' ? { provider: prov } : {}),
+          ...(qVal.trim() ? { q: qVal.trim() } : {}),
+          mode: mVal,
+        },
+      })
+      .then(({ data }) => {
+        if (data?.items) setOnlineCourses(data.items);
+        if (data?.providers) setOnlineProvidersCount(data.providers);
+        if (typeof data?.total === 'number') setOnlineTotal(data.total);
+        if (Array.isArray(data?.matched_terms)) setOnlineMatchedTerms(data.matched_terms);
+      })
+      .catch(() => {})
+      .finally(() => setOnlineLoading(false));
+  };
 
   const loadWaitlists = () => {
     api.get('/enrollments/me/waitlist')
@@ -1083,9 +1128,7 @@ export function StudentRecommendationsPage() {
         api.get('/recommendations/catalog/current-semester')
           .then(({ data }) => { if (data?.items) setSemesterCatalog(data); })
           .catch(() => {});
-        api.get('/recommendations/online-courses?limit=6')
-          .then(({ data }) => { if (data?.items) setOnlineCourses(data.items); })
-          .catch(() => {});
+        loadOnlineCourses({ provider: 'all', q: '', mode: 'matched' });
 
         const topPath = predRes.status === 'fulfilled' ? predRes.value.data?.top_paths?.[0] : null;
         const topCareerId = topPath ? String(topPath.career_id ?? '') : '';
@@ -1204,23 +1247,55 @@ export function StudentRecommendationsPage() {
     }
   }
 
-  return <StudentShell active="career">
+  return <StudentShell active="recommendations">
     <div className="student-heading">
       <div>
-        <h1>Recommended electives (Top 3)</h1>
+        <h1>{courseTab === 'electives' ? 'Recommended electives (Top 3)' : 'Scraped Online Courses (Coursera & Udemy)'}</h1>
         <p>
-          {careerTitle
-            ? `Top 3 courses ranked for ${careerTitle} by skill coverage and AI Vector Similarity (RAG).`
-            : 'Top 3 courses ranked by skill coverage and AI Vector Similarity (RAG). Select and enroll in your preferred electives.'}
+          {courseTab === 'electives'
+            ? (careerTitle
+                ? `Top 3 university electives ranked for ${careerTitle} by skill coverage and AI Vector Similarity (RAG).`
+                : 'Top 3 university electives ranked by skill coverage and AI Vector Similarity (RAG). Select and enroll in your preferred electives.')
+            : 'External online courses harvested from Coursera & Udemy, kept separate from university electives and matched to your missing skills.'}
         </p>
       </div>
       <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-        <button className="button-secondary" onClick={() => void syncLatest()} disabled={syncing}>
-          <RefreshCw size={15} strokeWidth={1.75} className={syncing ? 'animate-spin' : ''} /> {syncing ? 'Refreshing…' : 'Refresh matches'}
-        </button>
+        {courseTab === 'electives' ? (
+          <button className="button-secondary" onClick={() => void syncLatest()} disabled={syncing}>
+            <RefreshCw size={15} strokeWidth={1.75} className={syncing ? 'animate-spin' : ''} /> {syncing ? 'Refreshing…' : 'Refresh matches'}
+          </button>
+        ) : (
+          <button className="button-secondary" onClick={() => loadOnlineCourses()} disabled={onlineLoading}>
+            <RefreshCw size={15} strokeWidth={1.75} className={onlineLoading ? 'animate-spin' : ''} /> {onlineLoading ? 'Refreshing…' : 'Refresh scraped courses'}
+          </button>
+        )}
         <Link className="button-secondary" to="/career">Choose another career</Link>
       </div>
     </div>
+
+    {/* Segmented Switcher: University Electives vs. Scraped Online Courses */}
+    <div className="segmented-tabs" role="tablist" aria-label="Course type switcher" style={{ marginTop: 0, marginBottom: '1.25rem' }}>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={courseTab === 'electives'}
+        onClick={() => setCourseTab('electives')}
+      >
+        <BookOpen size={14} />
+        University Electives
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={courseTab === 'scraped'}
+        onClick={() => setCourseTab('scraped')}
+      >
+        <Compass size={14} />
+        Scraped Online Courses ({onlineTotal || onlineCourses.length})
+      </button>
+    </div>
+
+    {courseTab === 'electives' ? <>
 
     {/* Enrolled Electives Summary Banner */}
     {enrolledCourses.length > 0 && (
@@ -1396,25 +1471,12 @@ export function StudentRecommendationsPage() {
 
                   {enrolled ? (
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          background: '#ecfdf5',
-                          color: '#047857',
-                          border: '1px solid #a7f3d0',
-                          padding: '3px 10px',
-                          borderRadius: '999px',
-                          fontSize: '0.8rem',
-                          fontWeight: 700,
-                        }}
-                      >
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[0.8rem] font-bold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
                         <Check size={13} /> Enrolled
                       </span>
                       <button
-                        className="button-secondary compact"
-                        style={{ color: '#b91c1c', borderColor: '#fca5a5', fontSize: '0.75rem', padding: '2px 8px' }}
+                        className="button-secondary compact !border-red-300 !text-red-700 dark:!border-red-500/40 dark:!text-red-300"
+                        style={{ fontSize: '0.75rem', padding: '2px 8px' }}
                         disabled={isBusy}
                         onClick={() => void handleDrop({ course_id: item.course_id, code: item.code, title: item.title })}
                       >
@@ -1581,42 +1643,170 @@ export function StudentRecommendationsPage() {
         </div>
       </section>
     )}
-
-    {onlineCourses.length > 0 && (
-      <section className="student-section" style={{ marginTop: '1.5rem' }}>
-        <div className="section-heading">
+    </> : (
+      <section className="student-section">
+        <div className="section-heading" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
-            <h2>Online Courses (Coursera &amp; Udemy)</h2>
-            <p>Supplemental courses matched to your skill gaps and interests — useful alongside offered electives or when seats are full.</p>
+            <h2>External Scraped Courses (Outside University Electives)</h2>
+            <p>
+              {onlineMatchedTerms.length > 0 && onlineMode === 'matched'
+                ? `Matched to your skill gaps & interests: ${onlineMatchedTerms.slice(0, 5).join(', ')}`
+                : 'Browse all live courses harvested by the NexCareer scraper from Coursera & Udemy.'}
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              type="button"
+              className={onlineMode === 'matched' ? 'button-primary compact' : 'button-secondary compact'}
+              onClick={() => {
+                setOnlineMode('matched');
+                loadOnlineCourses({ mode: 'matched' });
+              }}
+            >
+              Matched to My Gaps
+            </button>
+            <button
+              type="button"
+              className={onlineMode === 'all' ? 'button-primary compact' : 'button-secondary compact'}
+              onClick={() => {
+                setOnlineMode('all');
+                loadOnlineCourses({ mode: 'all' });
+              }}
+            >
+              Browse All Scraped ({onlineTotal || onlineCourses.length})
+            </button>
           </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.75rem', marginTop: '0.75rem' }}>
-          {onlineCourses.map((oc) => (
-            <a
-              key={oc.id || oc.url}
-              href={oc.url}
-              target="_blank"
-              rel="noreferrer"
-              className="p-3 rounded-lg border border-[#E2E6EC] dark:border-[#1E293B] hover:border-[#0F4C81] transition-colors flex flex-col justify-between gap-2 no-underline"
-            >
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
-                  <span className="role-chip text-xs" style={{ textTransform: 'capitalize' }}>{oc.provider}</span>
-                  {oc.rating ? <span className="text-xs opacity-75">★ {oc.rating.toFixed(1)}</span> : null}
-                </div>
-                <strong style={{ fontSize: '0.9rem', display: 'block' }}>{oc.title}</strong>
-                {oc.skills && oc.skills.length > 0 && (
-                  <div className="text-xs opacity-75" style={{ marginTop: '0.35rem' }}>
-                    Skills: {oc.skills.slice(0, 4).join(', ')}
-                  </div>
-                )}
-              </div>
-              <span className="text-link text-xs" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                Open course <ArrowRight size={12} />
-              </span>
-            </a>
-          ))}
+
+        {/* Provider Filter Pills + Search */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', alignItems: 'center', justifyContent: 'space-between', marginTop: '0.85rem', marginBottom: '1rem' }}>
+          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+            {[
+              { key: 'all', label: `All (${onlineTotal || onlineCourses.length})` },
+              { key: 'coursera', label: `Coursera (${onlineProvidersCount.coursera ?? 0})` },
+              { key: 'udemy', label: `Udemy (${onlineProvidersCount.udemy ?? 0})` },
+            ].map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                className={onlineProvider === p.key ? 'button-primary compact' : 'button-secondary compact'}
+                onClick={() => {
+                  setOnlineProvider(p.key);
+                  loadOnlineCourses({ provider: p.key });
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              loadOnlineCourses({ q: onlineQuery });
+            }}
+            style={{ display: 'flex', gap: '0.5rem', flex: '1 1 240px', maxWidth: '360px' }}
+          >
+            <input
+              type="text"
+              placeholder="Search scraped courses by title or skill..."
+              value={onlineQuery}
+              onChange={(e) => setOnlineQuery(e.target.value)}
+              style={{ flex: 1, minHeight: '36px', padding: '0 10px' }}
+            />
+            <button type="submit" className="button-secondary compact">
+              Search
+            </button>
+          </form>
         </div>
+
+        {onlineLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="p-4 rounded-lg border border-[#E2E6EC] dark:border-[#1E293B] space-y-2">
+                <div className="sp-skeleton h-4 w-20" />
+                <div className="sp-skeleton h-5 w-full" />
+                <div className="sp-skeleton h-3 w-3/4" />
+              </div>
+            ))}
+          </div>
+        ) : onlineCourses.length === 0 ? (
+          <div className="p-6 text-center rounded-lg border border-dashed border-slate-300 dark:border-slate-700">
+            <strong className="block text-sm mb-1">No scraped online courses found</strong>
+            <p className="text-xs opacity-80 m-0">
+              Try clearing your search filter, switching to &ldquo;Browse All Scraped&rdquo;, or ask Super Admin to run the Coursera / Udemy scraper.
+            </p>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.85rem' }}>
+            {onlineCourses.map((oc) => {
+              const provLower = (oc.provider || '').toLowerCase();
+              const providerBadgeClass =
+                provLower === 'coursera'
+                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
+                  : provLower === 'udemy'
+                    ? 'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300'
+                    : 'bg-slate-100 text-slate-700 dark:bg-slate-700/60 dark:text-slate-200';
+              return (
+                <a
+                  key={oc.id || oc.url}
+                  href={oc.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="p-4 rounded-xl border border-[#E2E6EC] dark:border-[#1E293B] bg-white dark:bg-[#161E2E] hover:border-[#2563EB] transition-colors flex flex-col justify-between gap-3 no-underline"
+                >
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-[0.72rem] font-bold uppercase ${providerBadgeClass}`}>
+                        {oc.provider || 'Online'}
+                      </span>
+                      {oc.rating ? (
+                        <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
+                          ★ {oc.rating.toFixed(1)}
+                        </span>
+                      ) : null}
+                    </div>
+                    <strong className="block text-[0.95rem] leading-snug text-[#0B1F33] dark:text-[#F8FAFC]">
+                      {oc.title}
+                    </strong>
+                    {oc.description && (
+                      <p className="mt-1.5 mb-0 text-[0.78rem] leading-relaxed text-[#52606D] dark:text-[#CBD5E1] line-clamp-2">
+                        {oc.description}
+                      </p>
+                    )}
+                    {oc.matched_skills && oc.matched_skills.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {oc.matched_skills.map((ms) => (
+                          <span
+                            key={ms}
+                            className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[0.7rem] font-semibold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300"
+                          >
+                            Covers gap: {ms}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {oc.skills && oc.skills.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {oc.skills.slice(0, 4).map((sk) => (
+                          <span
+                            key={sk}
+                            className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[0.7rem] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                          >
+                            {sk}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <span className="text-link text-xs font-semibold" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    Open external course <ArrowRight size={12} />
+                  </span>
+                </a>
+              );
+            })}
+          </div>
+        )}
       </section>
     )}
   </StudentShell>;
@@ -1983,7 +2173,7 @@ export function StudentCounselingPage() {
                           {m.meeting_type === 'virtual' ? <Video size={12} /> : <MapPin size={12} />} {m.location_or_url}
                         </span>
                       </div>
-                      {m.agenda && <p style={{ margin: '2px 0 0 0', fontSize: '0.78rem', color: '#64748b' }}>Agenda: {m.agenda}</p>}
+                      {m.agenda && <p className="mt-0.5 text-[0.78rem] text-slate-500 dark:text-slate-300">Agenda: {m.agenda}</p>}
                     </div>
                   );
                 })}

@@ -185,7 +185,7 @@ async def harvest_online_courses(db: Any, source: str) -> dict[str, Any]:
         items, used_fallback = await fetch_udemy_courses(skill_docs)
 
     now = datetime.now(UTC)
-    expires = now + timedelta(days=7)
+    expires = now + timedelta(days=90)
     new_count = 0
     dupe_count = 0
 

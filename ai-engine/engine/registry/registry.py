@@ -70,6 +70,17 @@ class ModelRegistry:
         finally:
             if os.path.exists(temporary):
                 os.unlink(temporary)
+        # Archive any previously active versions of this model so only one version is active
+        model_dir = self.root / name
+        if model_dir.exists():
+            for other_dir in model_dir.iterdir():
+                if other_dir.is_dir() and other_dir.name != version:
+                    other_meta = self.metadata(name, other_dir.name)
+                    if other_meta and other_meta.get("status") == "active":
+                        other_meta["status"] = "archived"
+                        (other_dir / "metadata.json").write_text(
+                            json.dumps(other_meta, indent=2), encoding="utf-8"
+                        )
         metadata["status"] = "active"
         (self.root / name / version / "metadata.json").write_text(
             json.dumps(metadata, indent=2), encoding="utf-8"
@@ -126,6 +137,11 @@ class ModelRegistry:
                 if version_dir.is_dir():
                     metadata = self.metadata(model_name, version_dir.name)
                     if metadata:
-                        metadata["is_current"] = version_dir.name == active
+                        is_current = version_dir.name == active
+                        metadata["is_current"] = is_current
+                        if is_current:
+                            metadata["status"] = "active"
+                        elif metadata.get("status") == "active":
+                            metadata["status"] = "archived"
                         results.append(metadata)
         return sorted(results, key=lambda item: (item["model_name"], item["trained_at"]))

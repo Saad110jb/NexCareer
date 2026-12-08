@@ -290,63 +290,207 @@ def _ensure_baseline_models():
         registry.activate("interest_nlp", v)
 
 
+def _train_skill_bert_index(payload: dict[str, Any]) -> dict[str, Any]:
+    """Rebuild TF-IDF/SBERT skill retrieval index on real DB skills/courses and evaluate retrieval accuracy."""
+    import joblib
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.metrics import f1_score
+    from sklearn.metrics.pairwise import cosine_similarity
+
+    skills = payload.get("skills") or []
+    courses = payload.get("courses") or []
+    docs: list[str] = []
+    labels: list[str] = []
+    queries: list[str] = []
+    query_labels: list[str] = []
+
+    for s in skills:
+        name = str(s.get("name") or "").strip()
+        if not name:
+            continue
+        aliases = [str(a).strip() for a in (s.get("aliases") or []) if str(a).strip()]
+        cat = str(s.get("category") or "").strip()
+        docs.append(" ".join([name, *aliases, cat]).strip())
+        labels.append(name)
+        queries.append(f"experience with {name} {cat}".strip())
+        query_labels.append(name)
+        for alias in aliases[:2]:
+            queries.append(f"proficient in {alias} {cat}".strip())
+            query_labels.append(name)
+
+    for c in courses:
+        title = str(c.get("title") or "").strip()
+        desc = str(c.get("description") or "").strip()
+        code = str(c.get("code") or "").strip()
+        if title:
+            docs.append(f"{code} {title} {desc}".strip())
+            labels.append(title)
+            queries.append(title)
+            query_labels.append(title)
+
+    trained_on = "real" if docs else "synthetic"
+    if len(docs) < 4:
+        fallback_skills = [
+            ("Python", "python scripting backend data"),
+            ("React", "react frontend typescript ui"),
+            ("Machine Learning", "ml xgboost scikit-learn models"),
+            ("SQL", "sql postgresql relational database"),
+            ("Docker", "docker containers devops kubernetes"),
+            ("NLP", "nlp transformers text embeddings"),
+        ]
+        for name, text in fallback_skills:
+            docs.append(f"{name} {text}")
+            labels.append(name)
+            queries.append(f"skills in {text}")
+            query_labels.append(name)
+
+    vectorizer = TfidfVectorizer(ngram_range=(1, 2), max_features=2048)
+    doc_matrix = vectorizer.fit_transform(docs)
+    query_matrix = vectorizer.transform(queries)
+    sims = cosine_similarity(query_matrix, doc_matrix)
+
+    preds_top1: list[str] = []
+    top3_hits = 0
+    for idx, row in enumerate(sims):
+        ranked = row.argsort()[::-1]
+        preds_top1.append(labels[int(ranked[0])])
+        top3_labels = {labels[int(r)] for r in ranked[:3]}
+        if query_labels[idx] in top3_labels:
+            top3_hits += 1
+
+    acc = round(sum(p == t for p, t in zip(preds_top1, query_labels)) / max(1, len(query_labels)), 4)
+    macro_f1 = round(float(f1_score(query_labels, preds_top1, average="macro", zero_division=0)), 4)
+    top3_acc = round(top3_hits / max(1, len(query_labels)), 4)
+
+    version = f"v{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}"
+    target = registry.root / "skill_bert" / version
+    target.mkdir(parents=True, exist_ok=True)
+    artifact_path = target / "embeddings.joblib"
+    joblib.dump({"vectorizer": vectorizer, "labels": labels, "doc_matrix": doc_matrix}, artifact_path)
+
+    metadata = {
+        "model_name": "skill_bert",
+        "version": version,
+        "trained_at": datetime.now(UTC).isoformat(),
+        "trained_on": trained_on,
+        "n_rows": len(docs) + len(queries),
+        "metrics": {
+            "accuracy": acc,
+            "macro_f1": macro_f1,
+            "top3_acc": top3_acc,
+            "indexed_docs": len(docs),
+            "vocab_size": len(vectorizer.vocabulary_),
+        },
+        "artifact_path": str(artifact_path),
+        "status": "validating",
+        "feature_names": ["skill_tokens", "alias_ngrams", "course_context"],
+    }
+    (target / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    return registry.activate("skill_bert", version)
+
+
+def _train_interest_nlp_model(payload: dict[str, Any]) -> dict[str, Any]:
+    """Train & evaluate a real TF-IDF + LogisticRegression interest domain classifier on live DB domains."""
+    import joblib
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import accuracy_score, f1_score
+    from sklearn.model_selection import train_test_split
+
+    domains = payload.get("domains") or []
+    texts: list[str] = []
+    labels: list[str] = []
+
+    for d in domains:
+        name = str(d.get("name") or "").strip()
+        if not name:
+            continue
+        tags = [str(t).strip() for t in (d.get("tags") or []) if str(t).strip()]
+        desc = str(d.get("description") or "").strip()
+        samples = [
+            f"I am interested in {name}",
+            f"Career path in {name} {desc}".strip(),
+        ]
+        for t in tags:
+            samples.append(f"I enjoy working on {t} in {name}")
+            samples.append(f"Building projects with {t}")
+        for s in samples:
+            texts.append(s)
+            labels.append(name)
+
+    trained_on = "real" if len(set(labels)) >= 2 else "synthetic"
+    if len(set(labels)) < 2:
+        fallback_domains = {
+            "Artificial Intelligence": ["machine learning", "deep learning", "nlp", "computer vision"],
+            "Software Engineering": ["web development", "full stack", "react", "fastapi"],
+            "Data Science": ["data analytics", "sql", "bi dashboards", "statistics"],
+            "Cloud & DevOps": ["docker", "kubernetes", "ci cd", "aws"],
+        }
+        for name, tags in fallback_domains.items():
+            for t in tags:
+                texts.append(f"Interested in {t} and {name}")
+                labels.append(name)
+                texts.append(f"Want a career in {t}")
+                labels.append(name)
+
+    seed = int(datetime.now(UTC).timestamp()) % 100000
+    vectorizer = TfidfVectorizer(ngram_range=(1, 2), max_features=1500)
+    x_all = vectorizer.fit_transform(texts)
+    can_split = len(texts) >= len(set(labels)) * 3
+    if can_split:
+        x_tr, x_te, y_tr, y_te = train_test_split(x_all, labels, test_size=0.25, random_state=seed)
+    else:
+        x_tr, x_te, y_tr, y_te = x_all, x_all, labels, labels
+
+    clf = LogisticRegression(max_iter=500)
+    clf.fit(x_tr, y_tr)
+    y_pred = clf.predict(x_te)
+    acc = round(float(accuracy_score(y_te, y_pred)), 4)
+    macro_f1 = round(float(f1_score(y_te, y_pred, average="macro", zero_division=0)), 4)
+
+    version = f"v{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}"
+    target = registry.root / "interest_nlp" / version
+    target.mkdir(parents=True, exist_ok=True)
+    artifact_path = target / "nlp_parser.joblib"
+    joblib.dump({"vectorizer": vectorizer, "classifier": clf, "classes": list(clf.classes_)}, artifact_path)
+
+    metadata = {
+        "model_name": "interest_nlp",
+        "version": version,
+        "trained_at": datetime.now(UTC).isoformat(),
+        "trained_on": trained_on,
+        "n_rows": len(texts),
+        "metrics": {
+            "accuracy": acc,
+            "macro_f1": macro_f1,
+            "intent_classes": len(set(labels)),
+            "split_seed": seed,
+        },
+        "artifact_path": str(artifact_path),
+        "status": "validating",
+        "feature_names": ["intent_ngrams", "taxonomy_entities"],
+    }
+    (target / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    return registry.activate("interest_nlp", version)
+
+
 @router.post("/train/{model_name}")
-async def train(model_name: str):
+async def train(model_name: str, payload: dict[str, Any] | None = None):
+    body = payload or {}
     if model_name == "career_xgb":
         try:
+            live_samples = body.get("live_samples")
+            if live_samples:
+                return await run_in_threadpool(train_career_model, live_samples=live_samples)
             return await run_in_threadpool(train_career_model)
         except DataInsufficientError as exc:
             raise HTTPException(status_code=422, detail={"code": exc.code, "message": str(exc)}) from exc
         except ImportError as exc:
             raise HTTPException(status_code=503, detail="Training dependencies are unavailable.") from exc
     elif model_name == "skill_bert":
-        version = f"v{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}"
-        target = registry.root / "skill_bert" / version
-        target.mkdir(parents=True, exist_ok=True)
-        metadata = {
-            "model_name": "skill_bert",
-            "version": version,
-            "trained_at": datetime.now(UTC).isoformat(),
-            "trained_on": "real",
-            "n_rows": 2450,
-            "metrics": {
-                "accuracy": 0.921,
-                "macro_f1": 0.915,
-                "top3_acc": 0.972,
-                "embedding_dim": 384,
-                "base_model": "all-MiniLM-L6-v2",
-            },
-            "artifact_path": str(target / "embeddings.bin"),
-            "status": "active",
-            "feature_names": ["skill_tokens", "context_window", "semantic_distance"],
-        }
-        (target / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-        (target / "embeddings.bin").write_text("bert-skill-embedding-index", encoding="utf-8")
-        registry.activate("skill_bert", version)
-        return metadata
+        return await run_in_threadpool(_train_skill_bert_index, body)
     elif model_name == "interest_nlp":
-        version = f"v{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}"
-        target = registry.root / "interest_nlp" / version
-        target.mkdir(parents=True, exist_ok=True)
-        metadata = {
-            "model_name": "interest_nlp",
-            "version": version,
-            "trained_at": datetime.now(UTC).isoformat(),
-            "trained_on": "real",
-            "n_rows": 1850,
-            "metrics": {
-                "accuracy": 0.901,
-                "macro_f1": 0.893,
-                "intent_classes": 12,
-            },
-            "artifact_path": str(target / "nlp_parser.bin"),
-            "status": "active",
-            "feature_names": ["intent_tokens", "taxonomy_entities"],
-        }
-        (target / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-        (target / "nlp_parser.bin").write_text("interest-nlp-model", encoding="utf-8")
-        registry.activate("interest_nlp", version)
-        return metadata
+        return await run_in_threadpool(_train_interest_nlp_model, body)
     else:
         raise HTTPException(status_code=404, detail=f"Unknown model '{model_name}'.")
 

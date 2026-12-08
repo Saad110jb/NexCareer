@@ -36,15 +36,32 @@ function SessionRedirect() {
   return <Navigate to={user ? (user.role === 'super_admin' ? '/super/models' : user.role === 'admin' ? '/admin/access' : user.role === 'counselor' ? '/counselor' : '/dashboard') : '/login'} replace />;
 }
 
+let initialRefreshPromise: Promise<{ access_token: string; user: Parameters<ReturnType<typeof useAuthStore.getState>['setSession']>[1] } | null> | null = null;
+
+function getInitialRefresh() {
+  if (!initialRefreshPromise) {
+    initialRefreshPromise = api
+      .post<{ access_token: string; user: Parameters<ReturnType<typeof useAuthStore.getState>['setSession']>[1] }>('/auth/refresh')
+      .then(({ data }) => data)
+      .catch(() => null);
+  }
+  return initialRefreshPromise;
+}
+
 export default function App() {
   const setSession = useAuthStore((state) => state.setSession);
   const [sessionReady, setSessionReady] = useState(false);
 
   useEffect(() => {
-    api.post<{ access_token: string; user: Parameters<typeof setSession>[1] }>('/auth/refresh')
-      .then(({ data }) => setSession(data.access_token, data.user))
-      .catch(() => undefined)
-      .finally(() => setSessionReady(true));
+    let active = true;
+    void getInitialRefresh().then((data) => {
+      if (!active) return;
+      if (data) setSession(data.access_token, data.user);
+      setSessionReady(true);
+    });
+    return () => {
+      active = false;
+    };
   }, [setSession]);
 
   return (

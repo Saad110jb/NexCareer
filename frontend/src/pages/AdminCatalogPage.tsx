@@ -324,15 +324,7 @@ export function AdminCatalogPage() {
                 style={{ width: '75px' }}
               />
               <label
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  fontSize: '0.8rem',
-                  color: '#475569',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                }}
+                className="inline-flex cursor-pointer select-none items-center gap-1.5 text-[0.8rem] font-medium text-slate-600 dark:text-slate-200"
                 title="Automatically generate vector embedding upon creation"
               >
                 <input
@@ -370,14 +362,11 @@ export function AdminCatalogPage() {
                       <td>{course.title}</td>
                       <td>
                         <span
-                          style={{
-                            fontSize: '0.78rem',
-                            padding: '2px 8px',
-                            borderRadius: '4px',
-                            background: course.domain && course.domain !== 'General' ? '#e0f2fe' : '#f1f5f9',
-                            color: course.domain && course.domain !== 'General' ? '#0369a1' : '#64748b',
-                            fontWeight: 600,
-                          }}
+                          className={`inline-block rounded px-2 py-0.5 text-[0.78rem] font-semibold ${
+                            course.domain && course.domain !== 'General'
+                              ? 'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300'
+                              : 'bg-slate-100 text-slate-600 dark:bg-slate-700/60 dark:text-slate-200'
+                          }`}
                         >
                           {course.domain || 'General'}
                         </span>
@@ -423,19 +412,11 @@ export function AdminCatalogPage() {
                         <button
                           type="button"
                           onClick={() => void openRoster(course)}
-                          style={{
-                            background: course.seats_taken > 0 ? '#ecfdf5' : '#f8fafc',
-                            border: `1px solid ${course.seats_taken > 0 ? '#a7f3d0' : '#e2e8f0'}`,
-                            color: course.seats_taken > 0 ? '#047857' : '#64748b',
-                            padding: '3px 8px',
-                            borderRadius: '6px',
-                            fontWeight: 600,
-                            fontSize: '0.8rem',
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                          }}
+                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-0.5 text-[0.8rem] font-semibold ${
+                            course.seats_taken > 0
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300'
+                              : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200'
+                          }`}
                           title="Click to view enrolled students roster"
                         >
                           <Users size={12} />

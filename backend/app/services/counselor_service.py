@@ -119,10 +119,13 @@ async def overview(db: Any, counselor_id: str, student_id: str) -> dict[str, Any
         ).sort("version", 1)
     ]
     effective, orphaned = merge_overrides((recommendation or {}).get("items", []), overrides)
+    sid_candidates: list[Any] = [student_id]
+    if ObjectId.is_valid(student_id):
+        sid_candidates.append(ObjectId(student_id))
     enrollments = [
         item
         async for item in db.enrollments.find(
-            {"student_id": student_id, "status": {"$ne": "dropped"}}
+            {"student_id": {"$in": sid_candidates}, "status": {"$ne": "dropped"}}
         ).sort("enrolled_at", -1)
     ]
     return serialize(
@@ -181,19 +184,31 @@ async def alignment(db: Any, counselor_id: str, student_id: str) -> dict[str, An
                 else "misaligned",
             }
         )
-    imported_at = await db.enrollments.find_one(
-        {"student_id": student_id}, sort=[("imported_at", -1)]
+    latest_enrollment = await db.enrollments.find_one(
+        {"student_id": student_id}, sort=[("enrolled_at", -1), ("imported_at", -1)]
     )
-    freshness = imported_at.get("imported_at") if imported_at else None
-    if isinstance(freshness, datetime) and freshness.tzinfo is None:
-        freshness = freshness.replace(tzinfo=UTC)
+    profile_doc = await db.student_profiles.find_one(
+        {"$or": [{"user_id": student_id}, {"student_id": student_id}]}
+    )
+    candidates: list[datetime] = []
+    for raw_dt in (
+        (latest_enrollment or {}).get("enrolled_at"),
+        (latest_enrollment or {}).get("imported_at"),
+        (profile_doc or {}).get("transcript_uploaded_at"),
+        (profile_doc or {}).get("updated_at"),
+    ):
+        if isinstance(raw_dt, datetime):
+            candidates.append(raw_dt if raw_dt.tzinfo is not None else raw_dt.replace(tzinfo=UTC))
+    freshness = max(candidates) if candidates else None
     return {
         "student_id": student_id,
         "alignment_score": 100 * sum(scores) / max(1, len(scores)),
         "courses": rows,
         "last_import_at": freshness.isoformat() if isinstance(freshness, datetime) else None,
-        "data_stale": not isinstance(freshness, datetime)
-        or datetime.now(UTC) - freshness > timedelta(days=30),
+        "data_stale": (
+            freshness is not None and datetime.now(UTC) - freshness > timedelta(days=30)
+        )
+        or (freshness is None and len(rows) > 0),
     }
 
 

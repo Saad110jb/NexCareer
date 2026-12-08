@@ -155,7 +155,6 @@ export function CounselorDashboardPage() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [reportState, setReportState] = useState('');
-  const [reportId, setReportId] = useState('');
 
   // Automation states: Real-Time Alerts, Post-Session Extraction, Batch At-Risk Screening
   const [alerts, setAlerts] = useState<
@@ -400,7 +399,7 @@ export function CounselorDashboardPage() {
         details: { source: 'counselor_sync_request' },
       });
       setSyncState('queued');
-      setSuccessMsg('Transcript sync request queued.');
+      setSuccessMsg('Transcript sync request sent to student.');
       setTimeout(() => setSuccessMsg(''), 3000);
     } catch {
       setSyncState('idle');
@@ -418,10 +417,23 @@ export function CounselorDashboardPage() {
       });
       const { data } = await api.get(`/counselor/students/${selected}/overview`);
       setOverview(data);
-      setSuccessMsg('Risk flag updated.');
+      setSuccessMsg(`Risk flag "${type.replaceAll('_', ' ')}" saved.`);
       setTimeout(() => setSuccessMsg(''), 3000);
     } catch {
       setError('Risk flag could not be saved.');
+    }
+  }
+
+  async function resolveFlag(flagId: string) {
+    if (!selected) return;
+    try {
+      await api.post(`/counselor/risk-flags/${flagId}/resolve`, {});
+      const { data } = await api.get(`/counselor/students/${selected}/overview`);
+      setOverview(data);
+      setSuccessMsg('Risk flag resolved.');
+      setTimeout(() => setSuccessMsg(''), 3000);
+    } catch {
+      setError('Could not resolve risk flag.');
     }
   }
 
@@ -449,17 +461,22 @@ export function CounselorDashboardPage() {
   }
 
   async function downloadReport() {
-    if (!selected) return;
+    setReportState('generating');
     try {
       const { data } = await api.post('/counselor/reports', {
         type: 'student_progress',
-        student_id: selected,
+        batch: 'ALL',
         format: 'csv',
       });
-      setReportId(data.id);
       setReportState(data.status);
+      if (data.status === 'completed') {
+        await fetchReport(data.id);
+        setSuccessMsg('All assigned students CSV downloaded.');
+        setTimeout(() => setSuccessMsg(''), 3000);
+      }
     } catch {
-      setError('Report could not be queued.');
+      setReportState('');
+      setError('Report could not be generated.');
     }
   }
 
@@ -471,12 +488,16 @@ export function CounselorDashboardPage() {
         return;
       }
       const { data } = await api.get(`/counselor/reports/${rId}/download`, { responseType: 'blob' });
-      const url = URL.createObjectURL(data);
+      const blob = data instanceof Blob ? data : new Blob([data], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `student-progress-${selected}.csv`;
+      anchor.download = `all-students-progress-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(anchor);
       anchor.click();
+      anchor.remove();
       URL.revokeObjectURL(url);
+      setReportState('completed');
     } catch {
       setError('Report is not ready to download yet.');
     }
@@ -585,10 +606,20 @@ export function CounselorDashboardPage() {
                 Assigned cohort dossiers, degree audit metrics, and advising notes.
               </p>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E6EC] dark:border-[#1E293B] bg-white dark:bg-[#111722] px-3 py-1 text-[0.75rem] font-semibold text-[#0B1F33] dark:text-[#F1F5F9] tabular-nums">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#4CB034]" />
-              {students.length} Assigned
-            </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                className="button-secondary compact inline-flex items-center gap-1.5 text-[0.78rem] px-3 py-1.5 cursor-pointer"
+                onClick={() => void downloadReport()}
+                disabled={reportState === 'generating'}
+              >
+                <Download size={14} /> {reportState === 'generating' ? 'Exporting CSV…' : 'Export All Students CSV'}
+              </button>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E6EC] dark:border-[#1E293B] bg-white dark:bg-[#111722] px-3 py-1 text-[0.75rem] font-semibold text-[#0B1F33] dark:text-[#F1F5F9] tabular-nums">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#4CB034]" />
+                {students.length} Assigned
+              </span>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -938,58 +969,64 @@ export function CounselorDashboardPage() {
 
                       <div className="pt-4 border-t border-[#E2E6EC] dark:border-[#1E293B]">
                         <h3 className="text-[0.9375rem] font-semibold text-[#0B1F33] dark:text-[#F1F5F9] mb-2">
-                          Risk flags &amp; Export
+                          Risk flags
                         </h3>
-                        {overview.risk_flags?.map((flag) => (
-                          <div
-                            className="flex justify-between text-[0.8125rem] mb-2"
-                            key={flag.id}
-                          >
-                            <span className="text-[#52606D] dark:text-[#94A3B8]">
-                              {flag.types.join(', ')}
-                            </span>
-                            <strong className="uppercase text-[0.72rem] text-[#D97706]">
-                              {flag.severity}
-                            </strong>
-                          </div>
-                        ))}
-                        <div className="flex flex-wrap gap-2 mt-2">
-                          <button
-                            type="button"
-                            className="button-secondary compact text-[0.75rem] px-2.5 py-1.5 cursor-pointer"
-                            onClick={() => void setFlag('high_skill_gap')}
-                          >
-                            Flag skill gap
-                          </button>
-                          <button
-                            type="button"
-                            className="button-secondary compact text-[0.75rem] px-2.5 py-1.5 cursor-pointer"
-                            onClick={() => void setFlag('stale_profile')}
-                          >
-                            Flag stale profile
-                          </button>
-                          <button
-                            type="button"
-                            className="button-secondary compact inline-flex items-center gap-1.5 text-[0.75rem] px-2.5 py-1.5 cursor-pointer"
-                            onClick={() => void downloadReport()}
-                          >
-                            <Download size={13} /> Student progress CSV
-                          </button>
-                        </div>
-                        {reportState && (
-                          <p className="text-[0.75rem] text-[#52606D] dark:text-[#94A3B8] mt-2">
-                            Report {reportState}{' '}
-                            {reportId && (
-                              <button
-                                type="button"
-                                className="text-[#0F4C81] dark:text-[#60A5FA] font-semibold underline border-0 bg-transparent cursor-pointer"
-                                onClick={() => void fetchReport(reportId)}
+                        {overview.risk_flags?.length ? (
+                          <div className="space-y-1.5 mb-2.5">
+                            {overview.risk_flags.map((flag) => (
+                              <div
+                                className="flex items-center justify-between gap-2 rounded-[6px] border border-[#E2E6EC] dark:border-[#1E293B] bg-[#FAF9F6] dark:bg-[#0B0F17] px-2.5 py-1.5 text-[0.8125rem]"
+                                key={flag.id}
                               >
-                                Download
-                              </button>
-                            )}
+                                <span className="text-[#0B1F33] dark:text-[#E2E8F0] font-medium">
+                                  {flag.types.join(', ').replaceAll('_', ' ')}
+                                </span>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <strong className="uppercase text-[0.7rem] text-[#D97706] dark:text-[#FBBF24]">
+                                    {flag.severity}
+                                  </strong>
+                                  <button
+                                    type="button"
+                                    onClick={() => void resolveFlag(flag.id)}
+                                    className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[0.7rem] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                                    title="Mark this risk flag as resolved"
+                                  >
+                                    Resolve
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-[0.8rem] text-[#829AB1] dark:text-[#94A3B8] mb-2">
+                            No active risk flags.
                           </p>
                         )}
+                        <div className="flex flex-wrap gap-2 mt-2">
+                          {(() => {
+                            const openTypes = new Set(overview.risk_flags?.flatMap((f) => f.types) ?? []);
+                            const hasSkillGap = openTypes.has('high_skill_gap');
+                            const hasStale = openTypes.has('stale_profile');
+                            return (
+                              <>
+                                <button
+                                  type="button"
+                                  className="button-secondary compact text-[0.75rem] px-2.5 py-1.5 cursor-pointer"
+                                  onClick={() => void setFlag('high_skill_gap')}
+                                >
+                                  {hasSkillGap ? 'Skill gap flagged ✓' : 'Flag skill gap'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="button-secondary compact text-[0.75rem] px-2.5 py-1.5 cursor-pointer"
+                                  onClick={() => void setFlag('stale_profile')}
+                                >
+                                  {hasStale ? 'Stale profile flagged ✓' : 'Flag stale profile'}
+                                </button>
+                              </>
+                            );
+                          })()}
+                        </div>
                       </div>
                     </section>
 

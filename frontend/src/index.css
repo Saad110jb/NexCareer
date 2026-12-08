@@ -459,6 +459,20 @@ td { padding: 12px 9px; border-top: 1px solid #edf0ed; color: #43524c; white-spa
   --sp-badge-bg: #F0F4F8;
 }
 
+.dark {
+  --ink: #f8fafc;
+  --muted: #cbd5e1;
+  --line: #1e293b;
+  --green: #3b82f6;
+  --green-dark: #4ade80;
+  --paper: #111722;
+}
+
+.dark body {
+  background: #0b0f17;
+  color: #f8fafc;
+}
+
 .dark .student-portal-layout,
 .dark .admin-portal-layout,
 .dark .counselor-portal-layout {
@@ -466,16 +480,16 @@ td { padding: 12px 9px; border-top: 1px solid #edf0ed; color: #43524c; white-spa
   --sp-card: #111722;
   --sp-card-hover: #161E2E;
   --sp-border: #1E293B;
-  --sp-ink: #F1F5F9;
-  --sp-ink-secondary: #94A3B8;
-  --sp-ink-muted: #64748B;
-  --sp-primary: #2563EB;
-  --sp-primary-hover: #1D4ED8;
+  --sp-ink: #F8FAFC;
+  --sp-ink-secondary: #CBD5E1;
+  --sp-ink-muted: #94A3B8;
+  --sp-primary: #3B82F6;
+  --sp-primary-hover: #2563EB;
   --sp-accent: #4CB034;
   --sp-track: #1E293B;
   --sp-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   --sp-input-bg: #0B0F17;
-  --sp-input-border: #1E293B;
+  --sp-input-border: #334155;
   --sp-badge-bg: #161E2E;
 }
 
@@ -997,4 +1011,280 @@ td { padding: 12px 9px; border-top: 1px solid #edf0ed; color: #43524c; white-spa
 
 .cn-brief-line {
   animation: cnBriefLine 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ── Comprehensive Dark Mode Overrides (Zero Light-Mode Leakage) ── */
+.dark td {
+  border-top-color: #1e293b !important;
+  color: #f1f5f9;
+}
+
+.dark th {
+  color: #cbd5e1 !important;
+}
+
+.dark .authorize-form,
+.dark .request-list,
+.dark .request-row,
+.dark .catalog-form,
+.dark .taxonomy-form,
+.dark .taxonomy-list,
+.dark .taxonomy-list li,
+.dark .syllabus-form,
+.dark .action-row,
+.dark .snapshot-row,
+.dark .market-career-list article,
+.dark .assessment-question,
+.dark .counselor-recommendation,
+.dark .counselor-note,
+.dark .course-entry,
+.dark .chip-heading,
+.dark .explanation-list {
+  border-color: #1e293b !important;
+}
+
+.dark .action-row,
+.dark .snapshot-row {
+  color: #f1f5f9 !important;
+}
+
+.dark .action-row:hover {
+  color: #60a5fa !important;
+}
+
+.dark .snapshot-row span {
+  color: #cbd5e1 !important;
+}
+
+.dark .snapshot-row strong,
+.dark .career-name,
+.dark .request-row strong,
+.dark .market-skill-name,
+.dark .market-career-list strong,
+.dark .assessment-question h2,
+.dark .counselor-recommendation strong,
+.dark .counselor-metrics strong,
+.dark .recommendation-title h2,
+.dark .notification-row strong,
+.dark .meeting-row strong {
+  color: #f8fafc !important;
+}
+
+.dark .request-row span,
+.dark .request-row small,
+.dark .section-caption,
+.dark .section-empty,
+.dark .confidence-row,
+.dark .market-count,
+.dark .market-date,
+.dark .market-career-list span,
+.dark .counselor-note p,
+.dark .counselor-note span,
+.dark .counselor-recommendation span,
+.dark .recommendation-main > p,
+.dark .notification-row p,
+.dark .notification-row span,
+.dark .meeting-row span,
+.dark .meeting-row p,
+.dark .explanation-list h3,
+.dark .explanation-row,
+.dark .explanation-row strong,
+.dark .syllabus-form label,
+.dark .assessment-selectors label,
+.dark .availability-fields label {
+  color: #cbd5e1 !important;
+}
+
+/* Segmented Tabs (Admin Catalog) */
+.dark .segmented-tabs {
+  background: #111722 !important;
+  border-color: #1e293b !important;
+}
+
+.dark .segmented-tabs button {
+  color: #cbd5e1 !important;
+}
+
+.dark .segmented-tabs button[aria-selected="true"] {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+/* Count Badge & Status Pills */
+.dark .count-badge {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+.dark .status-pill {
+  background: rgba(59, 130, 246, 0.18) !important;
+  color: #93c5fd !important;
+  border: 1px solid rgba(59, 130, 246, 0.35) !important;
+}
+
+.dark .status-pill.authorized {
+  background: rgba(34, 197, 94, 0.16) !important;
+  color: #4ade80 !important;
+  border: 1px solid rgba(34, 197, 94, 0.35) !important;
+}
+
+.dark .status-pill.revoked {
+  background: rgba(239, 68, 68, 0.18) !important;
+  color: #fca5a5 !important;
+  border: 1px solid rgba(239, 68, 68, 0.35) !important;
+}
+
+.dark .icon-button {
+  color: #cbd5e1 !important;
+}
+
+.dark .icon-button:hover {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+/* Career Interest Domain Chips (Screenshot 5) */
+.dark .interest-chip {
+  background: #111722 !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+.dark .interest-chip span {
+  color: #94a3b8 !important;
+}
+
+.dark .interest-chip strong {
+  color: #f8fafc !important;
+}
+
+.dark .interest-chip:hover {
+  background: #161e2e !important;
+  border-color: #60a5fa !important;
+}
+
+.dark .interest-chip.selected {
+  background: rgba(34, 197, 94, 0.16) !important;
+  border-color: #4cb034 !important;
+  color: #ffffff !important;
+}
+
+.dark .interest-chip.selected span {
+  color: #86efac !important;
+}
+
+.dark .interest-chip.selected strong {
+  color: #ffffff !important;
+}
+
+/* Recommendations, Assessments, Parsed Review, Task State */
+.dark .recommendation-row,
+.dark .market-empty,
+.dark .counselor-roster,
+.dark .counselor-student,
+.dark .messaging-layout,
+.dark .notification-row {
+  background: #111722 !important;
+  border-color: #1e293b !important;
+  color: #f8fafc !important;
+}
+
+.dark .recommendation-rank,
+.dark .matched-skills span,
+.dark .task-state,
+.dark .assessment-result,
+.dark .parsed-review,
+.dark .counselor-metrics > div {
+  background: #161e2e !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+
+.dark .task-state strong,
+.dark .assessment-result strong,
+.dark .parsed-review > strong,
+.dark .salary-range strong,
+.dark .career-probability,
+.dark .assessment-toolbar > span,
+.dark .gap-value.met {
+  color: #4ade80 !important;
+}
+
+.dark .alternative-list {
+  background: #161e2e !important;
+  border-left-color: #f97316 !important;
+}
+
+.dark .alternative-list a {
+  color: #93c5fd !important;
+}
+
+.dark .assessment-options label {
+  background: #0b0f17 !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+
+.dark .assessment-session textarea {
+  background: #0b0f17 !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+/* Counselor & Realtime Surfaces */
+.dark .counselor-roster button {
+  color: #e2e8f0 !important;
+}
+
+.dark .counselor-roster button.selected {
+  background: rgba(59, 130, 246, 0.16) !important;
+  border-left-color: #3b82f6 !important;
+  color: #ffffff !important;
+}
+
+.dark .counselor-header,
+.dark .realtime-header,
+.dark .student-header,
+.dark .admin-header {
+  background: #0f1623 !important;
+  border-bottom-color: #1e293b !important;
+}
+
+.dark .notification-row.unread {
+  background: #161e2e !important;
+}
+
+.dark .notification-symbol {
+  background: rgba(34, 197, 94, 0.16) !important;
+  color: #4ade80 !important;
+}
+
+.dark .conversation-list {
+  border-right-color: #1e293b !important;
+}
+
+.dark .conversation-list button {
+  color: #cbd5e1 !important;
+}
+
+.dark .conversation-list button.selected {
+  background: rgba(59, 130, 246, 0.18) !important;
+  color: #ffffff !important;
+}
+
+.dark .message-history article {
+  background: #1e293b !important;
+  color: #f1f5f9 !important;
+}
+
+.dark .message-history article.own-message {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+.dark .global-footer {
+  background: rgba(11, 15, 23, 0.94) !important;
+  border-top-color: #1e293b !important;
+  color: #94a3b8 !important;
 }

@@ -11,19 +11,19 @@ if (-not (Test-Path $backendPython)) {
     throw "Backend virtualenv not found at $backendPython. Create it and install backend[dev] first."
 }
 
-if (-not $MongoUri) {
-    $MongoUri = 'mongodb://127.0.0.1:27017/nexcareer'
-}
-
 if (Test-Path (Join-Path $repoRoot '.env')) {
     Get-Content (Join-Path $repoRoot '.env') | ForEach-Object {
         if ($_ -match '^\s*([^#=\s]+)\s*=\s*(.*)\s*$') {
             [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
         }
     }
-        if (-not $MongoUri -and $env:MONGO_URI) {
-            $MongoUri = $env:MONGO_URI
-        }
+}
+
+if (-not $MongoUri -and $env:MONGO_URI) {
+    $MongoUri = $env:MONGO_URI
+}
+if (-not $MongoUri) {
+    $MongoUri = 'mongodb://127.0.0.1:27017/nexcareer'
 }
 
 $env:LOCAL_DEV = '1'

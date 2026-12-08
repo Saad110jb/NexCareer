@@ -128,6 +128,17 @@ async def create_risk_flag(
         "created_at": datetime.now(UTC),
     }
     document["_id"] = (await db.risk_flags.insert_one(document)).inserted_id
+    if (payload.details or {}).get("source") == "counselor_sync_request":
+        await db.notifications.insert_one(
+            {
+                "user_id": student_id,
+                "type": "transcript_sync_requested",
+                "title": "Transcript / Profile Sync Requested",
+                "message": f"Your counselor ({user.get('full_name') or 'Academic Advisor'}) requested that you upload or update your latest academic transcript and profile.",
+                "read": False,
+                "created_at": datetime.now(UTC),
+            }
+        )
     await event_bus.emit(
         "risk.flag_created", {"student_id": student_id, "risk_flag_id": str(document["_id"])}
     )
@@ -247,6 +258,78 @@ async def create_note(
     )
 
 
+async def _build_progress_csv(db: AsyncIOMotorDatabase, student_ids: list[str]) -> tuple[bytes, int]:
+    """Generate a live CSV report directly from MongoDB (safe inside FastAPI event loop)."""
+    import csv
+    import io
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        [
+            "student_id",
+            "full_name",
+            "email",
+            "department",
+            "batch",
+            "cgpa",
+            "semester",
+            "top_career",
+            "career_confidence_pct",
+            "readiness_pct",
+            "open_risk_flags",
+            "enrolled_electives",
+        ]
+    )
+    row_count = 0
+    for sid in student_ids:
+        oid = _object_id(sid) if ObjectId.is_valid(sid) else None
+        student = await db.users.find_one({"_id": oid}) if oid else await db.users.find_one({"_id": sid})
+        if not student:
+            continue
+        profile = await db.student_profiles.find_one({"$or": [{"user_id": sid}, {"student_id": sid}]}) or {}
+        pred = await db.career_predictions.find_one({"student_id": sid}, sort=[("generated_at", -1)]) or {}
+        gap = await db.skill_gap_reports.find_one({"student_id": sid}, sort=[("generated_at", -1)]) or {}
+        flags = [f async for f in db.risk_flags.find({"student_id": sid, "status": "open"})]
+        enrollments = [
+            e
+            async for e in db.enrollments.find(
+                {"student_id": {"$in": [sid, *([oid] if oid else [])]}, "status": {"$ne": "dropped"}}
+            )
+        ]
+
+        top_path = (pred.get("top_paths") or [{}])[0]
+        top_career = str(top_path.get("career_id") or "")
+        conf = top_path.get("calibrated_confidence") or top_path.get("probability")
+        conf_pct = f"{round(float(conf) * 100, 1)}" if conf is not None else ""
+        readiness = gap.get("readiness_pct") or gap.get("overall_readiness")
+        readiness_str = f"{round(float(readiness), 1)}" if readiness is not None else ""
+        flag_labels = "; ".join(
+            ",".join(f.get("types") or [str(f.get("type") or "")]) for f in flags
+        )
+        enrolled_labels = "; ".join(
+            f"{e.get('course_code', '')} {e.get('course_title', '')}".strip() for e in enrollments
+        )
+        writer.writerow(
+            [
+                sid,
+                student.get("full_name") or "",
+                student.get("email") or "",
+                student.get("department") or "",
+                student.get("batch") or "",
+                profile.get("cgpa") if profile.get("cgpa") is not None else "",
+                profile.get("current_semester") or "",
+                top_career,
+                conf_pct,
+                readiness_str,
+                flag_labels or "None",
+                enrolled_labels or "None",
+            ]
+        )
+        row_count += 1
+    return buf.getvalue().encode("utf-8"), row_count
+
+
 @router.post(
     "/reports",
     status_code=202,
@@ -261,22 +344,50 @@ async def create_report(
     if payload.student_id:
         await counselor_service.assert_counselor_can_access(db, user["id"], payload.student_id)
         selected = [payload.student_id]
+    elif payload.batch and payload.batch.upper() == "ALL":
+        selected = [str(item["_id"]) for item in students]
+        if not selected:
+            raise NotFound("No assigned students found.")
     elif payload.batch:
         selected = [str(item["_id"]) for item in students if item.get("batch") == payload.batch]
         if not selected:
             raise NotFound("No assigned students in this batch.")
     else:
-        raise ValidationFailed("A student_id or assigned batch is required.")
-    document = {
+        selected = [str(item["_id"]) for item in students]
+        if not selected:
+            raise ValidationFailed("A student_id or assigned batch is required.")
+
+    now = datetime.now(UTC)
+    document: dict[str, Any] = {
         "created_by": user["id"],
         "type": payload.type,
         "format": payload.format,
         "student_ids": selected,
         "batch": payload.batch,
         "status": "queued",
-        "created_at": datetime.now(UTC),
+        "created_at": now,
     }
     document["_id"] = (await db.reports.insert_one(document)).inserted_id
+
+    if payload.format == "csv":
+        content, row_count = await _build_progress_csv(db, selected)
+        slug = "all-students" if (not payload.student_id and (not payload.batch or payload.batch.upper() == "ALL")) else (payload.student_id or payload.batch or "report")
+        filename = f"{payload.type}-{slug}.csv"
+        await db.reports.update_one(
+            {"_id": document["_id"]},
+            {
+                "$set": {
+                    "status": "completed",
+                    "content": content,
+                    "content_type": "text/csv; charset=utf-8",
+                    "filename": filename,
+                    "row_count": row_count,
+                    "completed_at": datetime.now(UTC),
+                }
+            },
+        )
+        return {"id": str(document["_id"]), "status": "completed", "row_count": row_count}
+
     generate_counselor_report.apply_async(
         args=[str(document["_id"]), payload.type, payload.format, selected, payload.batch]
     )

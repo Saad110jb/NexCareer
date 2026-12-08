@@ -402,22 +402,30 @@ async def course_availability(
 
 @router.get("/online-courses", dependencies=student_access)
 async def recommended_online_courses(
-    limit: int = 8,
+    limit: int = 24,
+    provider: str | None = None,
+    q: str | None = None,
+    mode: str = "matched",
     user=Depends(get_current_user),  # noqa: B008
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
 ):
-    """Return cached Coursera & Udemy courses matched to the student's missing skills & interests."""
+    """Return scraped Coursera & Udemy courses separately from university electives, with search, provider filter, and gap-skill matching."""
+    safe_limit = max(1, min(limit, 100))
     profile = await get_profile(db, user["id"]) or {}
     gap_report = await db.skill_gap_reports.find_one(
         {"student_id": user["id"]}, sort=[("generated_at", -1)]
     )
+    prediction = await db.career_predictions.find_one(
+        {"student_id": user["id"]}, sort=[("generated_at", -1)]
+    )
+
     missing_skill_ids = [
         str(item["skill_id"])
         for item in sorted(
             (gap_report or {}).get("required", []),
             key=lambda x: x.get("priority", 0),
             reverse=True,
-        )[:8]
+        )[:10]
         if float(item.get("gap", 0)) > 0
     ]
     missing_names = await resolve_skill_names(db, missing_skill_ids) if missing_skill_ids else []
@@ -426,24 +434,91 @@ async def recommended_online_courses(
         for item in profile.get("interest_tags", [])
         if item.get("tag")
     ]
-    terms = list(dict.fromkeys([*missing_names, *interest_tags]))
+    top_career_title = ""
+    top_careers = (prediction or {}).get("top_careers") or []
+    if top_careers and isinstance(top_careers[0], dict):
+        top_career_title = str(top_careers[0].get("title") or "").strip()
 
-    query: dict[str, Any] = {}
-    if terms:
-        regex = "|".join(re.escape(t) for t in terms[:10])
-        query["$or"] = [
-            {"skills": {"$regex": regex, "$options": "i"}},
-            {"title": {"$regex": regex, "$options": "i"}},
-            {"description": {"$regex": regex, "$options": "i"}},
+    terms = list(dict.fromkeys([t for t in [*missing_names, *interest_tags, top_career_title] if t]))
+    lower_terms = [t.lower() for t in terms]
+
+    # Auto-populate scraped Coursera & Udemy courses once if the collection is empty (e.g. after TTL expiry)
+    if await db.external_courses.count_documents({}) == 0:
+        try:
+            from app.services.live_course_scraper_service import harvest_online_courses
+
+            await harvest_online_courses(db, "coursera")
+            await harvest_online_courses(db, "udemy")
+        except Exception:
+            pass
+
+    # Build provider counts across all cached external courses
+    all_providers_cursor = db.external_courses.find({}, {"provider": 1})
+    provider_counts: dict[str, int] = {}
+    async for doc in all_providers_cursor:
+        prov = str(doc.get("provider") or "other").strip().lower()
+        provider_counts[prov] = provider_counts.get(prov, 0) + 1
+
+    base_filter: dict[str, Any] = {}
+    if provider and provider.strip().lower() not in ("", "all"):
+        base_filter["provider"] = {"$regex": f"^{re.escape(provider.strip())}$", "$options": "i"}
+
+    search_filter: dict[str, Any] | None = None
+    if q and q.strip():
+        q_re = re.escape(q.strip())
+        search_filter = {
+            "$or": [
+                {"title": {"$regex": q_re, "$options": "i"}},
+                {"skills": {"$regex": q_re, "$options": "i"}},
+                {"description": {"$regex": q_re, "$options": "i"}},
+                {"provider": {"$regex": q_re, "$options": "i"}},
+            ]
+        }
+
+    and_clauses: list[dict[str, Any]] = []
+    if base_filter:
+        and_clauses.append(base_filter)
+    if search_filter:
+        and_clauses.append(search_filter)
+
+    if mode != "all" and terms:
+        regex = "|".join(re.escape(t) for t in terms[:12])
+        and_clauses.append(
+            {
+                "$or": [
+                    {"skills": {"$regex": regex, "$options": "i"}},
+                    {"title": {"$regex": regex, "$options": "i"}},
+                    {"description": {"$regex": regex, "$options": "i"}},
+                ]
+            }
+        )
+
+    query: dict[str, Any] = {"$and": and_clauses} if len(and_clauses) > 1 else (and_clauses[0] if and_clauses else {})
+    rows = await db.external_courses.find(query).sort("rating", -1).limit(safe_limit).to_list(length=safe_limit)
+
+    # If matched mode yields 0 results (and no explicit search query), gracefully fall back to provider-filtered catalog
+    fell_back_to_all = False
+    if not rows and mode != "all" and not search_filter:
+        rows = await db.external_courses.find(base_filter).sort("rating", -1).limit(safe_limit).to_list(length=safe_limit)
+        fell_back_to_all = True
+
+    serialized = serialize(rows)
+    for item in serialized:
+        course_skills = [str(s) for s in (item.get("skills") or []) if s]
+        title_desc = f"{item.get('title', '')} {item.get('description', '')}".lower()
+        matched_skills = [
+            term
+            for term, lt in zip(terms, lower_terms)
+            if any(lt in cs.lower() or cs.lower() in lt for cs in course_skills) or lt in title_desc
         ]
-
-    rows = await db.external_courses.find(query).sort("rating", -1).limit(limit).to_list(length=limit)
-    if not rows:
-        rows = await db.external_courses.find({}).sort("rating", -1).limit(limit).to_list(length=limit)
+        item["matched_skills"] = matched_skills[:5]
 
     return {
-        "matched_terms": terms[:6],
-        "items": serialize(rows),
+        "matched_terms": terms[:8],
+        "providers": provider_counts,
+        "total": sum(provider_counts.values()),
+        "fell_back_to_all": fell_back_to_all,
+        "items": serialized,
     }
 
 

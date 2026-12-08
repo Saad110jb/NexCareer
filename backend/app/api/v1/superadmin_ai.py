@@ -46,7 +46,8 @@ def _ser(doc: dict[str, Any]) -> dict[str, Any]:
         elif isinstance(value, ObjectId):
             out[key] = str(value)
         elif isinstance(value, datetime):
-            out[key] = value.isoformat()
+            dt = value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+            out[key] = dt.isoformat().replace("+00:00", "Z")
         else:
             out[key] = value
     return out
@@ -79,14 +80,13 @@ async def list_models(db: AsyncIOMotorDatabase = Depends(get_db)):  # noqa: B008
                     "trained_on": item.get("trained_on", "synthetic"),
                     "n_rows": item.get("n_rows", 3000),
                     "metrics": item.get("metrics", {}),
-                    "status": item.get("status", "active"),
+                    "status": "active" if item.get("is_current") else ("archived" if item.get("status") == "active" else item.get("status", "archived")),
                     "artifact_path": item.get("artifact_path"),
                     "feature_names": item.get("feature_names", []),
-                    "promoted_by": "system",
                 }
                 await db.model_versions.update_one(
                     {"model_name": version_doc["model_name"], "version": version_doc["version"]},
-                    {"$set": version_doc},
+                    {"$set": version_doc, "$setOnInsert": {"promoted_by": "system"}},
                     upsert=True,
                 )
     except Exception:
@@ -133,33 +133,115 @@ async def retrain_model(
     )
 
     # Enqueue in background (fire-and-forget with AI engine)
-    asyncio.create_task(_trigger_training(db, model_name, run_id))  # noqa: RUF006
+    actor_label = user.get("email") or user.get("full_name") or user["id"]
+    asyncio.create_task(_trigger_training(db, model_name, run_id, actor_label))  # noqa: RUF006
 
     return {"training_run_id": run_id, "status": "queued"}
 
 
-async def _trigger_training(db: AsyncIOMotorDatabase, model_name: str, run_id: str) -> None:
+async def _trigger_training(
+    db: AsyncIOMotorDatabase, model_name: str, run_id: str, promoted_by: str = "system"
+) -> None:
     """Send retrain request to AI engine and update run document."""
     await db.training_runs.update_one(
         {"_id": ObjectId(run_id)},
-        {"$set": {"status": "running", "progress_pct": 5}},
+        {"$set": {"status": "running", "progress_pct": 10}},
     )
     try:
+        # Gather live MongoDB context so AI engine trains/evaluates on current platform data
+        payload: dict[str, Any] = {}
+        if model_name == "skill_bert":
+            skills = await db.skills.find({"is_active": True}).limit(500).to_list(length=500)
+            courses = await db.courses.find({"deleted_at": None}).limit(500).to_list(length=500)
+            payload = {
+                "skills": [
+                    {"name": s.get("name", ""), "aliases": s.get("aliases") or [], "category": s.get("category", "")}
+                    for s in skills
+                    if s.get("name")
+                ],
+                "courses": [
+                    {"code": c.get("code", ""), "title": c.get("title", ""), "description": c.get("description", "")}
+                    for c in courses
+                    if c.get("title")
+                ],
+            }
+        elif model_name == "interest_nlp":
+            domains = await db.domains.find({}).limit(200).to_list(length=200)
+            profiles = await db.student_profiles.find({"interest_tags.0": {"$exists": True}}).limit(500).to_list(length=500)
+            payload = {
+                "domains": [
+                    {"name": d.get("name", ""), "tags": d.get("tags") or [], "description": d.get("description", "")}
+                    for d in domains
+                    if d.get("name")
+                ],
+                "student_interests": [
+                    {"tags": [t.get("tag", "") for t in (p.get("interest_tags") or []) if t.get("tag")]}
+                    for p in profiles
+                ],
+            }
+        elif model_name == "career_xgb":
+            preds = await db.career_predictions.find({}).sort("generated_at", -1).limit(300).to_list(length=300)
+            live_samples: list[dict[str, Any]] = []
+            for pred in preds:
+                top_paths = pred.get("top_paths") or []
+                if not top_paths:
+                    continue
+                prof = await db.student_profiles.find_one({"student_id": pred.get("student_id")})
+                if not prof or prof.get("cgpa") is None:
+                    continue
+                live_samples.append(
+                    {
+                        "profile": {
+                            "cgpa": float(prof.get("cgpa", 3.0)),
+                            "semester": int(prof.get("current_semester") or 6),
+                            "skills": [s.get("skill_id", "") for s in (prof.get("verified_skills") or [])],
+                            "interests": [t.get("tag", "") for t in (prof.get("interest_tags") or [])],
+                        },
+                        "career_label": str(top_paths[0].get("career_id") or ""),
+                    }
+                )
+            payload = {"live_samples": live_samples}
+
         async with httpx.AsyncClient(timeout=settings.AI_TIMEOUT_S * 10) as client:
             resp = await client.post(
                 f"{settings.AI_ENGINE_URL}/v1/train/{model_name}",
                 headers={"X-Internal-Key": settings.AI_INTERNAL_KEY},
+                json=payload,
             )
         if resp.status_code == 200:
             data = resp.json()
             version = data.get("version", "unknown")
+            status = data.get("status", "active")
+            if status == "active":
+                await db.model_versions.update_many(
+                    {"model_name": model_name, "status": "active"},
+                    {"$set": {"status": "archived"}},
+                )
+            await db.model_versions.update_one(
+                {"model_name": model_name, "version": version},
+                {
+                    "$set": {
+                        "model_name": model_name,
+                        "version": version,
+                        "trained_at": datetime.now(UTC),
+                        "trained_on": data.get("trained_on", "synthetic"),
+                        "n_rows": data.get("n_rows", 0),
+                        "metrics": data.get("metrics", {}),
+                        "status": status,
+                        "artifact_path": data.get("artifact_path"),
+                        "feature_names": data.get("feature_names", []),
+                        "promoted_by": promoted_by,
+                    }
+                },
+                upsert=True,
+            )
             await db.training_runs.update_one(
                 {"_id": ObjectId(run_id)},
                 {"$set": {"status": "completed", "progress_pct": 100, "finished_at": datetime.now(UTC), "result_version": version}},
             )
             await db.training_runs.update_one(
                 {"_id": ObjectId(run_id)},
-                {"$push": {"logs": f"Completed: version {version}"}},
+                {"$push": {"logs": f"Completed: version {version} (status={status}, rows={data.get('n_rows', 0)}, acc={data.get('metrics', {}).get('accuracy', '-')})"}},
             )
         else:
             error = resp.text[:500]
