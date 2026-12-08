@@ -16,7 +16,12 @@ from scraper.pipeline import normalize_job
 from scraper.sources.api_source import ApiJobSource
 from scraper.sources.base import JobSource, RawJob
 from scraper.sources.csv_source import CsvJobSource
-from scraper.sources.rozee import RozeeJobSource
+from scraper.sources.public_boards import (
+    AggregatorApiSource,
+    ArbeitnowJobSource,
+    GreenhouseBoardSource,
+    RemotiveJobSource,
+)
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("nexcareer.scraper")
@@ -229,9 +234,21 @@ async def run_worker() -> None:
     if os.getenv("SCRAPER_SEED_DEMO", "true").casefold() == "true":
         await seed_demo_postings(db, snapshot_builder=pipeline)
     rozee_enabled = os.getenv("SCRAPER_ROZEE_ENABLED", "true").casefold() == "true"
-    sources: dict[str, JobSource] = {"csv": CsvJobSource(), "api": ApiJobSource()}
+    sources: dict[str, JobSource] = {
+        "csv": CsvJobSource(),
+        "api": ApiJobSource(),
+        "pakistan_ats": GreenhouseBoardSource(),
+        "remotive": RemotiveJobSource(),
+        "arbeitnow": ArbeitnowJobSource(),
+        "aggregator": AggregatorApiSource(),
+    }
     if rozee_enabled:
-        sources["rozee"] = RozeeJobSource()
+        try:
+            from scraper.sources.rozee import RozeeJobSource
+
+            sources["rozee"] = RozeeJobSource()
+        except ImportError:
+            logger.warning("selenium_unavailable_skipping_rozee_source")
     interval = max(60, int(os.getenv("SCRAPER_MIN_INTERVAL_MIN", "360")) * 60)
     next_scheduled = 0.0
     try:

@@ -1,0 +1,1008 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R] /Count 6 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 6940 >>
+stream
+0.043 0.122 0.200 rg
+0 743.89 595.28 98 re f
+0.082 0.502 0.239 rg
+0 739.89 595.28 4 re f
+1 1 1 rg
+BT /F2 18.5 Tf
+40.00 797.89 Td (NexCareer - Backend & Security Viva Guide \(Easy Wording\)) Tj ET
+0.84 0.89 0.95 rg
+BT /F1 9.8 Tf
+40.00 776.89 Td (Simple File-by-File Explanation of Security \(core/\) & API Controllers \(api/v1/\)) Tj ET
+0.65 0.75 0.86 rg
+BT /F1 8.4 Tf
+40.00 758.89 Td (NexCareer Easy Viva Guide  |  FAST-NUCES FYP  |  Updated: 2026-11-29) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 9.0 Tf 40.00 719.89 Td (The Backend \(backend/\) is built with Python FastAPI and connects to MongoDB, Redis, Celery workers,) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 9.0 Tf 40.00 707.09 Td (and the AI Engine. Think of it like a secure building: every request passes through security) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 9.0 Tf 40.00 694.29 Td (checkpoints first \(CORS -> Request ID -> Security Headers -> NoSQL Injection Filter -> Rate Limiter ->) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 9.0 Tf 40.00 681.49 Td (Login/Role/CSRF Check\) before reaching any controller.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.2 Tf 40.00 659.69 Td (1. Main App & Security Files \(11 Files\)) Tj ET
+0.082 0.502 0.239 RG 1.1 w
+40.00 654.69 m 555.28 654.69 l S
+0.98 0.985 0.992 rg
+40.00 542.79 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 542.79 515.28 98.90 re S
+0.082 0.502 0.239 rg
+40.00 542.79 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 623.19 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 628.89 Td (backend/app/main.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 481.28 629.09 Td (MAIN SERVER) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 612.69 Td (What it does: Starts the FastAPI app, connects MongoDB, Redis, and the AI Engine, turns on all) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 601.29 Td (security middlewares in the right order, sets strict CORS rules \(only approved websites, methods,) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 589.89 Td (and headers allowed\), and hides /metrics from the public internet.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 578.49 Td (Important parts: lifespan\(\), create_app\(\), CORSMiddleware) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 567.09 Td (Easy Viva Answer: We removed wildcard '*' from CORS methods and headers because) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 555.69 Td (credentials/cookies are enabled.) Tj ET
+0.98 0.985 0.992 rg
+40.00 437.09 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 437.09 515.28 98.90 re S
+0.082 0.502 0.239 rg
+40.00 437.09 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 517.49 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 523.19 Td (backend/app/core/security.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 453.28 523.39 Td (PASSWORDS & TOKENS) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 506.99 Td (What it does: Handles all cryptography: scrambles passwords with Argon2id \(strongest modern) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 495.59 Td (password hash\), creates 15-minute login tokens \(JWT\), creates 7-day refresh tokens that rotate on) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 484.19 Td (every use, and encrypts private counselor notes with Fernet.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 472.79 Td (Important parts: hash_password\(\), create_access_token\(\), create_refresh_token\(\), encrypt_field\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 461.39 Td (Easy Viva Answer: If someone steals an old refresh token and tries to reuse it, our token-family) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 449.99 Td (check detects it and cancels the whole session.) Tj ET
+0.98 0.985 0.992 rg
+40.00 342.79 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 342.79 515.28 87.50 re S
+0.082 0.502 0.239 rg
+40.00 342.79 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 411.79 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 417.49 Td (backend/app/core/rbac.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 448.28 417.69 Td (ROLES & PERMISSIONS) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 401.29 Td (What it does: Defines the 4 user roles \(Student, Counselor, Admin, Super Admin\) and 23 exact) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 389.89 Td (permissions. Every API route checks if the user has the right permission before running.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 378.49 Td (Important parts: Role, Permission, require_roles\(\), require_perm\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 367.09 Td (Easy Viva Answer: A student can never call an Admin or Super Admin route, even if they guess the) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 355.69 Td (URL.) Tj ET
+0.98 0.985 0.992 rg
+40.00 237.09 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 237.09 515.28 98.90 re S
+0.082 0.502 0.239 rg
+40.00 237.09 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 317.49 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 323.19 Td (backend/app/core/middleware.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 468.28 323.39 Td (SECURITY GUARDS) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 306.99 Td (What it does: Runs two automatic safety checks on every request: \(1\) adds browser security headers) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 295.59 Td (\(Strict CSP with no inline scripts, X-Frame-Options: DENY against clickjacking, HSTS\); \(2\) scans) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 284.19 Td (URL query params AND JSON bodies to block MongoDB hacking operators like $gt or $where.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 272.79 Td (Important parts: SecurityHeadersMiddleware, NoSQLSanitizerMiddleware) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 261.39 Td (Easy Viva Answer: Protects against XSS, clickjacking, and NoSQL injection automatically across the) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 249.99 Td (entire API.) Tj ET
+0.98 0.985 0.992 rg
+40.00 142.79 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 142.79 515.28 87.50 re S
+0.082 0.502 0.239 rg
+40.00 142.79 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 211.79 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 217.49 Td (backend/app/core/deps.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 478.28 217.69 Td (LOGIN CHECKER) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 201.29 Td (What it does: Reads the user's JWT token on protected routes and checks MongoDB to confirm the) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 189.89 Td (user still exists and is active \(not banned or revoked\).) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 178.49 Td (Important parts: get_current_user\(\), get_db\(\), get_ai_client\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 167.09 Td (Easy Viva Answer: Because we verify against the database, disabling a user blocks them immediately) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 155.69 Td (instead of waiting for their token to expire.) Tj ET
+0.82 0.86 0.91 RG 0.5 w
+40.00 34 m 555.28 34 l S
+0.45 0.50 0.56 rg
+BT /F1 8 Tf 40.00 22 Td (NexCareer FYP Viva Guide - Easy Wording Edition) Tj ET
+BT /F1 8 Tf 503.28 22 Td (Page 1 of 6) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 7423 >>
+stream
+0.043 0.122 0.200 rg
+0 809.89 595.28 32 re f
+0.082 0.502 0.239 rg
+0 807.89 595.28 2 re f
+1 1 1 rg
+BT /F2 9 Tf
+40.00 820.89 Td (NexCareer - Backend & Security Viva Guide \(Easy Wording\)) Tj ET
+0.98 0.985 0.992 rg
+40.00 690.99 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 690.99 515.28 98.90 re S
+0.082 0.502 0.239 rg
+40.00 690.99 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 771.39 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 777.09 Td (backend/app/core/rate_limit.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 481.28 777.29 Td (SPAM BLOCKER) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 760.89 Td (What it does: Limits how many times someone can hit sensitive routes \(e.g., max 5 login/register) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 749.49 Td (tries per minute, max 10 AI predictions per hour\) to stop hackers from guessing passwords or) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 738.09 Td (overloading the server.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 726.69 Td (Important parts: limiter \(Redis-backed in prod, in-memory locally\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 715.29 Td (Easy Viva Answer: Stops brute-force password attacks and protects CPU-heavy AI endpoints from) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 703.89 Td (abuse.) Tj ET
+0.98 0.985 0.992 rg
+40.00 608.09 515.28 76.10 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 608.09 515.28 76.10 re S
+0.082 0.502 0.239 rg
+40.00 608.09 3.2 76.10 re f
+0.92 0.945 0.975 rg
+43.20 665.69 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 671.39 Td (backend/app/core/internal.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 478.28 671.59 Td (PRIVATE GUARD) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 655.19 Td (What it does: Blocks public internet users from viewing /metrics \(Prometheus stats\); only internal) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 643.79 Td (server IPs are allowed.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 632.39 Td (Important parts: require_internal_network\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 620.99 Td (Easy Viva Answer: Keeps internal server performance numbers hidden from outsiders.) Tj ET
+0.98 0.985 0.992 rg
+40.00 525.19 515.28 76.10 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 525.19 515.28 76.10 re S
+0.082 0.502 0.239 rg
+40.00 525.19 3.2 76.10 re f
+0.92 0.945 0.975 rg
+43.20 582.79 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 588.49 Td (backend/app/core/config.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 481.28 588.69 Td (SETTINGS) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 572.29 Td (What it does: Loads all secrets and settings \(database URLs, JWT secret, allowed @nu.edu.pk) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 560.89 Td (domains, lockout limits\) safely from the .env file.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 549.49 Td (Important parts: Settings, settings) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 538.09 Td (Easy Viva Answer: Zero passwords or secrets are hardcoded inside the Python code.) Tj ET
+0.98 0.985 0.992 rg
+40.00 430.89 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 430.89 515.28 87.50 re S
+0.082 0.502 0.239 rg
+40.00 430.89 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 499.89 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 505.59 Td (backend/app/core/errors.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 481.28 505.79 Td (CLEAN ERRORS) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 489.39 Td (What it does: Catches all errors and sends back a clean, consistent JSON message with a) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 477.99 Td (request_id, without ever leaking internal code or stack traces to the user.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 466.59 Td (Important parts: AppError, app_error_handler\(\), unhandled_error_handler\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 455.19 Td (Easy Viva Answer: Hackers cannot learn about our internal database or code structure from error) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 443.79 Td (messages.) Tj ET
+0.98 0.985 0.992 rg
+40.00 336.59 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 336.59 515.28 87.50 re S
+0.082 0.502 0.239 rg
+40.00 336.59 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 405.59 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 411.29 Td (backend/app/core/events.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 468.28 411.49 Td (EVENT MESSENGER) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 395.09 Td (What it does: Uses Redis Streams \(or local memory in dev\) to broadcast events like 'assessment) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 383.69 Td (graded' or 'risk flag created' to notifications and background tasks without duplicating them.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 372.29 Td (Important parts: EventBus \(emit, subscribe\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 360.89 Td (Easy Viva Answer: Keeps modules loosely coupled so notifications and alerts happen automatically) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 349.49 Td (in the background.) Tj ET
+0.98 0.985 0.992 rg
+40.00 253.69 515.28 76.10 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 253.69 515.28 76.10 re S
+0.082 0.502 0.239 rg
+40.00 253.69 3.2 76.10 re f
+0.92 0.945 0.975 rg
+43.20 311.29 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 316.99 Td (backend/app/core/logging.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 478.28 317.19 Td (ACTIVITY LOGS) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 300.79 Td (What it does: Writes clean JSON logs and gives every single HTTP request a unique X-Request-ID) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 289.39 Td (badge so we can trace any bug or security event from start to finish.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 277.99 Td (Important parts: setup_logging\(\), RequestIDMiddleware) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 266.59 Td (Easy Viva Answer: Makes debugging and security auditing fast and reliable.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.2 Tf 40.00 241.89 Td (2. Login, Access & Student Controllers \(10 Files\)) Tj ET
+0.082 0.502 0.239 RG 1.1 w
+40.00 236.89 m 555.28 236.89 l S
+0.98 0.985 0.992 rg
+40.00 124.99 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 124.99 515.28 98.90 re S
+0.082 0.502 0.239 rg
+40.00 124.99 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 205.39 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 211.09 Td (backend/app/api/v1/auth.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 481.28 211.29 Td (LOGIN + CSRF) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 194.89 Td (What it does: Handles register, login, token refresh, logout, and password reset. Stores the) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 183.49 Td (refresh token inside an HttpOnly + Secure + SameSite=strict cookie and checks BOTH the request) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 172.09 Td (Origin/Referer AND a matching X-CSRF-Token header on refresh/logout.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 160.69 Td (Important parts: POST /register, /login, /refresh, /logout, /forgot-password, /reset-password) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 149.29 Td (Easy Viva Answer: Our strongest security file: combines Argon2id, 5-try account lock, refresh) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 137.89 Td (rotation, and double-submit CSRF protection.) Tj ET
+0.82 0.86 0.91 RG 0.5 w
+40.00 34 m 555.28 34 l S
+0.45 0.50 0.56 rg
+BT /F1 8 Tf 40.00 22 Td (NexCareer FYP Viva Guide - Easy Wording Edition) Tj ET
+BT /F1 8 Tf 503.28 22 Td (Page 2 of 6) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 8010 >>
+stream
+0.043 0.122 0.200 rg
+0 809.89 595.28 32 re f
+0.082 0.502 0.239 rg
+0 807.89 595.28 2 re f
+1 1 1 rg
+BT /F2 9 Tf
+40.00 820.89 Td (NexCareer - Backend & Security Viva Guide \(Easy Wording\)) Tj ET
+0.98 0.985 0.992 rg
+40.00 690.99 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 690.99 515.28 98.90 re S
+0.082 0.502 0.239 rg
+40.00 690.99 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 771.39 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 777.09 Td (backend/app/api/v1/access.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 458.28 777.29 Td (WHITELIST \(UC-17\)) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 760.89 Td (What it does: Lets Admins manage allowed university email domains \(@nu.edu.pk\),) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 749.49 Td (add/edit/revoke/delete whitelisted emails \(one by one or bulk CSV\), and approve or reject pending) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 738.09 Td (student signup requests.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 726.69 Td (Important parts: GET/POST/PUT/DELETE /access/authorized, /access/domains, /access/requests) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 715.29 Td (Easy Viva Answer: Blocks random outsiders \(like Gmail accounts\) from entering the university) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 703.89 Td (platform.) Tj ET
+0.98 0.985 0.992 rg
+40.00 573.89 515.28 110.30 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 573.89 515.28 110.30 re S
+0.082 0.502 0.239 rg
+40.00 573.89 3.2 110.30 re f
+0.92 0.945 0.975 rg
+43.20 665.69 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 671.39 Td (backend/app/api/v1/profiles.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 453.28 671.59 Td (PROFILE \(UC-01/02\)) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 655.19 Td (What it does: Lets students save CGPA, semester, and courses, upload PDF transcripts \(checks real) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 643.79 Td (PDF file bytes + size limit\), confirm parsed courses, extract interests with AI, and export or) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 632.39 Td (delete their data.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 620.99 Td (Important parts: GET/PUT /profile/me, POST /transcript, /transcript/confirm, /interests/extract,) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 609.59 Td (/export, DELETE /me) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 598.19 Td (Easy Viva Answer: Checks PDF magic bytes so attackers cannot rename a virus .exe file to .pdf and) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 586.79 Td (upload it.) Tj ET
+0.98 0.985 0.992 rg
+40.00 490.99 515.28 76.10 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 490.99 515.28 76.10 re S
+0.082 0.502 0.239 rg
+40.00 490.99 3.2 76.10 re f
+0.92 0.945 0.975 rg
+43.20 548.59 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 554.29 Td (backend/app/api/v1/predictions.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 468.28 554.49 Td (CAREERS \(UC-03\)) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 538.09 Td (What it does: Calls the AI Engine to predict the student's top 3 careers. Requires at least 60%) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 526.69 Td (profile completeness, limits requests to 10/hour, and caches results until the profile changes.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 515.29 Td (Important parts: POST /predictions/run, GET /predictions/current, /predictions/history) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 503.89 Td (Easy Viva Answer: Smart caching saves server CPU when the student has not updated their profile.) Tj ET
+0.98 0.985 0.992 rg
+40.00 396.69 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 396.69 515.28 87.50 re S
+0.082 0.502 0.239 rg
+40.00 396.69 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 465.69 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 471.39 Td (backend/app/api/v1/skill_gap.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 458.28 471.59 Td (SKILL GAP \(UC-04\)) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 455.19 Td (What it does: Compares the student's skills against live job-market demand. Trusts verified) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 443.79 Td (assessment scores most, then completed courses, then self-reported skills.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 432.39 Td (Important parts: POST /skill-gap/run, GET /skill-gap/current) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 420.99 Td (Easy Viva Answer: If market data is old, it warns the student and triggers a fresh scrape) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 409.59 Td (automatically.) Tj ET
+0.98 0.985 0.992 rg
+40.00 290.99 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 290.99 515.28 98.90 re S
+0.082 0.502 0.239 rg
+40.00 290.99 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 371.39 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 377.09 Td (backend/app/api/v1/recommendations.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 443.28 377.29 Td (ELECTIVES \(UC-05/07\)) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 360.89 Td (What it does: Recommends the best university electives using AI syllabus matching, merges any) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 349.49 Td (counselor overrides, and automatically shows Coursera/Udemy alternatives if a university class is) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 338.09 Td (full or not offered.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 326.69 Td (Important parts: POST /recommendations/generate, GET /current, /electives/{id}/availability,) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 315.29 Td (/online-courses) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 303.89 Td (Easy Viva Answer: Shows both AI elective ranking \(UC-05\) and our Remedial Safety Net \(UC-07\).) Tj ET
+0.98 0.985 0.992 rg
+40.00 196.69 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 196.69 515.28 87.50 re S
+0.082 0.502 0.239 rg
+40.00 196.69 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 265.69 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 271.39 Td (backend/app/api/v1/enrollments.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 481.28 271.59 Td (ENROLLMENTS) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 255.19 Td (What it does: Lets students enroll in or drop electives while checking seat limits and semester) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 243.79 Td (caps, and lets Admins download enrolled student rosters as CSV.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 232.39 Td (Important parts: GET/POST/DELETE /enrollments, GET /admin/courses/{id}/enrollments) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 220.99 Td (Easy Viva Answer: Keeps seat counts accurate and lets counselors check if a student enrolled in) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 209.59 Td (the right electives.) Tj ET
+0.98 0.985 0.992 rg
+40.00 90.99 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 90.99 515.28 98.90 re S
+0.082 0.502 0.239 rg
+40.00 90.99 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 171.39 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 177.09 Td (backend/app/api/v1/assessments.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 448.28 177.29 Td (SKILL TESTS \(UC-06\)) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 160.89 Td (What it does: Runs timed MCQ and coding tests: allows only 1 active test at a time, enforces the) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 149.49 Td (timer on the server, autosaves answers, grades automatically, requires reviewing feedback before) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 138.09 Td (retaking, and updates the student's skill score.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 126.69 Td (Important parts: GET /available, POST /start, /{id}/answer, /{id}/submit, GET /{id}/result) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 115.29 Td (Easy Viva Answer: Correct answers are never sent to the browser, and the timer is checked on the) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 103.89 Td (server to prevent cheating.) Tj ET
+0.82 0.86 0.91 RG 0.5 w
+40.00 34 m 555.28 34 l S
+0.45 0.50 0.56 rg
+BT /F1 8 Tf 40.00 22 Td (NexCareer FYP Viva Guide - Easy Wording Edition) Tj ET
+BT /F1 8 Tf 503.28 22 Td (Page 3 of 6) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 12 0 R >>
+endobj
+12 0 obj
+<< /Length 7541 >>
+stream
+0.043 0.122 0.200 rg
+0 809.89 595.28 32 re f
+0.082 0.502 0.239 rg
+0 807.89 595.28 2 re f
+1 1 1 rg
+BT /F2 9 Tf
+40.00 820.89 Td (NexCareer - Backend & Security Viva Guide \(Easy Wording\)) Tj ET
+0.98 0.985 0.992 rg
+40.00 702.39 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 702.39 515.28 87.50 re S
+0.082 0.502 0.239 rg
+40.00 702.39 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 771.39 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 777.09 Td (backend/app/api/v1/external_courses.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 433.28 777.29 Td (ONLINE COURSES \(UC-15\)) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 760.89 Td (What it does: Fetches cached Coursera & Udemy courses with timeout protection and falls back to) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 749.49 Td (direct search links if API keys are not set.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 738.09 Td (Important parts: GET /external-courses) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 726.69 Td (Easy Viva Answer: Students always get helpful external learning links even if Coursera/Udemy APIs) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 715.29 Td (are offline.) Tj ET
+0.98 0.985 0.992 rg
+40.00 608.09 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 608.09 515.28 87.50 re S
+0.082 0.502 0.239 rg
+40.00 608.09 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 677.09 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 682.79 Td (backend/app/api/v1/market.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 453.28 682.99 Td (JOB MARKET \(UC-08\)) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 666.59 Td (What it does: Shows students the latest job market snapshot: trending skills, top skills per) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 655.19 Td (career, and PKR salary ranges.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 643.79 Td (Important parts: GET /market/snapshots/latest, /market/skills, /market/trends) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 632.39 Td (Easy Viva Answer: Gives students real-time visibility into what Pakistani and remote tech) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 620.99 Td (employers are hiring for.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.2 Tf 40.00 596.29 Td (3. Counselor, Live Chat & Helper Controllers \(7 Files\)) Tj ET
+0.082 0.502 0.239 RG 1.1 w
+40.00 591.29 m 555.28 591.29 l S
+0.98 0.985 0.992 rg
+40.00 467.99 515.28 110.30 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 467.99 515.28 110.30 re S
+0.082 0.502 0.239 rg
+40.00 467.99 3.2 110.30 re f
+0.92 0.945 0.975 rg
+43.20 559.79 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 565.49 Td (backend/app/api/v1/counselor.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 458.28 565.69 Td (COUNSELOR \(UC-09\)) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 549.29 Td (What it does: Lets faculty counselors view their assigned students, scan for at-risk students,) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 537.89 Td (override AI course recommendations, write encrypted private notes, and export CSV/PDF progress) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 526.49 Td (reports.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 515.09 Td (Important parts: GET /counselor/students, /{id}/overview, POST /risk-scan, /overrides, /notes,) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 503.69 Td (/reports) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 492.29 Td (Easy Viva Answer: Strict privacy check: a counselor can ONLY open students officially assigned to) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 480.89 Td (them \(prevents IDOR attacks\).) Tj ET
+0.98 0.985 0.992 rg
+40.00 385.09 515.28 76.10 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 385.09 515.28 76.10 re S
+0.082 0.502 0.239 rg
+40.00 385.09 3.2 76.10 re f
+0.92 0.945 0.975 rg
+43.20 442.69 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 448.39 Td (backend/app/api/v1/counselor_collaboration.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 453.28 448.59 Td (COPILOT & MEETINGS) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 432.19 Td (What it does: Generates AI pre-meeting briefings for counselors, manages shared student action) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 420.79 Td (items, and handles student meeting requests.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 409.39 Td (Important parts: POST /counselor/briefing, /action-items, /student/counseling/request-meeting) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 397.99 Td (Easy Viva Answer: Combines AI summaries with real human advising.) Tj ET
+0.98 0.985 0.992 rg
+40.00 279.39 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 279.39 515.28 98.90 re S
+0.082 0.502 0.239 rg
+40.00 279.39 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 359.79 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 365.49 Td (backend/app/api/v1/realtime.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 468.28 365.69 Td (LIVE CHAT & CAL) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 349.29 Td (What it does: Issues single-use WebSocket tickets for live notifications, handles HTML-cleaned) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 337.89 Td (direct messages between counselors and students, manages meeting bookings with conflict checks,) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 326.49 Td (and exports .ics calendar files.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 315.09 Td (Important parts: POST /ws/ticket, WS /ws, /notifications, /conversations, /meetings, /ics) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 303.69 Td (Easy Viva Answer: Uses a one-time ticket instead of putting the JWT in the WebSocket URL, and) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 292.29 Td (cleans HTML to stop XSS in chat.) Tj ET
+0.98 0.985 0.992 rg
+40.00 185.09 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 185.09 515.28 87.50 re S
+0.082 0.502 0.239 rg
+40.00 185.09 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 254.09 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 259.79 Td (backend/app/api/v1/search.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 481.28 259.99 Td (QUICK SEARCH) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 243.59 Td (What it does: Powers the Ctrl+K search bar, returning only items the logged-in user's role is) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 232.19 Td (allowed to see.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 220.79 Td (Important parts: GET /search/quick) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 209.39 Td (Easy Viva Answer: Students only see public courses/skills; counselors also see their assigned) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 197.99 Td (students.) Tj ET
+0.98 0.985 0.992 rg
+40.00 102.19 515.28 76.10 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 102.19 515.28 76.10 re S
+0.082 0.502 0.239 rg
+40.00 102.19 3.2 76.10 re f
+0.92 0.945 0.975 rg
+43.20 159.79 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 165.49 Td (backend/app/api/v1/tasks.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 481.28 165.69 Td (JOB STATUS) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 149.29 Td (What it does: Checks the progress of background Celery tasks \(transcript parsing, syllabus) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 137.89 Td (indexing, PDF reports\) and verifies the caller owns that task.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 126.49 Td (Important parts: GET /tasks/{task_id}) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 115.09 Td (Easy Viva Answer: One student can never peek at another student's background transcript job.) Tj ET
+0.82 0.86 0.91 RG 0.5 w
+40.00 34 m 555.28 34 l S
+0.45 0.50 0.56 rg
+BT /F1 8 Tf 40.00 22 Td (NexCareer FYP Viva Guide - Easy Wording Edition) Tj ET
+BT /F1 8 Tf 503.28 22 Td (Page 4 of 6) Tj ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 14 0 R >>
+endobj
+14 0 obj
+<< /Length 7831 >>
+stream
+0.043 0.122 0.200 rg
+0 809.89 595.28 32 re f
+0.082 0.502 0.239 rg
+0 807.89 595.28 2 re f
+1 1 1 rg
+BT /F2 9 Tf
+40.00 820.89 Td (NexCareer - Backend & Security Viva Guide \(Easy Wording\)) Tj ET
+0.98 0.985 0.992 rg
+40.00 713.79 515.28 76.10 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 713.79 515.28 76.10 re S
+0.082 0.502 0.239 rg
+40.00 713.79 3.2 76.10 re f
+0.92 0.945 0.975 rg
+43.20 771.39 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 777.09 Td (backend/app/api/v1/health.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 481.28 777.29 Td (HEALTH CHECK) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 760.89 Td (What it does: Checks if the API is alive \(/health/live\) and if MongoDB and Redis are ready) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 749.49 Td (\(/health/ready\), returning 503 if a database is down.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 738.09 Td (Important parts: GET /health/live, GET /health/ready) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 726.69 Td (Easy Viva Answer: Used by Docker and monitoring tools to confirm the system is healthy.) Tj ET
+0.98 0.985 0.992 rg
+40.00 630.89 515.28 76.10 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 630.89 515.28 76.10 re S
+0.082 0.502 0.239 rg
+40.00 630.89 3.2 76.10 re f
+0.92 0.945 0.975 rg
+43.20 688.49 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 694.19 Td (backend/app/api/v1/router.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 468.28 694.39 Td (ROUTE CONNECTOR) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 677.99 Td (What it does: Combines all 23 controller files into one main /api/v1 router so app/main.py stays) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 666.59 Td (clean.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 655.19 Td (Important parts: api_router) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 643.79 Td (Easy Viva Answer: Central directory of every API route in the project.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.2 Tf 40.00 619.09 Td (4. Admin & Super Admin Controllers \(7 Files\)) Tj ET
+0.082 0.502 0.239 RG 1.1 w
+40.00 614.09 m 555.28 614.09 l S
+0.98 0.985 0.992 rg
+40.00 524.99 515.28 76.10 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 524.99 515.28 76.10 re S
+0.082 0.502 0.239 rg
+40.00 524.99 3.2 76.10 re f
+0.92 0.945 0.975 rg
+43.20 582.59 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 588.29 Td (backend/app/api/v1/admin_catalog.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 468.28 588.49 Td (CATALOG \(UC-10\)) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 572.09 Td (What it does: Lets Admins add, edit, or safely delete domains, skills, careers, and courses, plus) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 560.69 Td (bulk-upload courses using CSV or Excel files.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 549.29 Td (Important parts: CRUD /admin/domains, /skills, /careers, /courses, /courses/bulk) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 537.89 Td (Easy Viva Answer: Keeps university courses and skill tags clean and organized.) Tj ET
+0.98 0.985 0.992 rg
+40.00 442.09 515.28 76.10 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 442.09 515.28 76.10 re S
+0.082 0.502 0.239 rg
+40.00 442.09 3.2 76.10 re f
+0.92 0.945 0.975 rg
+43.20 499.69 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 505.39 Td (backend/app/api/v1/admin_syllabus.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 463.28 505.59 Td (SYLLABUS \(UC-11\)) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 489.19 Td (What it does: Lets Admins upload course syllabus PDFs into MongoDB GridFS, triggers background) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 477.79 Td (text reading + SBERT vector indexing, and allows adding manual keywords.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 466.39 Td (Important parts: POST /admin/courses/{id}/syllabus, GET /status, PUT /keywords) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 454.99 Td (Easy Viva Answer: Feeds the syllabus search engine that recommends electives to students.) Tj ET
+0.98 0.985 0.992 rg
+40.00 359.19 515.28 76.10 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 359.19 515.28 76.10 re S
+0.082 0.502 0.239 rg
+40.00 359.19 3.2 76.10 re f
+0.92 0.945 0.975 rg
+43.20 416.79 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 422.49 Td (backend/app/api/v1/admin_questions.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 481.28 422.69 Td (QUIZ BANK) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 406.29 Td (What it does: Lets Admins create and approve MCQ and coding questions before students are allowed) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 394.89 Td (to take them.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 383.49 Td (Important parts: GET/POST /admin/questions, POST /{id}/approve) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 372.09 Td (Easy Viva Answer: Human approval ensures no bad or wrong quiz question reaches students.) Tj ET
+0.98 0.985 0.992 rg
+40.00 287.69 515.28 64.70 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 287.69 515.28 64.70 re S
+0.082 0.502 0.239 rg
+40.00 287.69 3.2 64.70 re f
+0.92 0.945 0.975 rg
+43.20 333.89 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 339.59 Td (backend/app/api/v1/admin_users.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 481.28 339.79 Td (ASSIGNMENTS) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 323.39 Td (What it does: Lets Admins assign counselors to specific students, batches, or departments.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 311.99 Td (Important parts: GET /counselors, POST/GET/DELETE /counselor-assignments) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 300.59 Td (Easy Viva Answer: Controls exactly which students each counselor is allowed to access.) Tj ET
+0.98 0.985 0.992 rg
+40.00 204.79 515.28 76.10 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 204.79 515.28 76.10 re S
+0.082 0.502 0.239 rg
+40.00 204.79 3.2 76.10 re f
+0.92 0.945 0.975 rg
+43.20 262.39 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 268.09 Td (backend/app/api/v1/superadmin_ai.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 458.28 268.29 Td (AI OPS \(UC-12/14\)) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 251.89 Td (What it does: Lets Super Admin see AI accuracy metrics, trigger model retraining, watch live) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 240.49 Td (progress \(SSE\), roll back to an older version, and set retraining schedules.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 229.09 Td (Important parts: GET /models, POST /retrain, GET /stream, POST /rollback/{ver}) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 217.69 Td (Easy Viva Answer: Every AI governance action is automatically recorded in the audit log.) Tj ET
+0.98 0.985 0.992 rg
+40.00 99.09 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 99.09 515.28 98.90 re S
+0.082 0.502 0.239 rg
+40.00 99.09 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 179.49 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 185.19 Td (backend/app/api/v1/superadmin_scraper.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 468.28 185.39 Td (SCRAPER \(UC-13\)) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 168.99 Td (What it does: Lets Super Admin schedule scrapers \(hourly, daily, weekly, monthly\), enable/disable) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 157.59 Td (sources \(Rozee, Pakistan ATS Motive/Careem, Remotive, Arbeitnow, Coursera, Udemy\), trigger Run) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 146.19 Td (Now, and inspect harvested data.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 134.79 Td (Important parts: GET/PUT /schedules, POST /run, GET /runs, GET /data, POST /toggle) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 123.39 Td (Easy Viva Answer: Uses zero-block public JSON ATS/API feeds so live harvesting works reliably) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 111.99 Td (without CAPTCHA blocks.) Tj ET
+0.82 0.86 0.91 RG 0.5 w
+40.00 34 m 555.28 34 l S
+0.45 0.50 0.56 rg
+BT /F1 8 Tf 40.00 22 Td (NexCareer FYP Viva Guide - Easy Wording Edition) Tj ET
+BT /F1 8 Tf 503.28 22 Td (Page 5 of 6) Tj ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 16 0 R >>
+endobj
+16 0 obj
+<< /Length 4789 >>
+stream
+0.043 0.122 0.200 rg
+0 809.89 595.28 32 re f
+0.082 0.502 0.239 rg
+0 807.89 595.28 2 re f
+1 1 1 rg
+BT /F2 9 Tf
+40.00 820.89 Td (NexCareer - Backend & Security Viva Guide \(Easy Wording\)) Tj ET
+0.98 0.985 0.992 rg
+40.00 713.79 515.28 76.10 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 713.79 515.28 76.10 re S
+0.082 0.502 0.239 rg
+40.00 713.79 3.2 76.10 re f
+0.92 0.945 0.975 rg
+43.20 771.39 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 777.09 Td (backend/app/api/v1/superadmin_system.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 7.8 Tf 473.28 777.29 Td (SYSTEM & AUDIT) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 760.89 Td (What it does: Shows system health, immutable audit logs, error logs, feature flags, Head Admin) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 749.49 Td (account creation, and role-based announcement broadcasts.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 738.09 Td (Important parts: GET /system/health, /audit-logs, /error-logs, GET/PUT /settings, POST /broadcast) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 726.69 Td (Easy Viva Answer: Gives full institutional control and an unchangeable history of who did what.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.2 Tf 40.00 701.99 Td (5. Top 6 Viva Questions - Easy Answers \(Backend & Security\)) Tj ET
+0.082 0.502 0.239 RG 1.1 w
+40.00 696.99 m 555.28 696.99 l S
+0.043 0.122 0.200 rg
+BT /F2 9.0 Tf 40.00 683.99 Td (Q1. How do you protect user logins against both XSS and CSRF attacks?) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 672.19 Td (Simple Answer: We use two tokens: a 15-minute access token kept in memory \(sent in the Authorization) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 660.89 Td (header, so CSRF cannot use it\) and a 7-day refresh token stored in an HttpOnly + Secure +) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 649.59 Td (SameSite=strict cookie \(so JavaScript/XSS cannot steal it\). When refreshing a token, we also check) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 638.29 Td (the request Origin AND a matching X-CSRF-Token header.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 9.0 Tf 40.00 622.99 Td (Q2. How do you stop NoSQL Injection attacks on MongoDB?) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 611.19 Td (Simple Answer: Our NoSQLSanitizerMiddleware checks every query parameter and every JSON body \(even) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 599.89 Td (nested objects\) and immediately rejects any key starting with '$' or containing '.$' with HTTP 422.) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 588.59 Td (On top of that, Pydantic strictly validates all input types.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 9.0 Tf 40.00 573.29 Td (Q3. Can Student A view Student B's profile, or can a Counselor view unassigned students?) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 561.49 Td (Simple Answer: No. Every student route filters data using the logged-in user's own ID, task status) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 550.19 Td (checks ownership, and every counselor route verifies an active assignment linking that counselor to) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 538.89 Td (the student.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 9.0 Tf 40.00 523.59 Td (Q4. How are passwords and private counselor notes protected in the database?) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 511.79 Td (Simple Answer: Passwords are hashed with Argon2id so even an admin cannot read them. Private) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 500.49 Td (counselor_only notes are encrypted with Fernet before being saved to MongoDB and are never sent on) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 489.19 Td (student APIs.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 9.0 Tf 40.00 473.89 Td (Q5. Why do you use a one-time ticket for WebSockets instead of a normal JWT?) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 462.09 Td (Simple Answer: Browsers do not let you put an Authorization header on WebSockets, and putting a JWT) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 450.79 Td (in the URL exposes it in server logs and browser history. So we request a short-lived, single-use) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 439.49 Td (ticket via POST /ws/ticket first.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 9.0 Tf 40.00 424.19 Td (Q6. How do you make sure you didn't accidentally leave an API route unprotected?) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 412.39 Td (Simple Answer: We wrote an automated test \(test_phase2.py\) that scans every single route in FastAPI) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 401.09 Td (and fails immediately if any non-public route is missing the login check \(get_current_user\).) Tj ET
+0.82 0.86 0.91 RG 0.5 w
+40.00 34 m 555.28 34 l S
+0.45 0.50 0.56 rg
+BT /F1 8 Tf 40.00 22 Td (NexCareer FYP Viva Guide - Easy Wording Edition) Tj ET
+BT /F1 8 Tf 503.28 22 Td (Page 6 of 6) Tj ET
+endstream
+endobj
+xref
+0 17
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000154 00000 n 
+0000000224 00000 n 
+0000000299 00000 n 
+0000000441 00000 n 
+0000007432 00000 n 
+0000007574 00000 n 
+0000015048 00000 n 
+0000015191 00000 n 
+0000023253 00000 n 
+0000023397 00000 n 
+0000030990 00000 n 
+0000031134 00000 n 
+0000039017 00000 n 
+0000039161 00000 n 
+trailer
+<< /Size 17 /Root 1 0 R >>
+startxref
+44002
+%%EOF

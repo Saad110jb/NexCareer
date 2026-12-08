@@ -248,6 +248,10 @@ async def confirm_my_interests(
         "interest_tags": sanitized_tags,
     }
     saved = await profile_service.update_profile(db, user["id"], values)
+    await db.recommendations.update_many(
+        {"student_id": user["id"], "is_current": True},
+        {"$set": {"needs_refresh": True}},
+    )
     await event_bus.emit("interests.updated", {"student_id": user["id"], "data_version": saved["data_version"]})
     return _serialize(saved)
 

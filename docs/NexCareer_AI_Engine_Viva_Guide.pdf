@@ -1,0 +1,650 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R] /Count 4 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 7187 >>
+stream
+0.043 0.122 0.200 rg
+0 743.89 595.28 98 re f
+0.145 0.388 0.922 rg
+0 739.89 595.28 4 re f
+1 1 1 rg
+BT /F2 18.5 Tf
+40.00 797.89 Td (NexCareer - AI Engine Viva Guide \(Easy Wording\)) Tj ET
+0.84 0.89 0.95 rg
+BT /F1 9.8 Tf
+40.00 776.89 Td (Simple File-by-File Explanation of ai-engine/ for Your FYP Defense) Tj ET
+0.65 0.75 0.86 rg
+BT /F1 8.4 Tf
+40.00 758.89 Td (NexCareer Easy Viva Guide  |  FAST-NUCES FYP  |  Updated: 2026-11-29) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 9.0 Tf 40.00 719.89 Td (The AI Engine \(ai-engine/\) is a separate private Python service that does all the smart work in) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 9.0 Tf 40.00 707.09 Td (NexCareer \(career prediction, skill matching, text reading, course recommendation, and model) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 9.0 Tf 40.00 694.29 Td (training\). Keeping it separate from the main website backend means heavy AI math never slows down) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 9.0 Tf 40.00 681.49 Td (normal pages. Everything runs locally on our own server - no paid OpenAI or Gemini API is needed.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.2 Tf 40.00 659.69 Td (1. Main App, Security & API Routes \(4 Files\)) Tj ET
+0.145 0.388 0.922 RG 1.1 w
+40.00 654.69 m 555.28 654.69 l S
+0.98 0.985 0.992 rg
+40.00 554.19 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 554.19 515.28 87.50 re S
+0.145 0.388 0.922 rg
+40.00 554.19 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 623.19 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 628.89 Td (ai-engine/engine/main.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 481.28 629.09 Td (STARTER FILE) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 612.69 Td (What it does: Starts the AI Engine server, connects the vector search database when the server) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 601.29 Td (turns on, provides a /healthz check to confirm the AI is alive, and connects all /v1 AI routes.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 589.89 Td (Important parts: lifespan\(\), create_app\(\), GET /healthz) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 578.49 Td (Easy Viva Answer: We kept the AI in its own microservice so it stays private, easy to scale, and) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 567.09 Td (cannot be accessed directly from the internet.) Tj ET
+0.98 0.985 0.992 rg
+40.00 459.89 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 459.89 515.28 87.50 re S
+0.145 0.388 0.922 rg
+40.00 459.89 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 528.89 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 534.59 Td (ai-engine/engine/security.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 463.28 534.79 Td (SECRET KEY CHECK) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 518.39 Td (What it does: Checks a secret password header \(X-Internal-Key\) on every AI request. Only our own) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 506.99 Td (backend knows this key; anyone else is blocked.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 495.59 Td (Important parts: verify_internal_key\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 484.19 Td (Easy Viva Answer: Even inside the server network, nobody can call our AI endpoints or retrain) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 472.79 Td (models without this secret internal key.) Tj ET
+0.98 0.985 0.992 rg
+40.00 331.39 515.28 121.70 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 331.39 515.28 121.70 re S
+0.145 0.388 0.922 rg
+40.00 331.39 3.2 121.70 re f
+0.92 0.945 0.975 rg
+43.20 434.59 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 440.29 Td (ai-engine/engine/api/routes.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 478.28 440.49 Td (ALL AI ROUTES) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 424.09 Td (What it does: Contains all the AI endpoints: turning text into numbers \(embeddings\), extracting) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 412.69 Td (interests/skills/transcripts, predicting careers, calculating skill gaps, ranking electives,) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 401.29 Td (creating counselor briefings, and retraining models. Runs heavy AI work in background threads so) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 389.89 Td (the server stays fast.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 378.49 Td (Important parts: POST /v1/embed, /career/predict, /gap/compute, /recommend/electives,) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 367.09 Td (/counselor/briefing, /train/{model_name}) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 355.69 Td (Easy Viva Answer: Electives are ranked using a clear score: 60% syllabus match + 25% missing) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 344.29 Td (skills covered + 15% job market demand.) Tj ET
+0.98 0.985 0.992 rg
+40.00 237.09 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 237.09 515.28 87.50 re S
+0.145 0.388 0.922 rg
+40.00 237.09 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 306.09 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 311.79 Td (ai-engine/engine/api/schemas.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 478.28 311.99 Td (INPUT CHECKER) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 295.59 Td (What it does: Defines the exact format of data sent to and from the AI Engine \(like student) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 284.19 Td (profiles, vectors, and course lists\) so broken or missing data is caught immediately.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 272.79 Td (Important parts: EmbedRequest, CareerPredictRequest, GapRequest, RecommendationRequest) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 261.39 Td (Easy Viva Answer: Acts like a strict form validator between the backend and the AI so bad input) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 249.99 Td (never crashes the ML models.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.2 Tf 40.00 225.29 Td (2. Machine Learning - Career Prediction & Testing \(7 Files\)) Tj ET
+0.145 0.388 0.922 RG 1.1 w
+40.00 220.29 m 555.28 220.29 l S
+0.98 0.985 0.992 rg
+40.00 108.39 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 108.39 515.28 98.90 re S
+0.145 0.388 0.922 rg
+40.00 108.39 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 188.79 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 194.49 Td (ai-engine/engine/ml/features.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 481.28 194.69 Td (DATA PREP) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 178.29 Td (What it does: Turns a student's profile \(CGPA, semester, courses, interests, verified skills\) into) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 166.89 Td (a clean row of numbers for XGBoost. The exact same function is used for both training and live) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 155.49 Td (predictions.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 144.09 Td (Important parts: build_feature_vector\(\), build_training_matrix\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 132.69 Td (Easy Viva Answer: Using one shared function for training and live prediction guarantees there is) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 121.29 Td (never a mismatch between how the model learned and how it predicts.) Tj ET
+0.82 0.86 0.91 RG 0.5 w
+40.00 34 m 555.28 34 l S
+0.45 0.50 0.56 rg
+BT /F1 8 Tf 40.00 22 Td (NexCareer FYP Viva Guide - Easy Wording Edition) Tj ET
+BT /F1 8 Tf 503.28 22 Td (Page 1 of 4) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 7592 >>
+stream
+0.043 0.122 0.200 rg
+0 809.89 595.28 32 re f
+0.145 0.388 0.922 rg
+0 807.89 595.28 2 re f
+1 1 1 rg
+BT /F2 9 Tf
+40.00 820.89 Td (NexCareer - AI Engine Viva Guide \(Easy Wording\)) Tj ET
+0.98 0.985 0.992 rg
+40.00 702.39 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 702.39 515.28 87.50 re S
+0.145 0.388 0.922 rg
+40.00 702.39 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 771.39 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 777.09 Td (ai-engine/engine/ml/career_model.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 473.28 777.29 Td (XGBOOST + SHAP) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 760.89 Td (What it does: Runs the XGBoost model to predict the student's Top 3 best careers with percentage) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 749.49 Td (scores. Also runs SHAP to explain the top 5 reasons WHY the AI chose that career.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 738.09 Td (Important parts: CompatibleXGBClassifier, predict_careers\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 726.69 Td (Easy Viva Answer: SHAP makes our AI explainable instead of a black box - students see exact) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 715.29 Td (reasons like '+0.40 Python skill' or 'High CS grades'.) Tj ET
+0.98 0.985 0.992 rg
+40.00 608.09 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 608.09 515.28 87.50 re S
+0.145 0.388 0.922 rg
+40.00 608.09 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 677.09 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 682.79 Td (ai-engine/engine/ml/calibration.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 481.28 682.99 Td (SCORE TUNING) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 666.59 Td (What it does: Adjusts the raw probability scores from XGBoost so the percentages are realistic and) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 655.19 Td (trustworthy \(uses sigmoid for small data and isotonic for larger data\).) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 643.79 Td (Important parts: calibrate_classifier\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 632.39 Td (Easy Viva Answer: Without calibration, tree models can be overconfident. Calibration makes sure a) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 620.99 Td (70% score really means a 70% match.) Tj ET
+0.98 0.985 0.992 rg
+40.00 513.79 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 513.79 515.28 87.50 re S
+0.145 0.388 0.922 rg
+40.00 513.79 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 582.79 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 588.49 Td (ai-engine/engine/ml/evaluate.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 478.28 588.69 Td (MODEL GRADING) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 572.29 Td (What it does: Tests every newly trained model on unseen holdout data and measures accuracy,) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 560.89 Td (macro-F1 \(fair score across all careers\), and top-3 accuracy.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 549.49 Td (Important parts: evaluate_classifier\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 538.09 Td (Easy Viva Answer: We check macro-F1 so the AI must perform well on ALL 10 careers, not just the) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 526.69 Td (most popular one.) Tj ET
+0.98 0.985 0.992 rg
+40.00 419.49 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 419.49 515.28 87.50 re S
+0.145 0.388 0.922 rg
+40.00 419.49 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 488.49 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 494.19 Td (ai-engine/engine/ml/drift.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 481.28 494.39 Td (DRIFT CHECK) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 477.99 Td (What it does: Checks if new students' data has changed significantly compared to the old training) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 466.59 Td (data using PSI \(Population Stability Index\).) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 455.19 Td (Important parts: population_stability_index\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 443.79 Td (Easy Viva Answer: If student trends or job skills change over time, drift detection warns the) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 432.39 Td (Super Admin that it is time to retrain the model.) Tj ET
+0.98 0.985 0.992 rg
+40.00 336.59 515.28 76.10 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 336.59 515.28 76.10 re S
+0.145 0.388 0.922 rg
+40.00 336.59 3.2 76.10 re f
+0.92 0.945 0.975 rg
+43.20 394.19 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 399.89 Td (ai-engine/engine/ml/data/career_labels.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 481.28 400.09 Td (CAREER LIST) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 383.69 Td (What it does: Loads the fixed list of 10 career names from career_labels.json so every model) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 372.29 Td (version uses the exact same career IDs.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 360.89 Td (Important parts: career_labels.json loader) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 349.49 Td (Easy Viva Answer: Keeps career names and numbers 100% consistent across all versions of the AI.) Tj ET
+0.98 0.985 0.992 rg
+40.00 242.29 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 242.29 515.28 87.50 re S
+0.145 0.388 0.922 rg
+40.00 242.29 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 311.29 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 316.99 Td (ai-engine/engine/ml/data/generate_seed_alumni.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 481.28 317.19 Td (STARTER DATA) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 300.79 Td (What it does: Creates a starter dataset of 3,000 realistic synthetic alumni records across 10) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 289.39 Td (careers so the system works from day one before real university alumni data is uploaded.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 277.99 Td (Important parts: generate_seed_alumni\(\), main\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 266.59 Td (Easy Viva Answer: Be honest in viva: we show a clear warning banner on the dashboard saying) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 255.19 Td (synthetic data is used until real alumni CSVs are imported.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.2 Tf 40.00 230.49 Td (3. Text Reading \(NLP\) & Counselor AI Helper \(5 Files\)) Tj ET
+0.145 0.388 0.922 RG 1.1 w
+40.00 225.49 m 555.28 225.49 l S
+0.98 0.985 0.992 rg
+40.00 113.59 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 113.59 515.28 98.90 re S
+0.145 0.388 0.922 rg
+40.00 113.59 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 193.99 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 199.69 Td (ai-engine/engine/nlp/embeddings.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 468.28 199.89 Td (TEXT TO NUMBERS) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 183.49 Td (What it does: Uses the SBERT model \(all-MiniLM-L6-v2\) to turn sentences \(like a course syllabus or) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 172.09 Td (student skills\) into a 384-number vector so we can measure meaning similarity. Has a fast offline) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 160.69 Td (backup if needed.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 149.29 Td (Important parts: embed_texts\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 137.89 Td (Easy Viva Answer: Allows semantic search - even if a syllabus says 'Neural Networks' and a job) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 126.49 Td (says 'Deep Learning', SBERT knows they are related.) Tj ET
+0.82 0.86 0.91 RG 0.5 w
+40.00 34 m 555.28 34 l S
+0.45 0.50 0.56 rg
+BT /F1 8 Tf 40.00 22 Td (NexCareer FYP Viva Guide - Easy Wording Edition) Tj ET
+BT /F1 8 Tf 503.28 22 Td (Page 2 of 4) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 8089 >>
+stream
+0.043 0.122 0.200 rg
+0 809.89 595.28 32 re f
+0.145 0.388 0.922 rg
+0 807.89 595.28 2 re f
+1 1 1 rg
+BT /F2 9 Tf
+40.00 820.89 Td (NexCareer - AI Engine Viva Guide \(Easy Wording\)) Tj ET
+0.98 0.985 0.992 rg
+40.00 690.99 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 690.99 515.28 98.90 re S
+0.145 0.388 0.922 rg
+40.00 690.99 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 771.39 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 777.09 Td (ai-engine/engine/nlp/interest_extractor.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 468.28 777.29 Td (INTEREST READER) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 760.89 Td (What it does: Reads what a student writes about their interests \(e.g., 'I like building web apps'\)) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 749.49 Td (and suggests matching technical domains. If the text is too short or unclear, it asks for more) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 738.09 Td (detail.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 726.69 Td (Important parts: extract_interests\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 715.29 Td (Easy Viva Answer: Powers UC-02 and automatically turns plain English into clean domain tags for) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 703.89 Td (the AI.) Tj ET
+0.98 0.985 0.992 rg
+40.00 596.69 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 596.69 515.28 87.50 re S
+0.145 0.388 0.922 rg
+40.00 596.69 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 665.69 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 671.39 Td (ai-engine/engine/nlp/skill_extractor.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 481.28 671.59 Td (SKILL FINDER) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 655.19 Td (What it does: Scans job descriptions and course syllabi to find technical skills and convert) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 643.79 Td (nicknames \(like 'k8s' or 'py'\) into official skill names \(Kubernetes, Python\).) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 632.39 Td (Important parts: extract_skills\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 620.99 Td (Easy Viva Answer: Cleans messy real-world job postings into standard skill IDs so skill-gap math) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 609.59 Td (is accurate.) Tj ET
+0.98 0.985 0.992 rg
+40.00 502.39 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 502.39 515.28 87.50 re S
+0.145 0.388 0.922 rg
+40.00 502.39 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 571.39 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 577.09 Td (ai-engine/engine/nlp/transcript_nlp.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 458.28 577.29 Td (TRANSCRIPT READER) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 560.89 Td (What it does: Reads text extracted from a student's PDF transcript and pulls out course codes,) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 549.49 Td (course titles, grades, credit hours, semesters, and CGPA.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 538.09 Td (Important parts: parse_transcript_text\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 526.69 Td (Easy Viva Answer: Saves students from typing every course manually, and students always review and) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 515.29 Td (confirm the courses before saving.) Tj ET
+0.98 0.985 0.992 rg
+40.00 396.69 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 396.69 515.28 98.90 re S
+0.145 0.388 0.922 rg
+40.00 396.69 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 477.09 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 482.79 Td (ai-engine/engine/nlp/counselor_ai.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 458.28 482.99 Td (COUNSELOR COPILOT) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 466.59 Td (What it does: Uses a local Qwen2.5-1.5B AI model with LoRA \(plus a fast built-in smart fallback\)) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 455.19 Td (to write a 3-point summary for counselors before meeting a student, generate action plans, and) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 443.79 Td (check if enrolled courses match the student's career.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 432.39 Td (Important parts: generate_counselor_briefing\(\), generate_action_plan\(\), compute_sbert_alignment\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 420.99 Td (Easy Viva Answer: Helps busy faculty advisors prepare for a student meeting in seconds, 100%) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 409.59 Td (locally without any cloud API cost.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.2 Tf 40.00 384.89 Td (4. Vector Search \(RAG\), Model Versions & Training \(4 Files\)) Tj ET
+0.145 0.388 0.922 RG 1.1 w
+40.00 379.89 m 555.28 379.89 l S
+0.98 0.985 0.992 rg
+40.00 279.39 515.28 87.50 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 279.39 515.28 87.50 re S
+0.145 0.388 0.922 rg
+40.00 279.39 3.2 87.50 re f
+0.92 0.945 0.975 rg
+43.20 348.39 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 354.09 Td (ai-engine/engine/rag/vector_store.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 468.28 354.29 Td (SYLLABUS SEARCH) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 337.89 Td (What it does: Stores and searches syllabus vectors to find the best matching electives. Supports) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 326.49 Td (two modes: LocalVectorStore \(for local laptop dev\) and AtlasVectorStore \(for MongoDB Atlas cloud\).) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 315.09 Td (Important parts: LocalVectorStore, AtlasVectorStore, create_vector_store\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 303.69 Td (Easy Viva Answer: We can switch from local testing to MongoDB Atlas cloud search just by changing) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 292.29 Td (one setting \(VECTOR_BACKEND\).) Tj ET
+0.98 0.985 0.992 rg
+40.00 173.69 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 173.69 515.28 98.90 re S
+0.145 0.388 0.922 rg
+40.00 173.69 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 254.09 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 259.79 Td (ai-engine/engine/registry/registry.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 468.28 259.99 Td (VERSION MANAGER) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 243.59 Td (What it does: Saves every trained model in its own version folder, switches the active version) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 232.19 Td (safely, lets Super Admin roll back to an older version in 1 click, and falls back to the last) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 220.79 Td (working model if a file breaks.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 209.39 Td (Important parts: ModelRegistry \(save, load, activate, list_versions\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 197.99 Td (Easy Viva Answer: Like Git for AI models - if a newly trained model performs badly, we roll back) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 186.59 Td (safely with zero downtime.) Tj ET
+0.98 0.985 0.992 rg
+40.00 67.99 515.28 98.90 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 67.99 515.28 98.90 re S
+0.145 0.388 0.922 rg
+40.00 67.99 3.2 98.90 re f
+0.92 0.945 0.975 rg
+43.20 148.39 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 154.09 Td (ai-engine/engine/training/pipeline.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 473.28 154.29 Td (RETRAIN ENGINE) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 137.89 Td (What it does: Runs the full career_xgb retraining process: checks that there are at least 500) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 126.49 Td (rows, splits train/test data, trains XGBoost, calibrates scores, checks holdout accuracy, and) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 115.09 Td (promotes the new version.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 103.69 Td (Important parts: DataInsufficientError, train_career_model\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 92.29 Td (Easy Viva Answer: Has built-in safety guards so a tiny or bad dataset can never ruin the live AI) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 80.89 Td (model.) Tj ET
+0.82 0.86 0.91 RG 0.5 w
+40.00 34 m 555.28 34 l S
+0.45 0.50 0.56 rg
+BT /F1 8 Tf 40.00 22 Td (NexCareer FYP Viva Guide - Easy Wording Edition) Tj ET
+BT /F1 8 Tf 503.28 22 Td (Page 3 of 4) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 12 0 R >>
+endobj
+12 0 obj
+<< /Length 4570 >>
+stream
+0.043 0.122 0.200 rg
+0 809.89 595.28 32 re f
+0.145 0.388 0.922 rg
+0 807.89 595.28 2 re f
+1 1 1 rg
+BT /F2 9 Tf
+40.00 820.89 Td (NexCareer - AI Engine Viva Guide \(Easy Wording\)) Tj ET
+0.98 0.985 0.992 rg
+40.00 713.79 515.28 76.10 re f
+0.83 0.87 0.92 RG 0.55 w
+40.00 713.79 515.28 76.10 re S
+0.145 0.388 0.922 rg
+40.00 713.79 3.2 76.10 re f
+0.92 0.945 0.975 rg
+43.20 771.39 512.08 18.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.2 Tf 49.00 777.09 Td (ai-engine/engine/training/cli.py) Tj ET
+0.145 0.388 0.922 rg
+BT /F2 7.8 Tf 473.28 777.29 Td (COMMAND RUNNER) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 760.89 Td (What it does: Simple command-line script to train the initial AI model from the terminal or during) Tj ET
+0.14 0.18 0.24 rg
+BT /F1 8.5 Tf 49.00 749.49 Td (server setup.) Tj ET
+0.26 0.33 0.42 rg
+BT /F1 8.2 Tf 49.00 738.09 Td (Important parts: main\(\)) Tj ET
+0.07 0.36 0.22 rg
+BT /F2 8.2 Tf 49.00 726.69 Td (Easy Viva Answer: Lets us build a fresh model automatically during deployment.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.2 Tf 40.00 701.99 Td (5. Top 6 Viva Questions - Easy Answers \(AI Engine\)) Tj ET
+0.145 0.388 0.922 RG 1.1 w
+40.00 696.99 m 555.28 696.99 l S
+0.043 0.122 0.200 rg
+BT /F2 9.0 Tf 40.00 683.99 Td (Q1. Why did you use XGBoost instead of a Deep Neural Network for career prediction?) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 672.19 Td (Simple Answer: Because student data \(CGPA, grades, skill scores\) is table-style data with some) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 660.89 Td (missing values. XGBoost is faster, more accurate on this type of data, handles missing values) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 649.59 Td (automatically, and works cleanly with SHAP to explain every prediction.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 9.0 Tf 40.00 634.29 Td (Q2. How does your RAG elective recommendation work in simple steps?) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 622.49 Td (Simple Answer: First, when an Admin uploads a course syllabus PDF, we split it into chunks and turn) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 611.19 Td (them into 384-number SBERT vectors. Second, when a student has missing skills, we turn those missing) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 599.89 Td (skills into a vector and find the closest syllabus vectors. Finally, we rank courses by 60% syllabus) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 588.59 Td (match + 25% skill coverage + 15% market demand.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 9.0 Tf 40.00 573.29 Td (Q3. How do students know WHY the AI recommended a specific career?) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 561.49 Td (Simple Answer: We use SHAP explainability. Along with the top 3 careers and percentage scores, the) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 550.19 Td (AI shows the top 5 factors \(like strong Python skills or high database grades\) that pushed the score) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 538.89 Td (up or down.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 9.0 Tf 40.00 523.59 Td (Q4. What happens if the AI Engine goes down during use?) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 511.79 Td (Simple Answer: The backend has automatic retries, a circuit breaker, and safe fallbacks \(cached) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 500.49 Td (predictions, skill-based course ranking, and rule-based counselor briefings\) so the app stays up and) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 489.19 Td (never crashes.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 9.0 Tf 40.00 473.89 Td (Q5. Are you paying for OpenAI or Gemini APIs?) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 462.09 Td (Simple Answer: No. Our main v2 platform runs 100% locally using XGBoost, SBERT, and local Qwen2.5 +) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 450.79 Td (LoRA. This keeps student data private inside the university and costs zero API fees.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 9.0 Tf 40.00 435.49 Td (Q6. Where did the training data come from?) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 423.69 Td (Simple Answer: To solve the cold-start problem, we start with 3,000 synthetic alumni records and) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 412.39 Td (show a clear notice banner in the UI. Once the university imports real alumni CSV data, the Super) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 8.6 Tf 48.00 401.09 Td (Admin clicks Retrain and the model switches to real data.) Tj ET
+0.82 0.86 0.91 RG 0.5 w
+40.00 34 m 555.28 34 l S
+0.45 0.50 0.56 rg
+BT /F1 8 Tf 40.00 22 Td (NexCareer FYP Viva Guide - Easy Wording Edition) Tj ET
+BT /F1 8 Tf 503.28 22 Td (Page 4 of 4) Tj ET
+endstream
+endobj
+xref
+0 13
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000140 00000 n 
+0000000210 00000 n 
+0000000285 00000 n 
+0000000427 00000 n 
+0000007665 00000 n 
+0000007807 00000 n 
+0000015450 00000 n 
+0000015593 00000 n 
+0000023734 00000 n 
+0000023878 00000 n 
+trailer
+<< /Size 13 /Root 1 0 R >>
+startxref
+28500
+%%EOF

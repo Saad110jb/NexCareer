@@ -294,6 +294,26 @@ async def bulk_authorized(
     return {"created": created, "rejected": rejected}
 
 
+async def _guard_self_or_head_admin_modification(
+    db: AsyncIOMotorDatabase,
+    clean_email: str,
+    current_user: dict[str, Any],
+    *,
+    action: str = "modify",
+) -> None:
+    """Prevent admins/head-admins from revoking or deleting their own or protected accounts."""
+    actor_email = (current_user.get("email") or "").strip().lower()
+    if clean_email == actor_email:
+        raise Forbidden(f"You cannot {action} your own account.")
+
+    target_user = await db["users"].find_one({"email": clean_email})
+    if target_user:
+        if target_user.get("role") == "super_admin":
+            raise Forbidden(f"Super Admin accounts cannot be {action}d from access management.")
+        if target_user.get("is_head_admin") and current_user.get("role") != "super_admin":
+            raise Forbidden(f"Head Admin accounts cannot be {action}d here.")
+
+
 @router.put("/authorized/{email}", dependencies=[admin_access])
 async def update_authorized(
     email: str,
@@ -307,6 +327,9 @@ async def update_authorized(
     auth_doc = await db["authorized_users"].find_one({"email": clean_email})
     if not auth_doc:
         raise NotFound("Authorized user not found.")
+
+    if payload.status == "revoked":
+        await _guard_self_or_head_admin_modification(db, clean_email, user, action="revoke")
 
     if payload.role == "admin" and not is_head:
         raise Forbidden("Only Head Admin or Super Admin can assign the administrator role.")
@@ -369,10 +392,14 @@ async def restore_authorized(email: str, db: AsyncIOMotorDatabase = Depends(get_
 async def revoke_authorized(
     email: str,
     permanent: bool = Query(False),
+    current_user: dict[str, Any] = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
     """Revoke access or permanently delete an authorized account."""
     clean_email = email.strip().lower()
+    await _guard_self_or_head_admin_modification(
+        db, clean_email, current_user, action="delete" if permanent else "revoke"
+    )
     if permanent:
         res = await db["authorized_users"].delete_one({"email": clean_email})
         await db["users"].delete_one({"email": clean_email})
@@ -391,9 +418,14 @@ async def revoke_authorized(
 
 
 @router.delete("/authorized/{email}/permanent", status_code=status.HTTP_204_NO_CONTENT, dependencies=[admin_access])
-async def delete_authorized_permanent(email: str, db: AsyncIOMotorDatabase = Depends(get_db)):
+async def delete_authorized_permanent(
+    email: str,
+    current_user: dict[str, Any] = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_db),
+):
     """Permanently delete an authorized user and their login account."""
     clean_email = email.strip().lower()
+    await _guard_self_or_head_admin_modification(db, clean_email, current_user, action="delete")
     res = await db["authorized_users"].delete_one({"email": clean_email})
     await db["users"].delete_one({"email": clean_email})
     if res.deleted_count == 0:

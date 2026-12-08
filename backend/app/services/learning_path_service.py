@@ -78,8 +78,8 @@ def filter_eligible_courses(
     for course in courses:
         if course.get("status") != "offered" or course.get("deleted_at"):
             continue
-        prerequisites = {str(code).upper() for code in course.get("prerequisites", [])}
-        semesters = course.get("semester_offered", [])
+        prerequisites = {str(code).upper() for code in (course.get("prerequisites") or [])}
+        semesters = course.get("semester_offered") or []
         if prerequisites - completed_codes or (semesters and semester not in semesters):
             continue
         eligible.append(course)

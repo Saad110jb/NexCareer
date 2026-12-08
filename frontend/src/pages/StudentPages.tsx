@@ -1,10 +1,10 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen, BrainCircuit, Calendar, Check, Clock, FileUp, ListTodo, LogOut, MapPin, Plus, Sparkles, Trash2, UserCheck, Video, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, BrainCircuit, Calendar, Check, CheckSquare, Clock, Cpu, FileUp, GitBranch, ListTodo, MapPin, Plus, RefreshCw, SlidersHorizontal, Trash2, UserCheck, Video, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../api/client';
 import { useAuthStore } from '../store/authStore';
-import { BrandLogo } from '../components/BrandLogo';
+import { StudentShell } from '../components/StudentShell';
 
 type CourseRow = {
   course_code: string;
@@ -43,12 +43,55 @@ type CounselorInfo = {
   meeting_link?: string;
 };
 
+function useAnimatedNumber(target: number, duration = 600, decimals = 0): string {
+  const [display, setDisplay] = useState(target);
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof requestAnimationFrame === 'undefined') {
+      setDisplay(target);
+      return;
+    }
+    let rafId = 0;
+    const start = performance.now();
+    const from = 0;
+    const step = (now: number) => {
+      const elapsed = now - start;
+      const progress = Math.min(1, elapsed / duration);
+      // easeOutCubic
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(from + (target - from) * eased);
+      if (progress < 1) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [target, duration]);
+  return decimals > 0 ? display.toFixed(decimals) : String(Math.round(display));
+}
+
+const DEFAULT_NEXT_STEPS = [
+  { id: 'profile', label: 'Review academic profile', to: '/profile' },
+  { id: 'interests', label: 'Confirm interest areas', to: '/interests' },
+  { id: 'career', label: 'Compare career paths', to: '/career' },
+  { id: 'electives', label: 'Review recommended electives', to: '/recommendations' },
+];
+
 export function StudentDashboardPage() {
   const user = useAuthStore((state) => state.user);
   const [profile, setProfile] = useState<Record<string, unknown> | null>(null);
   const [prediction, setPrediction] = useState<Prediction | null>(null);
   const [counselor, setCounselor] = useState<CounselorInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [doneSteps, setDoneSteps] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const saved = window.localStorage.getItem('nexcareer_next_steps_done');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
   useEffect(() => {
     Promise.all([
       api.get('/profile/me').then(({ data }) => setProfile(data)).catch(() => undefined),
@@ -56,18 +99,193 @@ export function StudentDashboardPage() {
       api.get('/counselor/my-counselor').then(({ data }) => { if (data.assigned && data.counselor) setCounselor(data.counselor); }).catch(() => undefined),
     ]).finally(() => setLoading(false));
   }, []);
-  if (!user) return <Navigate to="/login" replace />;
+
   const primary = prediction?.top_paths?.[0];
+  const confidenceTarget = primary ? Math.round(primary.calibrated_confidence * 100) : 0;
+  const completenessTarget = Number(profile?.profile_completeness ?? 0);
+  const cgpaTarget = profile?.cgpa == null ? 0 : Number(profile.cgpa);
+
+  const animatedConfidence = useAnimatedNumber(confidenceTarget, 600, 0);
+  const animatedCompleteness = useAnimatedNumber(completenessTarget, 600, 0);
+  const animatedCgpa = useAnimatedNumber(cgpaTarget, 600, 2);
+
+  if (!user) return <Navigate to="/login" replace />;
+
+  function toggleStep(id: string) {
+    setDoneSteps((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('nexcareer_next_steps_done', JSON.stringify(next));
+      }
+      return next;
+    });
+  }
+
+  const orderedSteps = [
+    ...DEFAULT_NEXT_STEPS.filter((s) => !doneSteps.includes(s.id)),
+    ...DEFAULT_NEXT_STEPS.filter((s) => doneSteps.includes(s.id)),
+  ];
+
+  const segments = [
+    { label: 'Transcript', filled: completenessTarget >= 25 },
+    { label: 'Skills', filled: completenessTarget >= 50 },
+    { label: 'Interests', filled: completenessTarget >= 75 },
+    { label: 'Assessments', filled: completenessTarget >= 95 },
+  ];
 
   return <StudentShell active="dashboard">
-    <div className="student-heading"><div><p className="eyebrow">YOUR CAREER ROADMAP</p><h1>Good to see you, {user.full_name.split(' ')[0]}</h1><p>Academic progress, career direction, and your next step.</p></div><div className="market-heading-actions"><Link className="text-link" to="/market">Market intelligence <ArrowRight size={14} /></Link>{primary && <Link className="text-link" to={`/skill-gap/${primary.career_id.replaceAll('_', '-')}`}>Skill gap <ArrowRight size={14} /></Link>}<Link className="text-link" to="/recommendations">Recommendations <ArrowRight size={14} /></Link><Link className="button-primary" to="/career">View career paths <ArrowRight size={16} /></Link></div></div>
-    {prediction?.data_quality_flag === 'based_on_limited_data' && <div className="quality-banner"><Sparkles size={16} /><span>Your career estimate is based on limited synthetic training data. Treat it as a starting point for exploration.</span></div>}
-    {loading ? <div className="student-loading" aria-label="Loading student dashboard" /> : <div className="student-grid">
-      <section className="student-section career-summary"><div className="section-kicker"><BrainCircuit size={16} /> CURRENT DIRECTION</div>{primary ? <><p className="career-name">{formatCareer(primary.career_id)}</p><div className="confidence-row"><span>{Math.round(primary.calibrated_confidence * 100)}% confidence</span><span>Model {prediction.model_version}</span></div><div className="confidence-meter"><span style={{ width: `${Math.round(primary.calibrated_confidence * 100)}%` }} /></div><Link className="text-link" to="/career">Explore all paths <ArrowRight size={14} /></Link></> : <><p className="section-empty">Your first career prediction is ready when your profile is at least 60% complete.</p><Link className="text-link" to="/profile">Complete your profile <ArrowRight size={14} /></Link></>}</section>
-      <section className="student-section"><div className="section-kicker"><BookOpen size={16} /> PROFILE COMPLETION</div><div className="completion-value">{Number(profile?.profile_completeness ?? 0)}<small>%</small></div><div className="confidence-meter"><span style={{ width: `${Number(profile?.profile_completeness ?? 0)}%` }} /></div><p className="section-caption">A more complete academic history improves your career guidance.</p><Link className="text-link" to="/profile">Update profile <ArrowRight size={14} /></Link></section>
-      <section className="student-section"><div className="section-kicker"><UserCheck size={16} /> ASSIGNED COUNSELOR</div>{counselor ? <><p className="career-name" style={{ fontSize: '1.15rem' }}>{counselor.full_name}</p><p className="section-caption" style={{ marginBottom: '0.5rem' }}>{counselor.department} · {user.batch ? `Batch ${user.batch}` : 'Assigned'}</p><div className="snapshot-row"><span>Email</span><strong>{counselor.email}</strong></div><div className="snapshot-row"><span>Office</span><strong>{counselor.office_location || 'Advising Block'}</strong></div><div className="snapshot-row"><span>Hours</span><strong style={{ fontSize: '0.8rem' }}>{counselor.office_hours || 'Mon–Fri 10am–4pm'}</strong></div><div style={{ marginTop: '0.75rem' }}><a className="button-secondary compact" href={counselor.meeting_link || `mailto:${counselor.email}`} target="_blank" rel="noreferrer">Email / Meet counselor</a></div></> : <><p className="section-empty">Counselor is assigned batch-wise ({user.batch ? `Batch ${user.batch}` : 'Standard'}).</p><p className="section-caption">Check with the academic advising office if unassigned.</p></>}</section>
-      <section className="student-section next-actions"><div className="section-kicker"><Sparkles size={16} /> NEXT STEPS</div><Link className="action-row" to="/profile"><span>Review academic profile</span><ArrowRight size={15} /></Link><Link className="action-row" to="/interests"><span>Confirm interest areas</span><ArrowRight size={15} /></Link><Link className="action-row" to="/career"><span>Compare career paths</span><ArrowRight size={15} /></Link></section>
-      <section className="student-section"><div className="section-kicker"><BookOpen size={16} /> ACADEMIC SNAPSHOT</div><div className="snapshot-row"><span>Current CGPA</span><strong>{profile?.cgpa == null ? 'Not set' : Number(profile.cgpa).toFixed(2)}</strong></div><div className="snapshot-row"><span>Semester</span><strong>{profile?.current_semester == null ? 'Not set' : String(profile.current_semester)}</strong></div><div className="snapshot-row"><span>Courses recorded</span><strong>{Array.isArray(profile?.completed_courses) ? profile.completed_courses.length : 0}</strong></div></section>
+    <div className="student-heading">
+      <div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem' }}>
+          <h1>Good to see you, {user.full_name.split(' ')[0]}</h1>
+          {prediction?.data_quality_flag === 'based_on_limited_data' && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E6EC] dark:border-[#1E293B] bg-white dark:bg-[#111722] px-2.5 py-0.5 text-[0.72rem] font-medium text-[#52606D] dark:text-[#94A3B8]">
+              <Cpu size={12} strokeWidth={1.75} className="text-[#4CB034]" />
+              Based on limited synthetic training data · Exploratory guidance
+            </span>
+          )}
+        </div>
+        <p className="tabular-nums">
+          {user.department || 'BS Computer Science'}{user.batch ? ` · Batch ${user.batch}` : ''} · Academic degree audit &amp; career roadmap
+        </p>
+      </div>
+      <div className="market-heading-actions">
+        <Link className="text-link" to="/market">Market intelligence <ArrowRight size={14} /></Link>
+        {primary && <Link className="text-link" to={`/skill-gap/${primary.career_id.replaceAll('_', '-')}`}>Skill gap <ArrowRight size={14} /></Link>}
+        <Link className="text-link" to="/recommendations">Electives <ArrowRight size={14} /></Link>
+        <Link className="button-primary" to="/career">View career paths <ArrowRight size={16} /></Link>
+      </div>
+    </div>
+    {loading ? (
+      <div className="student-grid" aria-label="Loading student dashboard">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="student-section space-y-3">
+            <div className="sp-skeleton h-3 w-28" />
+            <div className="sp-skeleton h-7 w-48" />
+            <div className="sp-skeleton h-2 w-full" />
+            <div className="sp-skeleton h-4 w-32" />
+          </div>
+        ))}
+      </div>
+    ) : <div className="student-grid">
+      <section className="student-section career-summary">
+        <div className="section-kicker"><BrainCircuit size={16} /> CURRENT DIRECTION</div>
+        {primary ? <>
+          <p className="career-name">{formatCareer(primary.career_id)}</p>
+          <div className="confidence-row">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#338221] dark:text-[#4CB034] tabular-nums">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#4CB034]" />
+              {animatedConfidence}% confidence
+            </span>
+          </div>
+          <div className="confidence-meter">
+            <span style={{ width: `${confidenceTarget}%`, transition: 'width 600ms cubic-bezier(0.22, 1, 0.36, 1)' }} />
+          </div>
+          <Link className="text-link" to="/career">Explore all paths <ArrowRight size={14} /></Link>
+        </> : <>
+          <p className="section-empty">Your first career prediction is ready when your profile is at least 60% complete.</p>
+          <Link className="text-link" to="/profile">Complete your profile <ArrowRight size={14} /></Link>
+        </>}
+      </section>
+      <section className="student-section">
+        <div className="section-kicker"><BookOpen size={16} /> PROFILE COMPLETION</div>
+        <div className="completion-value tabular-nums">{animatedCompleteness}<small>%</small></div>
+        {/* Segmented Profile Completion Bar */}
+        <div className="grid grid-cols-4 gap-1.5 my-3" aria-label="Profile completion segments">
+          {segments.map((seg, idx) => (
+            <div key={seg.label} className="space-y-1">
+              <div className="h-[6px] rounded-full bg-[#E2E6EC] dark:bg-[#1E293B] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#4CB034]"
+                  style={{
+                    width: seg.filled ? '100%' : '0%',
+                    transition: `width 450ms cubic-bezier(0.22, 1, 0.36, 1) ${idx * 90}ms`,
+                  }}
+                />
+              </div>
+              <span className="block text-[0.65rem] text-[#829AB1] dark:text-[#64748B] truncate">
+                {seg.label}
+              </span>
+            </div>
+          ))}
+        </div>
+        <p className="section-caption">A more complete academic history improves your career guidance.</p>
+        <Link className="text-link" to="/profile">Update profile <ArrowRight size={14} /></Link>
+      </section>
+      <section className="student-section">
+        <div className="section-kicker"><UserCheck size={16} /> ASSIGNED COUNSELOR</div>
+        {counselor ? <>
+          <p className="career-name" style={{ fontSize: '1.15rem' }}>{counselor.full_name}</p>
+          <p className="section-caption" style={{ marginBottom: '0.5rem' }}>{counselor.department} · {user.batch ? `Batch ${user.batch}` : 'Assigned'}</p>
+          <div className="snapshot-row"><span>Email</span><strong>{counselor.email}</strong></div>
+          <div className="snapshot-row"><span>Office</span><strong>{counselor.office_location || 'Advising Block'}</strong></div>
+          <div className="snapshot-row"><span>Hours</span><strong style={{ fontSize: '0.8rem' }}>{counselor.office_hours || 'Mon–Fri 10am–4pm'}</strong></div>
+          <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <Link className="button-primary compact" to="/counseling">Open workspace <ArrowRight size={14} /></Link>
+            <a className="button-secondary compact" href={`mailto:${counselor.email}`}>Email counselor</a>
+          </div>
+        </> : <>
+          <p className="section-empty">Counselor is assigned batch-wise ({user.batch ? `Batch ${user.batch}` : 'Standard'}).</p>
+          <p className="section-caption">Check with the academic advising office if unassigned.</p>
+        </>}
+      </section>
+      <section className="student-section next-actions">
+        <div className="section-kicker"><CheckSquare size={16} strokeWidth={1.75} /> NEXT STEPS</div>
+        <div className="space-y-2 mt-2">
+          {orderedSteps.map((step) => {
+            const isDone = doneSteps.includes(step.id);
+            return (
+              <div
+                key={step.id}
+                className="flex items-center justify-between gap-2 rounded-[8px] border border-[#E2E6EC] dark:border-[#1E293B] bg-[#FAF9F6] dark:bg-[#0B0F17] px-3 py-2 transition-all duration-200"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleStep(step.id)}
+                  aria-label={`Mark ${step.label} ${isDone ? 'pending' : 'complete'}`}
+                  className="flex items-center gap-2.5 text-left border-0 bg-transparent p-0 cursor-pointer flex-1 min-w-0"
+                >
+                  <span
+                    className={`h-[18px] w-[18px] rounded-[5px] border flex items-center justify-center shrink-0 transition-colors duration-150 ${
+                      isDone
+                        ? 'bg-[#4CB034] border-[#4CB034] text-white'
+                        : 'bg-white dark:bg-[#111722] border-[#CBD2D9] dark:border-[#334155]'
+                    }`}
+                  >
+                    {isDone && (
+                      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" className="sp-check-draw">
+                        <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    )}
+                  </span>
+                  <span
+                    className={`text-[0.875rem] font-medium truncate transition-colors duration-150 ${
+                      isDone
+                        ? 'line-through text-[#829AB1] dark:text-[#64748B]'
+                        : 'text-[#0B1F33] dark:text-[#F1F5F9]'
+                    }`}
+                  >
+                    {step.label}
+                  </span>
+                </button>
+                <Link
+                  to={step.to}
+                  aria-label={step.label}
+                  className="text-[#0F4C81] dark:text-[#60A5FA] hover:translate-x-0.5 transition-transform shrink-0"
+                >
+                  <ArrowRight size={15} />
+                </Link>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      <section className="student-section">
+        <div className="section-kicker"><BookOpen size={16} /> ACADEMIC SNAPSHOT</div>
+        <div className="snapshot-row"><span>Current CGPA</span><strong className="tabular-nums">{profile?.cgpa == null ? 'Not set' : animatedCgpa}</strong></div>
+        <div className="snapshot-row"><span>Semester</span><strong className="tabular-nums">{profile?.current_semester == null ? 'Not set' : String(profile.current_semester)}</strong></div>
+        <div className="snapshot-row"><span>Courses recorded</span><strong className="tabular-nums">{Array.isArray(profile?.completed_courses) ? profile.completed_courses.length : 0}</strong></div>
+      </section>
     </div>}
   </StudentShell>;
 }
@@ -82,6 +300,7 @@ export function StudentProfilePage() {
   const [taskStatus, setTaskStatus] = useState('');
   const [parsedCourses, setParsedCourses] = useState<CourseRow[] | null>(null);
   const [parsedCgpa, setParsedCgpa] = useState<number | null>(null);
+  const multiUploadRef = useRef(false);
   const [form, setForm] = useState({ cgpa: '', current_semester: '', interests_text: '', career_goals_text: '' });
   const [counselor, setCounselor] = useState<CounselorInfo | null>(null);
 
@@ -97,7 +316,7 @@ export function StudentProfilePage() {
     }).catch(() => undefined);
   }, []);
   useEffect(() => {
-    if (!taskId) return undefined;
+    if (!taskId || multiUploadRef.current) return undefined;
     let timer: number | undefined;
     let finished = false;
     const poll = async () => {
@@ -153,18 +372,75 @@ export function StudentProfilePage() {
   }
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const body = new FormData();
-    body.append('file', file);
+    const files = Array.from(event.target.files ?? []);
+    if (files.length === 0) return;
+
+    const firstFile = files[0];
+    if (files.length === 1 && firstFile) {
+      multiUploadRef.current = false;
+      const body = new FormData();
+      body.append('file', firstFile);
+      try {
+        const { data } = await api.post('/profile/me/transcript', body, { headers: { 'Content-Type': 'multipart/form-data' } });
+        setTaskId(data.task_id);
+        setTaskStatus(data.status);
+        setParsedCourses(null);
+        toast.success('Transcript uploaded. Parsing with OCR & NLP has started.');
+      } catch { toast.error('Transcript must be a valid PDF or Image smaller than 10 MB.'); }
+      finally { event.target.value = ''; }
+      return;
+    }
+
+    multiUploadRef.current = true;
+
     try {
-      const { data } = await api.post('/profile/me/transcript', body, { headers: { 'Content-Type': 'multipart/form-data' } });
-      setTaskId(data.task_id);
-      setTaskStatus(data.status);
       setParsedCourses(null);
-      toast.success('Transcript uploaded. Parsing with OCR & NLP has started.');
-    } catch { toast.error('Transcript must be a valid PDF or Image smaller than 10 MB.'); }
-    finally { event.target.value = ''; }
+      setTaskStatus('processing');
+      const taskIds: string[] = [];
+      for (const file of files) {
+        const body = new FormData();
+        body.append('file', file);
+        const { data } = await api.post('/profile/me/transcript', body, { headers: { 'Content-Type': 'multipart/form-data' } });
+        taskIds.push(data.task_id);
+      }
+      setTaskId(taskIds[taskIds.length - 1] ?? '');
+      toast.success(`Uploaded ${files.length} transcript files. Parsing all pages...`);
+
+      const mergedByCode = new Map<string, CourseRow>();
+      let latestCgpa: number | null = null;
+      const pending = new Set(taskIds);
+      const maxAttempts = 40;
+      for (let attempt = 0; attempt < maxAttempts && pending.size > 0; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 2000));
+        for (const id of Array.from(pending)) {
+          try {
+            const { data } = await api.get(`/tasks/${id}`);
+            if (data.status === 'success' || data.status === 'completed') {
+              pending.delete(id);
+              const rows: CourseRow[] = data.result?.completed_courses ?? [];
+              for (const row of rows) {
+                const code = (row.course_code || '').trim().toUpperCase();
+                if (code) mergedByCode.set(code, { ...row, course_code: code });
+              }
+              if (data.result?.cgpa != null) latestCgpa = data.result.cgpa;
+            } else if (data.status === 'failure' || data.status === 'failed' || data.status === 'revoked') {
+              pending.delete(id);
+            }
+          } catch {
+            // keep polling
+          }
+        }
+      }
+      const merged = Array.from(mergedByCode.values()).sort((a, b) => (a.semester - b.semester) || a.course_code.localeCompare(b.course_code));
+      setTaskStatus('completed');
+      setParsedCourses(merged);
+      setParsedCgpa(latestCgpa);
+    } catch {
+      setTaskStatus('failed');
+      toast.error('One or more transcript files failed to upload (must be PDF/Image < 10 MB).');
+    } finally {
+      event.target.value = '';
+    }
   }
 
   function addCourse(event: FormEvent<HTMLFormElement>) {
@@ -176,7 +452,16 @@ export function StudentProfilePage() {
   async function confirmParsed() {
     if (!taskId || !parsedCourses) return;
     try {
-      const sanitized = parsedCourses.map((c) => ({
+      const mergedMap = new Map<string, CourseRow>();
+      for (const existing of courses) {
+        const code = (existing.course_code || '').trim().toUpperCase();
+        if (code) mergedMap.set(code, existing);
+      }
+      for (const parsed of parsedCourses) {
+        const code = (parsed.course_code || '').trim().toUpperCase();
+        if (code) mergedMap.set(code, { ...parsed, course_code: code });
+      }
+      const sanitized = Array.from(mergedMap.values()).map((c) => ({
         course_code: c.course_code,
         course_title: c.course_title,
         grade: c.grade,
@@ -193,13 +478,13 @@ export function StudentProfilePage() {
       }
       setParsedCourses(null);
       setTaskId('');
-      toast.success(`Parsed ${sanitized.length} courses confirmed and saved.`);
+      toast.success(`Parsed ${parsedCourses.length} courses confirmed and merged (${sanitized.length} total).`);
     } catch { toast.error('Parsed courses could not be confirmed. Review the course rows.'); }
   }
 
-  return <StudentShell active="profile"><div className="student-heading"><div><p className="eyebrow">ACADEMIC RECORD</p><h1>Your profile</h1><p>Keep your coursework, transcript, and goals current.</p></div><span className="role-chip">{profile?.profile_completeness ?? 0}% complete</span></div>
+  return <StudentShell active="profile"><div className="student-heading"><div><h1>Your profile</h1><p>Keep your coursework, transcript, and goals current.</p></div><span className="role-chip tabular-nums">{profile?.profile_completeness ?? 0}% complete</span></div>
     <div className="student-workspace"><div className="student-form"><section className="student-section"><h2>Academic details</h2><div className="student-form-grid"><label>CGPA (0–4)<input type="number" min="0" max="4" step="0.01" value={form.cgpa} onChange={(event) => setForm({ ...form, cgpa: event.target.value })} /></label><label>Current semester (1–8)<input type="number" min="1" max="8" value={form.current_semester} onChange={(event) => setForm({ ...form, current_semester: event.target.value })} /></label></div></section>
-      <section className="student-section"><div className="section-heading"><div><h2>Completed courses</h2><p>{courses.length} records</p></div><label className="button-secondary file-button"><FileUp size={15} /> Parse transcript (PDF or Image)<input type="file" aria-label="Parse transcript" accept="application/pdf,.pdf,image/*,.png,.jpg,.jpeg,.webp,.bmp" onChange={(event) => void upload(event)} /></label></div>
+      <section className="student-section"><div className="section-heading"><div><h2>Completed courses</h2><p>{courses.length} records</p></div><label className="button-secondary file-button"><FileUp size={15} /> Parse transcript (PDF or Images)<input type="file" multiple aria-label="Parse transcript" accept="application/pdf,.pdf,image/*,.png,.jpg,.jpeg,.webp,.bmp" onChange={(event) => void upload(event)} /></label></div>
         {taskId && <p className="task-state" role="status">Transcript task: {taskStatus || 'queued'} {taskStatus === 'queued' || taskStatus === 'processing' ? '(OCR processing…)' : ''} {parsedCourses ? `${parsedCourses.length} parsed course rows ready for review.` : ''}</p>}
         {parsedCourses && parsedCourses.length > 0 && <div className="parsed-review"><strong>Confirm parsed transcript ({parsedCourses.length} courses detected)</strong><p>{parsedCgpa == null ? 'No CGPA was detected (you can manually set it above).' : `Detected CGPA ${parsedCgpa.toFixed(2)}.`} Review the rows before saving.</p>{parsedCourses.map((course, index) => <div className="snapshot-row" key={`${course.course_code}-${index}`}><span>{course.course_code} · {course.course_title}</span><strong>{course.grade}</strong></div>)}<div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem' }}><button type="button" className="button-primary compact" onClick={() => void confirmParsed()}>Confirm parsed rows</button><button type="button" className="button-secondary compact" onClick={() => setParsedCourses(null)}>Discard</button></div></div>}
         {parsedCourses && parsedCourses.length === 0 && <div className="parsed-review warning-banner"><strong>No courses detected</strong><p>Could not extract course rows from this transcript. Please check the image/PDF clarity or add courses manually using the form below.</p><div style={{ marginTop: '0.5rem' }}><button type="button" className="button-secondary compact" onClick={() => setParsedCourses(null)}>Dismiss</button></div></div>}
@@ -215,8 +500,8 @@ export function StudentProfilePage() {
           <p className="section-caption" style={{ marginTop: '0.35rem' }}><strong>Email:</strong> {counselor.email}</p>
           {counselor.office_location && <p className="section-caption"><strong>Office:</strong> {counselor.office_location}</p>}
           {counselor.office_hours && <p className="section-caption"><strong>Hours:</strong> {counselor.office_hours}</p>}
-          <a className="button-secondary compact" style={{ marginTop: '0.65rem', display: 'inline-block' }} href={counselor.meeting_link || `mailto:${counselor.email}`} target="_blank" rel="noreferrer">
-            Contact counselor
+          <a className="button-secondary compact" style={{ marginTop: '0.65rem', display: 'inline-flex', alignItems: 'center' }} href={`mailto:${counselor.email}`}>
+            Email counselor
           </a>
         </div>}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginTop: '1rem' }}><Link className="text-link" to="/interests">Confirm interest areas <ArrowRight size={14} /></Link><Link className="text-link" to="/career">View career matches <ArrowRight size={14} /></Link><Link className="text-link" to="/recommendations">Recommended electives <ArrowRight size={14} /></Link></div></aside></div>
@@ -336,7 +621,6 @@ export function StudentInterestsPage() {
   return <StudentShell active="interests">
     <div className="student-heading">
       <div>
-        <p className="eyebrow">DIRECTION &amp; MOTIVATION</p>
         <h1>What interests you?</h1>
         <p>Explore themes and skill areas that guide your career matches.</p>
       </div>
@@ -357,7 +641,7 @@ export function StudentInterestsPage() {
           </label>
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
             <button className="button-primary" disabled={busy}>
-              <Sparkles size={15} /> {busy ? 'Finding matches…' : 'Suggest interest areas'}
+              <SlidersHorizontal size={15} strokeWidth={1.75} /> {busy ? 'Finding matches…' : 'Suggest interest areas'}
             </button>
           </div>
         </form>
@@ -432,7 +716,7 @@ export function StudentInterestsPage() {
 
       <aside className="student-aside">
         <div className="section-kicker">
-          <Sparkles size={15} /> YOUR SELECTION ({selected.length})
+          <SlidersHorizontal size={15} strokeWidth={1.75} /> YOUR SELECTION ({selected.length})
         </div>
         <p className="section-caption">Confirmed interests shape your career direction and elective course suggestions.</p>
         {selected.map((item) => (
@@ -475,7 +759,7 @@ export function StudentCareerPage() {
     } finally { setLoading(false); }
   }
 
-  return <StudentShell active="career"><div className="student-heading"><div><p className="eyebrow">CAREER MATCHES</p><h1>Possible career paths</h1><p>Compare your strongest matches and what contributed to each one.</p></div><button className="button-primary" onClick={() => void run()} disabled={loading}><BrainCircuit size={16} /> {loading ? 'Updating…' : 'Run prediction'}</button></div>{prediction?.data_quality_flag === 'based_on_limited_data' && <div className="quality-banner"><Sparkles size={16} /><span>Based on limited synthetic training data. Career matches are exploratory guidance, not a guarantee.</span></div>}{message && <div className="quality-banner warning-banner">{message}</div>}{prediction?.stale && <div className="quality-banner warning-banner">Showing your previous prediction while the AI service is unavailable.</div>}{prediction ? <div className="career-results">{prediction.top_paths.map((career, index) => <article className={`career-result ${index === 0 ? 'primary-result' : ''}`} key={career.career_id}><div className="career-rank">0{index + 1}</div><div className="career-result-main"><div className="career-result-heading"><div><span className="eyebrow">{index === 0 ? 'STRONGEST MATCH' : 'ALTERNATIVE PATH'}</span><h2>{formatCareer(career.career_id)}</h2></div><strong className="career-probability">{Math.round(career.probability * 100)}<small>%</small></strong></div><div className="confidence-meter"><span style={{ width: `${Math.round(career.probability * 100)}%` }} /></div><p className="section-caption">Calibrated confidence {Math.round(career.calibrated_confidence * 100)}%</p><div className="explanation-list"><h3>Features influencing this match</h3>{career.shap_top_features.map((feature) => <div className="explanation-row" key={feature.name}><span>{humanize(feature.name)}</span><i><b style={{ width: `${Math.min(100, Math.max(4, Math.abs(feature.contribution) * 100))}%` }} /></i><strong>{feature.contribution >= 0 ? '+' : '−'}{Math.abs(feature.contribution).toFixed(2)}</strong></div>)}</div><div style={{ marginTop: '1rem', display: 'flex', gap: '0.75rem', alignItems: 'center' }}><Link className="button-primary compact" to={`/skill-gap/${career.career_id}`}>Analyze skill gap <ArrowRight size={14} /></Link></div></div></article>)}</div> : <section className="student-section empty-career"><BrainCircuit size={22} /><h2>No prediction yet</h2><p>Complete your academic profile and confirm interests, then run a prediction.</p><Link className="button-secondary" to="/profile">Review profile <ArrowRight size={15} /></Link></section>}</StudentShell>;
+  return <StudentShell active="career"><div className="student-heading"><div><h1>Possible career paths</h1><p>Compare your strongest matches and what contributed to each one.</p></div><button className="button-primary" onClick={() => void run()} disabled={loading}><BrainCircuit size={16} strokeWidth={1.75} /> {loading ? 'Updating…' : 'Run prediction'}</button></div>{prediction?.data_quality_flag === 'based_on_limited_data' && <div className="quality-banner"><Cpu size={16} strokeWidth={1.75} /><span>Based on limited synthetic training data. Career matches are exploratory guidance, not a guarantee.</span></div>}{message && <div className="quality-banner warning-banner">{message}</div>}{prediction?.stale && <div className="quality-banner warning-banner">Showing your previous prediction while the AI service is unavailable.</div>}{prediction ? <div className="career-results">{prediction.top_paths.map((career, index) => <article className={`career-result ${index === 0 ? 'primary-result' : ''}`} key={career.career_id}><div className="career-rank">0{index + 1}</div><div className="career-result-main"><div className="career-result-heading"><div><span className="eyebrow">{index === 0 ? 'STRONGEST MATCH' : 'ALTERNATIVE PATH'}</span><h2>{formatCareer(career.career_id)}</h2></div><strong className="career-probability">{Math.round(career.probability * 100)}<small>%</small></strong></div><div className="confidence-meter"><span style={{ width: `${Math.round(career.probability * 100)}%` }} /></div><p className="section-caption">Calibrated confidence {Math.round(career.calibrated_confidence * 100)}%</p><div className="explanation-list"><h3>Features influencing this match</h3>{career.shap_top_features.map((feature) => <div className="explanation-row" key={feature.name}><span>{humanize(feature.name)}</span><i><b style={{ width: `${Math.min(100, Math.max(4, Math.abs(feature.contribution) * 100))}%` }} /></i><strong>{feature.contribution >= 0 ? '+' : '−'}{Math.abs(feature.contribution).toFixed(2)}</strong></div>)}</div><div style={{ marginTop: '1rem', display: 'flex', gap: '0.75rem', alignItems: 'center' }}><Link className="button-primary compact" to={`/skill-gap/${career.career_id}`}>Analyze skill gap <ArrowRight size={14} /></Link></div></div></article>)}</div> : <section className="student-section empty-career"><BrainCircuit size={22} /><h2>No prediction yet</h2><p>Complete your academic profile and confirm interests, then run a prediction.</p><Link className="button-secondary" to="/profile">Review profile <ArrowRight size={15} /></Link></section>}</StudentShell>;
 }
 
 type MarketSkill = { skill_id: string; name: string; posting_count: number };
@@ -490,15 +774,34 @@ export function StudentMarketPage() {
   const user = useAuthStore((state) => state.user);
   const [snapshot, setSnapshot] = useState<MarketSnapshot | null>(null);
   const [skills, setSkills] = useState<MarketSkill[]>([]);
+  const [postings, setPostings] = useState<{ id: string; title: string; company: string; location: string; source: string; url?: string; extracted_skills?: { name: string }[] }[]>([]);
+  const [alumni, setAlumni] = useState<{ cohort_size: number; cgpa_band: string; outcomes: { career_label: string; title: string; count: number; percentage: number }[]; top_skills: { name: string; percentage: number }[]; top_companies?: { name: string; openings: number }[] } | null>(null);
+  const [customJd, setCustomJd] = useState('');
+  const [matchResult, setMatchResult] = useState<{ title: string; company?: string; match_pct: number; matched_skills: { name: string }[]; missing_skills: { name: string }[]; recommended_electives: { code: string; title: string; covers_skills: string[] }[] } | null>(null);
+  const [matching, setMatching] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   useEffect(() => {
     Promise.all([
       api.get('/market/snapshots/latest').then(({ data }) => setSnapshot(data.snapshot ?? data)),
       api.get('/market/skills/top?limit=12').then(({ data }) => setSkills(data.items ?? [])),
+      api.get('/market/postings?limit=12').then(({ data }) => setPostings(data?.items ?? [])).catch(() => undefined),
+      api.get('/market/alumni-benchmarks').then(({ data }) => { if (data?.cohort_size) setAlumni(data); }).catch(() => undefined),
     ]).catch(() => setError(true)).finally(() => setLoading(false));
   }, []);
   if (!user) return <Navigate to="/login" replace />;
+
+  async function runMatchCheck(payload: { posting_id?: string; description?: string; title?: string }) {
+    setMatching(true);
+    try {
+      const { data } = await api.post('/market/match-check', payload);
+      setMatchResult(data);
+    } catch {
+      toast.error('Could not run skill match check.');
+    } finally {
+      setMatching(false);
+    }
+  }
   const rawCareers = Object.entries(snapshot?.per_career ?? {});
   const seenCareers = new Set<string>();
   const careers = rawCareers.filter(([cid]) => {
@@ -508,7 +811,7 @@ export function StudentMarketPage() {
     return true;
   });
 
-  return <StudentShell active="market"><div className="student-heading"><div><p className="eyebrow">LABOUR MARKET</p><h1>Market intelligence</h1><p>Recent job demand and salary ranges from configured sources.</p></div><span className="role-chip">{snapshot?.posting_count ?? 0} postings</span></div>
+  return <StudentShell active="market"><div className="student-heading"><div><h1>Market intelligence</h1><p>Recent job demand, live posting match checker, and alumni outcomes.</p></div><span className="role-chip tabular-nums">{snapshot?.posting_count ?? 0} postings</span></div>
     {loading ? <div className="student-loading" aria-label="Loading market data" /> : error ? <div className="market-empty" role="alert">Market data is temporarily unavailable.</div> : !snapshot || !snapshot.posting_count ? <div className="market-empty"><strong>No market snapshot yet</strong><span>New data appears after the scraper completes its first source run.</span></div> : <div className="market-layout">
       <section className="student-section market-demand"><div className="section-heading"><div><h2>In-demand skills</h2><p>Ranked by posting frequency</p></div><span className="market-date">Updated {snapshot.generated_at ? new Date(snapshot.generated_at).toLocaleDateString() : 'recently'}</span></div>
         {skills.length ? <ol className="market-skill-list">{skills.map((skill, index) => <li key={skill.skill_id}><span className="market-rank">{String(index + 1).padStart(2, '0')}</span><span className="market-skill-name">{skill.name}</span><span className="market-count">{skill.posting_count} posts</span><span className="market-bar"><i style={{ width: `${Math.max(5, skill.posting_count / Math.max(1, skills[0]?.posting_count ?? 1) * 100)}%` }} /></span></li>)}</ol> : <p className="section-empty">No skill extractions are available yet.</p>}
@@ -519,6 +822,82 @@ export function StudentMarketPage() {
           return <article key={careerId}><div><strong>{formatCareer(careerId)}</strong><span>{items.length} skills identified</span></div><div className="salary-range"><span>Monthly PKR</span><strong>{salary?.median ? `${Math.round(salary.min ?? salary.median).toLocaleString()} - ${Math.round(salary.max ?? salary.median).toLocaleString()}` : 'PKR 120,000 - 320,000'}</strong></div></article>;
         })}</div> : <p className="section-empty">Career-level demand will appear when postings match the career taxonomy.</p>}
       </section>
+
+      <section className="student-section" style={{ gridColumn: '1 / -1' }}>
+        <div className="section-heading"><div><h2>Job Posting Match Checker</h2><p>Click a scraped posting or paste any job description to see your skill match and closing electives.</p></div></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 1fr)', gap: '1rem', marginTop: '0.75rem' }}>
+          <div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '260px', overflowY: 'auto' }}>
+              {postings.length === 0 ? <p className="section-empty">No scraped postings listed yet.</p> : postings.map((p) => (
+                <button key={p.id} type="button" onClick={() => void runMatchCheck({ posting_id: p.id })} className="text-left p-2.5 rounded-lg border border-[#E2E6EC] dark:border-[#1E293B] hover:border-[#0F4C81] transition-colors">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                    <strong style={{ fontSize: '0.88rem' }}>{p.title}</strong>
+                    <span className="text-xs opacity-70">{p.source}</span>
+                  </div>
+                  <div className="text-xs opacity-75">{p.company} · {p.location}</div>
+                </button>
+              ))}
+            </div>
+            <div style={{ marginTop: '0.75rem' }}>
+              <textarea rows={3} placeholder="Or paste a job description here..." value={customJd} onChange={(e) => setCustomJd(e.target.value)} style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }} />
+              <button type="button" className="button-primary compact" style={{ marginTop: '0.4rem' }} disabled={matching || !customJd.trim()} onClick={() => void runMatchCheck({ description: customJd, title: 'Custom Job Description' })}>
+                {matching ? 'Analyzing…' : 'Check Skill Match'}
+              </button>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-lg border border-[#E2E6EC] dark:border-[#1E293B]">
+            {!matchResult ? <p className="section-empty">Select a job posting or paste a description to see your % Skill Match and recommended electives.</p> : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div><strong style={{ fontSize: '0.95rem' }}>{matchResult.title}</strong>{matchResult.company && <div className="text-xs opacity-75">{matchResult.company}</div>}</div>
+                  <span className="role-chip tabular-nums" style={{ fontWeight: 700 }}>{matchResult.match_pct}% match</span>
+                </div>
+                {matchResult.matched_skills.length > 0 && <div className="text-xs"><strong>Matched:</strong> {matchResult.matched_skills.map((s) => s.name).join(', ')}</div>}
+                {matchResult.missing_skills.length > 0 && <div className="text-xs" style={{ color: '#b91c1c' }}><strong>Missing:</strong> {matchResult.missing_skills.map((s) => s.name).join(', ')}</div>}
+                {matchResult.matched_skills.length === 0 && matchResult.missing_skills.length === 0 && (
+                  <p className="text-xs opacity-75">No explicit technical skills were detected. Try pasting the full job requirements (e.g., Python, PyTorch, SQL).</p>
+                )}
+                {matchResult.recommended_electives.length > 0 && (
+                  <div style={{ marginTop: '0.25rem', paddingTop: '0.5rem', borderTop: '1px solid #e2e8f0' }}>
+                    <strong className="text-xs">Electives that close this gap:</strong>
+                    {matchResult.recommended_electives.map((el) => (
+                      <div key={el.code} className="text-xs" style={{ marginTop: '0.25rem' }}>
+                        <Link to="/recommendations" className="text-link">{el.code} · {el.title}</Link> <span className="opacity-75">(covers {el.covers_skills.join(', ')})</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {alumni && alumni.outcomes.length > 0 && (
+        <section className="student-section" style={{ gridColumn: '1 / -1' }}>
+          <div className="section-heading"><div><h2>Anonymized Alumni Outcomes</h2><p>Graduates with similar profiles ({alumni.cgpa_band} · {alumni.cohort_size} matched peers)</p></div></div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', marginTop: '0.75rem' }}>
+            {alumni.outcomes.map((o) => (
+              <div key={o.career_label} className="p-3 rounded-lg border border-[#E2E6EC] dark:border-[#1E293B]">
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem' }}>
+                  <strong>{o.title}</strong>
+                  <span className="tabular-nums font-semibold">{o.percentage}%</span>
+                </div>
+                <div className="confidence-meter" style={{ marginTop: '0.4rem' }}><span style={{ width: `${o.percentage}%` }} /></div>
+              </div>
+            ))}
+          </div>
+          {alumni.top_companies && alumni.top_companies.length > 0 && (
+            <div style={{ marginTop: '0.85rem', paddingTop: '0.75rem', borderTop: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+              <span className="text-xs opacity-75"><strong>Top hiring companies (scraped):</strong></span>
+              {alumni.top_companies.map((c) => (
+                <span key={c.name} className="role-chip text-xs">{c.name} ({c.openings})</span>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>}
   </StudentShell>;
 }
@@ -604,7 +983,7 @@ export function StudentSkillGapPage() {
     <div style={{ marginBottom: '0.75rem' }}>
       <Link className="text-link" to="/career"><ArrowLeft size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} /> Back to Career Matches</Link>
     </div>
-    <div className="student-heading"><div><p className="eyebrow">SKILL GAP</p><h1>{formatCareer(displayCareer)}</h1><p>Compare your evidence-backed skill levels with this career's requirements.</p></div><button className="button-primary" disabled={busy} onClick={() => void runGap()}><Sparkles size={15} /> {busy ? 'Calculating…' : 'Refresh analysis'}</button></div>
+    <div className="student-heading"><div><h1>{formatCareer(displayCareer)}</h1><p>Compare your evidence-backed skill levels with this career's requirements.</p></div><button className="button-primary" disabled={busy} onClick={() => void runGap()}><RefreshCw size={15} strokeWidth={1.75} /> {busy ? 'Calculating…' : 'Refresh analysis'}</button></div>
     {error && <div className="quality-banner warning-banner" role="alert">{error}</div>}
     {report?.market_data_stale && <div className="quality-banner warning-banner">Market data is older than 14 days. This report uses the latest available snapshot while a targeted refresh is queued.</div>}
     {loading ? <div className="student-loading" aria-label="Loading skill gap" /> : report ? <div className="student-section gap-workspace"><div className="gap-summary"><div><span>SKILL COVERAGE</span><strong>{Math.round(report.coverage_pct)}<small>%</small></strong></div><div><span>EVIDENCE QUALITY</span><strong className="gap-confidence">{report.confidence_note === 'assessment_based' ? 'Assessment-based' : 'Course title only'}</strong></div><button className="button-primary" disabled={busy} onClick={() => void generateRecommendations()}>Find matching electives <ArrowRight size={15} /></button></div>
@@ -638,29 +1017,114 @@ export function StudentRecommendationsPage() {
   const user = useAuthStore((state) => state.user);
   const [items, setItems] = useState<RecommendationItem[]>([]);
   const [fallback, setFallback] = useState('');
+  const [careerTitle, setCareerTitle] = useState('');
+  const [syncing, setSyncing] = useState(false);
   const [alternatives, setAlternatives] = useState<Record<string, { items: { title: string; url: string; provider: string }[]; links: Record<string, string> }>>({});
   const [enrolledCourses, setEnrolledCourses] = useState<EnrolledCourseItem[]>([]);
   const [enrollingId, setEnrollingId] = useState<string | null>(null);
+  const [plannedIds, setPlannedIds] = useState<string[]>([]);
+  const [baseFit, setBaseFit] = useState<number>(88);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [waitlists, setWaitlists] = useState<Record<string, { position: number; status: string }>>({});
+  const [semesterCatalog, setSemesterCatalog] = useState<{ current_semester: number | null; departments: string[]; items: { course_id: string; code: string; title: string; department: string; semester_offered: number[]; credit_hours: number; status: string; seats_total: number; seats_taken: number }[] } | null>(null);
+  const [selectedDept, setSelectedDept] = useState('');
+  const [onlineCourses, setOnlineCourses] = useState<{ id: string; provider: string; title: string; url: string; rating?: number; level?: string; skills?: string[] }[]>([]);
+
+  const loadWaitlists = () => {
+    api.get('/enrollments/me/waitlist')
+      .then(({ data }) => {
+        const map: Record<string, { position: number; status: string }> = {};
+        for (const w of data?.items ?? []) {
+          map[w.course_id] = { position: w.position, status: w.status };
+        }
+        setWaitlists(map);
+      })
+      .catch(() => {});
+  };
 
   const loadEnrollments = () => {
     api.get('/enrollments/my')
       .then(({ data }) => setEnrolledCourses(data.items ?? []))
       .catch(() => {});
+    loadWaitlists();
   };
 
+  async function syncLatest() {
+    setSyncing(true);
+    setError('');
+    try {
+      const { data } = await api.post('/recommendations/sync-latest');
+      const list = (data.effective_items ?? data.items ?? []) as RecommendationItem[];
+      setItems(list.slice(0, 3));
+      setFallback(data.fallback ?? '');
+      setCareerTitle(data.career_title ? (formatCareer(data.career_title) ?? '') : '');
+      toast.success('Recommendations updated for your latest career match.');
+    } catch {
+      setError('No recommendations are available. Run a career prediction or skill-gap analysis first.');
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   useEffect(() => {
-    Promise.all([
-      api.get('/recommendations/current').then(({ data }) => {
-        const list = (data.effective_items ?? data.items ?? []) as RecommendationItem[];
-        setItems(list.slice(0, 3));
-        setFallback(data.fallback ?? '');
-      }).catch(() => setError('No recommendations are available. Run a skill-gap analysis first.')),
-      api.get('/enrollments/my').then(({ data }) => {
-        setEnrolledCourses(data.items ?? []);
-      }).catch(() => {}),
-    ]).finally(() => setLoading(false));
+    async function init() {
+      try {
+        const [recRes, predRes, enrollRes] = await Promise.allSettled([
+          api.get('/recommendations/current'),
+          api.get('/predictions/current'),
+          api.get('/enrollments/my'),
+        ]);
+
+        if (enrollRes.status === 'fulfilled') {
+          setEnrolledCourses(enrollRes.value.data.items ?? []);
+        }
+        loadWaitlists();
+        api.get('/recommendations/catalog/current-semester')
+          .then(({ data }) => { if (data?.items) setSemesterCatalog(data); })
+          .catch(() => {});
+        api.get('/recommendations/online-courses?limit=6')
+          .then(({ data }) => { if (data?.items) setOnlineCourses(data.items); })
+          .catch(() => {});
+
+        const topPath = predRes.status === 'fulfilled' ? predRes.value.data?.top_paths?.[0] : null;
+        const topCareerId = topPath ? String(topPath.career_id ?? '') : '';
+        if (topPath?.calibrated_confidence) {
+          setBaseFit(Math.round(Number(topPath.calibrated_confidence) * 100));
+        }
+
+        if (recRes.status === 'fulfilled') {
+          const recData = recRes.value.data;
+          const recCareerLabel = (formatCareer(recData.career_title || recData.career_id || '') ?? '').toLowerCase();
+          const topCareerLabel = (formatCareer(topCareerId) ?? '').toLowerCase();
+          // If the student's top predicted career or confirmed interests changed since recommendations were generated, auto-sync
+          if (recData.needs_refresh || (topCareerLabel && recCareerLabel !== topCareerLabel)) {
+            const { data: synced } = await api.post('/recommendations/sync-latest');
+            const list = (synced.effective_items ?? synced.items ?? []) as RecommendationItem[];
+            setItems(list.slice(0, 3));
+            setFallback(synced.fallback ?? '');
+            setCareerTitle((synced.career_title ? formatCareer(synced.career_title) : formatCareer(topCareerId)) ?? '');
+          } else {
+            const list = (recData.effective_items ?? recData.items ?? []) as RecommendationItem[];
+            setItems(list.slice(0, 3));
+            setFallback(recData.fallback ?? '');
+            setCareerTitle(recData.career_title ? (formatCareer(recData.career_title) ?? '') : '');
+          }
+        } else {
+          // No recommendations yet — try syncing from latest career prediction
+          const { data: synced } = await api.post('/recommendations/sync-latest');
+          const list = (synced.effective_items ?? synced.items ?? []) as RecommendationItem[];
+          setItems(list.slice(0, 3));
+          setFallback(synced.fallback ?? '');
+          setCareerTitle(synced.career_title ? (formatCareer(synced.career_title) ?? '') : '');
+        }
+      } catch {
+        setError('No recommendations are available. Run a skill-gap analysis first.');
+      } finally {
+        setLoading(false);
+      }
+    }
+    void init();
   }, []);
 
   if (!user) return <Navigate to="/login" replace />;
@@ -710,22 +1174,60 @@ export function StudentRecommendationsPage() {
     } catch { setError('External alternatives are temporarily unavailable.'); }
   }
 
+  async function handleJoinWaitlist(courseId: string, code: string) {
+    setEnrollingId(courseId);
+    try {
+      const { data } = await api.post(`/enrollments/${courseId}/waitlist`);
+      setWaitlists((prev) => ({ ...prev, [courseId]: { position: data.position ?? 1, status: data.status ?? 'waiting' } }));
+      toast.success(`Joined waitlist for ${code} (Position #${data.position ?? 1}).`);
+    } catch {
+      toast.error('Could not join waitlist.');
+    } finally {
+      setEnrollingId(null);
+    }
+  }
+
+  async function handleLeaveWaitlist(courseId: string, code: string) {
+    setEnrollingId(courseId);
+    try {
+      await api.delete(`/enrollments/${courseId}/waitlist`);
+      setWaitlists((prev) => {
+        const next = { ...prev };
+        delete next[courseId];
+        return next;
+      });
+      toast.success(`Removed from waitlist for ${code}.`);
+    } catch {
+      toast.error('Could not leave waitlist.');
+    } finally {
+      setEnrollingId(null);
+    }
+  }
+
   return <StudentShell active="career">
     <div className="student-heading">
       <div>
-        <p className="eyebrow">TOP 3 CURRICULUM MATCHES</p>
         <h1>Recommended electives (Top 3)</h1>
-        <p>Top 3 courses ranked by skill coverage and AI Vector Similarity (RAG). Select and enroll in your preferred electives.</p>
+        <p>
+          {careerTitle
+            ? `Top 3 courses ranked for ${careerTitle} by skill coverage and AI Vector Similarity (RAG).`
+            : 'Top 3 courses ranked by skill coverage and AI Vector Similarity (RAG). Select and enroll in your preferred electives.'}
+        </p>
       </div>
-      <Link className="button-secondary" to="/career">Choose another career</Link>
+      <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+        <button className="button-secondary" onClick={() => void syncLatest()} disabled={syncing}>
+          <RefreshCw size={15} strokeWidth={1.75} className={syncing ? 'animate-spin' : ''} /> {syncing ? 'Refreshing…' : 'Refresh matches'}
+        </button>
+        <Link className="button-secondary" to="/career">Choose another career</Link>
+      </div>
     </div>
 
     {/* Enrolled Electives Summary Banner */}
     {enrolledCourses.length > 0 && (
-      <div className="student-section" style={{ marginBottom: '1.25rem', border: '1px solid #cbd5e1', background: '#f8fafc' }}>
+      <div className="student-section mb-5">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a' }}>My Enrolled Courses</h3>
+            <h3 className="m-0 text-[1.05rem] font-semibold">My Enrolled Courses</h3>
             <p className="section-caption" style={{ margin: 0 }}>
               Officially enrolled for current term · {enrolledCourses.length} course{enrolledCourses.length > 1 ? 's' : ''} ({enrolledCourses.reduce((acc, c) => acc + (c.credit_hours || 3), 0)} Credit Hours)
             </p>
@@ -773,33 +1275,98 @@ export function StudentRecommendationsPage() {
       <div className="quality-banner">Recommendations are using the {fallback.replaceAll('_', ' ')} fallback.</div>
     ) : items.length ? (
       <div className="quality-banner" style={{ borderColor: 'var(--color-primary-400, #10b981)' }}>
-        <Sparkles size={16} />
+        <GitBranch size={16} strokeWidth={1.75} />
         <span>Top 3 electives ranked using AI Vector Similarity (RAG) directly against your skill gap profile.</span>
       </div>
     ) : null}
     {error && <div className="quality-banner warning-banner" role="status">{error}</div>}
+    {!loading && items.length > 0 && (() => {
+      const totalBoost = items.slice(0, 3).reduce((acc, item) => {
+        if (!plannedIds.includes(item.course_id)) return acc;
+        return acc + Math.max(3, Math.round(item.score * 12));
+      }, 0);
+      const projectedFit = Math.min(99, baseFit + totalBoost);
+      return (
+        <div className="student-section mb-4 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+            <div>
+              <span className="text-[0.72rem] font-semibold uppercase tracking-wider text-[#52606D] dark:text-[#94A3B8]">
+                Live Semester Plan Simulator
+              </span>
+              <div className="flex items-center gap-2 mt-0.5 tabular-nums">
+                <strong className="text-[1.125rem] font-bold text-[#0B1F33] dark:text-[#F1F5F9]">
+                  {baseFit}%
+                </strong>
+                <ArrowRight size={14} className="text-[#829AB1]" />
+                <strong className="text-[1.125rem] font-bold text-[#338221] dark:text-[#4CB034]">
+                  {projectedFit}% Projected Fit
+                </strong>
+                {totalBoost > 0 && (
+                  <span className="inline-flex items-center rounded-full bg-[#4CB034]/12 border border-[#4CB034]/25 px-2 py-0.5 text-[0.72rem] font-semibold text-[#338221] dark:text-[#4CB034]">
+                    +{totalBoost}% boost ({plannedIds.length} planned)
+                  </span>
+                )}
+              </div>
+            </div>
+            <span className="text-[0.75rem] text-[#52606D] dark:text-[#94A3B8]">
+              Toggle &ldquo;+ Add to Semester Plan&rdquo; below to preview readiness gain
+            </span>
+          </div>
+          <div className="h-2 w-full rounded-full bg-[#E2E6EC] dark:bg-[#1E293B] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[#4CB034]"
+              style={{
+                width: `${projectedFit}%`,
+                transition: 'width 550ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            />
+          </div>
+        </div>
+      );
+    })()}
     {loading ? (
-      <div className="student-loading" aria-label="Loading recommendations" />
+      <div className="space-y-3" aria-label="Loading recommendations">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="student-section p-5 space-y-3">
+            <div className="sp-skeleton h-3 w-20" />
+            <div className="sp-skeleton h-6 w-64" />
+            <div className="sp-skeleton h-4 w-full" />
+          </div>
+        ))}
+      </div>
     ) : items.length ? (
       <div className="recommendation-list">
         {items.slice(0, 3).map((item) => {
           const enrolled = isEnrolled(item.code, item.course_id);
           const isBusy = enrollingId === item.course_id;
-          const isFull = item.availability_snapshot?.status === 'seats_full';
+          const isNotOffered = item.availability_snapshot?.status === 'not_offered';
+          const isFull = !isNotOffered && (
+            item.availability_snapshot?.status === 'seats_full' ||
+            ((item.availability_snapshot?.seats_total ?? 0) > 0 &&
+              (item.availability_snapshot?.seats_taken ?? 0) >= (item.availability_snapshot?.seats_total ?? 0))
+          );
+          const inPlan = plannedIds.includes(item.course_id);
+          const fitBoost = Math.max(3, Math.round(item.score * 12));
           return (
             <article className="recommendation-row" key={item.course_id}>
-              <div className="recommendation-rank">{Math.round(item.score * 100)}</div>
+              <div className="recommendation-rank tabular-nums">{Math.round(item.score * 100)}</div>
               <div className="recommendation-main">
                 <div className="recommendation-title">
                   <div>
-                    <span>{item.code ?? 'ELECTIVE'}</span>
+                    <span className="font-mono">{item.code ?? 'ELECTIVE'}</span>
                     <h2>{item.title}</h2>
                   </div>
-                  {item.counselor_override && (
-                    <span className="role-chip">
-                      {item.counselor_override === 'modify' ? 'Modified by counselor' : 'Approved by counselor'}
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center rounded-full bg-[#4CB034]/12 border border-[#4CB034]/25 px-2.5 py-0.5 text-[0.72rem] font-semibold text-[#338221] dark:text-[#4CB034] tabular-nums">
+                      +{fitBoost}% fit
                     </span>
-                  )}
+                    {item.counselor_override && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#4CB034]/12 border border-[#4CB034]/25 px-2.5 py-0.5 text-[0.72rem] font-semibold text-[#338221] dark:text-[#4CB034]">
+                        <Check size={12} />
+                        {item.counselor_override === 'modify' ? 'Modified by counselor' : 'Approved by counselor'}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <p>{item.explanation?.why_text ?? 'A relevant course for your current learning path.'}</p>
                 {item.explanation?.matched_keywords?.length ? (
@@ -813,6 +1380,19 @@ export function StudentRecommendationsPage() {
                   <span className={`status-pill ${item.availability_snapshot?.status === 'offered' ? '' : 'revoked'}`}>
                     {item.availability_snapshot?.status ?? 'Offered'}
                   </span>
+                  <button
+                    type="button"
+                    className={inPlan ? 'button-primary compact' : 'button-secondary compact'}
+                    onClick={() =>
+                      setPlannedIds((prev) =>
+                        prev.includes(item.course_id)
+                          ? prev.filter((id) => id !== item.course_id)
+                          : [...prev, item.course_id]
+                      )
+                    }
+                  >
+                    {inPlan ? 'In Semester Plan ✓' : '+ Add to Semester Plan'}
+                  </button>
 
                   {enrolled ? (
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -841,6 +1421,28 @@ export function StudentRecommendationsPage() {
                         Drop
                       </button>
                     </div>
+                  ) : isNotOffered ? (
+                    <button className="button-secondary compact" disabled>
+                      Not offered
+                    </button>
+                  ) : isFull ? (
+                    waitlists[item.course_id] ? (
+                      <button
+                        className="button-secondary compact"
+                        disabled={isBusy}
+                        onClick={() => void handleLeaveWaitlist(item.course_id, item.code ?? '')}
+                      >
+                        Waitlisted (#{waitlists[item.course_id]?.position}) · Leave
+                      </button>
+                    ) : (
+                      <button
+                        className="button-secondary compact"
+                        disabled={isBusy}
+                        onClick={() => void handleJoinWaitlist(item.course_id, item.code ?? '')}
+                      >
+                        {isBusy ? 'Joining…' : 'Join Waitlist'}
+                      </button>
+                    )
                   ) : (
                     <button
                       className="button-primary compact"
@@ -852,10 +1454,10 @@ export function StudentRecommendationsPage() {
                         padding: '4px 12px',
                         fontSize: '0.82rem',
                       }}
-                      disabled={isBusy || isFull}
+                      disabled={isBusy}
                       onClick={() => void handleEnroll(item)}
                     >
-                      {isBusy ? 'Enrolling…' : isFull ? 'Seats full' : 'Enroll in course'}
+                      {isBusy ? 'Enrolling…' : 'Enroll in course'}
                     </button>
                   )}
 
@@ -892,6 +1494,130 @@ export function StudentRecommendationsPage() {
           View career paths <ArrowRight size={14} />
         </Link>
       </div>
+    )}
+
+    {semesterCatalog && semesterCatalog.items.length > 0 && (
+      <section className="student-section" style={{ marginTop: '1.5rem' }}>
+        <div className="section-heading">
+          <div>
+            <h2>Current Semester Courses (All Departments)</h2>
+            <p>
+              {semesterCatalog.current_semester
+                ? `Courses available for Semester ${semesterCatalog.current_semester} across all departments.`
+                : 'Available courses across all departments.'}
+            </p>
+          </div>
+          <select
+            aria-label="Filter by department"
+            value={selectedDept}
+            onChange={(e) => setSelectedDept(e.target.value)}
+            style={{ fontSize: '0.84rem', padding: '5px 10px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
+          >
+            <option value="">All Departments</option>
+            {(semesterCatalog.departments ?? []).map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </select>
+        </div>
+        <div className="table-wrap" style={{ marginTop: '0.75rem' }}>
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Course</th>
+                <th>Department</th>
+                <th>Semester</th>
+                <th>Seats</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(semesterCatalog.items ?? [])
+                .filter((c) => !selectedDept || c.department === selectedDept)
+                .map((c) => {
+                  const isEnrolled = enrolledCourses.some((e) => e.course_id === c.course_id || e.course_code === c.code);
+                  const isNotOff = c.status === 'not_offered';
+                  const isRowFull = !isNotOff && (c.status === 'seats_full' || (c.seats_total > 0 && c.seats_taken >= c.seats_total));
+                  const isBusy = enrollingId === c.course_id;
+                  return (
+                    <tr key={c.course_id}>
+                      <td><strong>{c.code}</strong></td>
+                      <td>{c.title}</td>
+                      <td>{c.department}</td>
+                      <td>{c.semester_offered?.length ? `Sem ${c.semester_offered.join(', ')}` : 'All Sem'}</td>
+                      <td className="tabular-nums">{c.seats_taken ?? 0} / {c.seats_total ?? 40}</td>
+                      <td><span className={`status-pill ${c.status}`}>{c.status.replace('_', ' ')}</span></td>
+                      <td>
+                        {isEnrolled ? (
+                          <span className="text-xs font-semibold" style={{ color: '#047857' }}>Enrolled</span>
+                        ) : isNotOff ? (
+                          <button className="button-secondary compact" disabled>Not offered</button>
+                        ) : isRowFull ? (
+                          waitlists[c.course_id] ? (
+                            <button className="button-secondary compact" disabled={isBusy} onClick={() => void handleLeaveWaitlist(c.course_id, c.code)}>
+                              Waitlisted (#{waitlists[c.course_id]?.position}) · Leave
+                            </button>
+                          ) : (
+                            <button className="button-secondary compact" disabled={isBusy} onClick={() => void handleJoinWaitlist(c.course_id, c.code)}>
+                              Join Waitlist
+                            </button>
+                          )
+                        ) : (
+                          <button
+                            className="button-primary compact"
+                            disabled={isBusy}
+                            onClick={() => void handleEnroll({ course_id: c.course_id, code: c.code, title: c.title, score: 0 })}
+                          >
+                            {isBusy ? 'Enrolling…' : 'Enroll'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )}
+
+    {onlineCourses.length > 0 && (
+      <section className="student-section" style={{ marginTop: '1.5rem' }}>
+        <div className="section-heading">
+          <div>
+            <h2>Online Courses (Coursera &amp; Udemy)</h2>
+            <p>Supplemental courses matched to your skill gaps and interests — useful alongside offered electives or when seats are full.</p>
+          </div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.75rem', marginTop: '0.75rem' }}>
+          {onlineCourses.map((oc) => (
+            <a
+              key={oc.id || oc.url}
+              href={oc.url}
+              target="_blank"
+              rel="noreferrer"
+              className="p-3 rounded-lg border border-[#E2E6EC] dark:border-[#1E293B] hover:border-[#0F4C81] transition-colors flex flex-col justify-between gap-2 no-underline"
+            >
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                  <span className="role-chip text-xs" style={{ textTransform: 'capitalize' }}>{oc.provider}</span>
+                  {oc.rating ? <span className="text-xs opacity-75">★ {oc.rating.toFixed(1)}</span> : null}
+                </div>
+                <strong style={{ fontSize: '0.9rem', display: 'block' }}>{oc.title}</strong>
+                {oc.skills && oc.skills.length > 0 && (
+                  <div className="text-xs opacity-75" style={{ marginTop: '0.35rem' }}>
+                    Skills: {oc.skills.slice(0, 4).join(', ')}
+                  </div>
+                )}
+              </div>
+              <span className="text-link text-xs" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                Open course <ArrowRight size={12} />
+              </span>
+            </a>
+          ))}
+        </div>
+      </section>
     )}
   </StudentShell>;
 }
@@ -951,16 +1677,17 @@ export function StudentAssessmentsPage() {
     try {
       const { data } = await api.post('/assessments/start', { skill_id: activeSkill, type: activeType });
       setAssessment(data);
-    } catch (err: any) {
-      const errMsg = err?.response?.data?.message || err?.response?.data?.detail || '';
-      if (err?.response?.status === 409 && /feedback/i.test(errMsg)) {
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { status?: number; data?: { message?: string; detail?: string } } };
+      const errMsg = apiErr?.response?.data?.message || apiErr?.response?.data?.detail || '';
+      if (apiErr?.response?.status === 409 && /feedback/i.test(errMsg)) {
         try {
           const { data: hist } = await api.get('/assessments/history');
           const latestAttempt = (hist.items ?? []).find(
-            (item: any) => String(item.skill_id) === activeSkill && item.status === 'graded'
+            (item: Record<string, unknown>) => String(item.skill_id) === activeSkill && item.status === 'graded'
           );
           if (latestAttempt) {
-            const attemptId = latestAttempt.id || latestAttempt._id;
+            const attemptId = String(latestAttempt.id || latestAttempt._id);
             const { data: resData } = await api.get(`/assessments/${attemptId}/result`);
             setResult(resData);
             const { data: retryData } = await api.post('/assessments/start', { skill_id: activeSkill, type: activeType });
@@ -968,8 +1695,9 @@ export function StudentAssessmentsPage() {
             setBusy(false);
             return;
           }
-        } catch (retryErr: any) {
-          setError(retryErr?.response?.data?.message || errMsg || 'Please view your previous assessment feedback before retaking.');
+        } catch (retryErr: unknown) {
+          const retryApiErr = retryErr as { response?: { data?: { message?: string } } };
+          setError(retryApiErr?.response?.data?.message || errMsg || 'Please view your previous assessment feedback before retaking.');
           setBusy(false);
           return;
         }
@@ -1013,18 +1741,19 @@ export function StudentAssessmentsPage() {
       }
       setAssessment(null);
       void api.get('/assessments/history').then((res) => setHistory(res.data.items ?? []));
-    } catch (err: any) {
-      setError(err?.response?.data?.message || err?.response?.data?.detail || 'Assessment submission failed. Your saved responses remain available.');
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string; detail?: string } } };
+      setError(apiErr?.response?.data?.message || apiErr?.response?.data?.detail || 'Assessment submission failed. Your saved responses remain available.');
     }
     finally { setBusy(false); }
   }
 
   const options = available.filter((item) => item._id.type === type);
-  return <StudentShell active="assessments"><div className="student-heading"><div><p className="eyebrow">SKILL CHECK</p><h1>Assessments</h1><p>Practice simple coding exercises across languages or take multiple-choice evaluations.</p></div></div>
+  return <StudentShell active="assessments"><div className="student-heading"><div><h1>Assessments</h1><p>Practice simple coding exercises across languages or take multiple-choice evaluations.</p></div></div>
     {error && <div className="quality-banner warning-banner" role="alert">{error}</div>}
     {!assessment ? <div className="assessment-start student-section"><div className="assessment-selectors"><label>Assessment type<select value={type} onChange={(event) => setType(event.target.value as 'mcq' | 'coding')}><option value="mcq">Multiple choice</option><option value="coding">Coding (Simple level)</option></select></label><label>Skill / Language<select value={skillId} onChange={(event) => setSkillId(event.target.value)}>{options.map((item) => { const name = skillNames[item._id.skill_id] || item._id.skill_id; return <option key={item._id.skill_id} value={item._id.skill_id}>{name} · {item.count} questions</option>; })}</select></label><button className="button-primary" disabled={busy || !skillId} onClick={() => void start()}>{busy ? 'Starting…' : 'Start assessment'}</button></div>
       {result && <div className="assessment-result"><strong>{String(result.score ?? 'Grading in progress')}% score</strong><span>{result.threshold_met ? 'Proficiency target met! Skill verified by assessment.' : 'Review feedback before retaking this skill.'}</span>{Array.isArray((result.feedback as { weak_topics?: string[] } | undefined)?.weak_topics) && <p>Review: {((result.feedback as { weak_topics: string[] }).weak_topics).join(', ')}</p>}</div>}
-      {history.length > 0 && <div className="assessment-history"><h2>Recent attempts</h2>{history.slice(0, 8).map((item, index) => { const skillDisplay = skillNames[String(item.skill_id)] || String(item.skill_id ?? 'Assessment'); const isInProgress = item.status === 'in_progress'; const isGraded = item.status === 'graded'; const attemptId = String(item.id ?? (item as any)._id ?? index); return <div className="snapshot-row" key={attemptId} style={{ alignItems: 'center' }}><div><span>{skillDisplay}</span><small style={{ marginLeft: '0.5rem', opacity: 0.75 }}>({String(item.type || 'mcq').toUpperCase()})</small></div><div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}><strong>{item.score == null ? String(item.status ?? 'in progress') : `${item.score}%`}</strong>{isInProgress && <button className="button-primary compact" style={{ padding: '0.2rem 0.6rem', fontSize: '0.75rem' }} disabled={busy} onClick={() => void start(String(item.skill_id), (item.type as 'mcq' | 'coding') || 'mcq')}>Resume</button>}{isGraded && <button className="button-secondary compact" style={{ padding: '0.2rem 0.6rem', fontSize: '0.75rem' }} disabled={busy} onClick={() => void viewFeedback(attemptId)}>View feedback</button>}</div></div>; })}</div>}
+      {history.length > 0 && <div className="assessment-history"><h2>Recent attempts</h2>{history.slice(0, 8).map((item, index) => { const skillDisplay = skillNames[String(item.skill_id)] || String(item.skill_id ?? 'Assessment'); const isInProgress = item.status === 'in_progress'; const isGraded = item.status === 'graded'; const attemptId = String(item.id ?? item._id ?? index); return <div className="snapshot-row" key={attemptId} style={{ alignItems: 'center' }}><div><span>{skillDisplay}</span><small style={{ marginLeft: '0.5rem', opacity: 0.75 }}>({String(item.type || 'mcq').toUpperCase()})</small></div><div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}><strong>{item.score == null ? String(item.status ?? 'in progress') : `${item.score}%`}</strong>{isInProgress && <button className="button-primary compact" style={{ padding: '0.2rem 0.6rem', fontSize: '0.75rem' }} disabled={busy} onClick={() => void start(String(item.skill_id), (item.type as 'mcq' | 'coding') || 'mcq')}>Resume</button>}{isGraded && <button className="button-secondary compact" style={{ padding: '0.2rem 0.6rem', fontSize: '0.75rem' }} disabled={busy} onClick={() => void viewFeedback(attemptId)}>View feedback</button>}</div></div>; })}</div>}
     </div> : <section className="student-section assessment-session"><div className="assessment-toolbar"><strong>{assessment.type === 'mcq' ? 'Multiple choice' : 'Coding'} assessment ({skillNames[assessment.skill_id] || assessment.skill_id})</strong><span className={secondsLeft < 60 ? 'timer-critical' : ''}>{Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}</span></div>
       {assessment.questions.map((question, index) => <article className="assessment-question" key={question.id}><h2><span>{String(index + 1).padStart(2, '0')}</span>{question.stem}</h2>{question.type === 'mcq' ? <div className="assessment-options">{question.options?.map((option, optionIndex) => <label key={optionIndex}><input type="radio" name={question.id} checked={answers[question.id] === optionIndex} onChange={() => void saveAnswer(question.id, optionIndex)} />{option}</label>)}</div> : <label className="student-textarea"><span className="role-chip" style={{ marginBottom: '0.5rem', display: 'inline-block' }}>Language: {question.coding?.language?.toUpperCase() ?? 'PYTHON'}</span><textarea rows={12} spellCheck={false} value={String(answers[question.id] ?? question.coding?.starter_code ?? '')} onChange={(event) => void saveAnswer(question.id, event.target.value)} /></label>}</article>)}
       <div className="assessment-submit"><button className="button-secondary" onClick={() => setAssessment(null)}>Save and leave</button><button className="button-primary" disabled={busy} onClick={() => void submit()}>{busy ? 'Submitting…' : 'Submit answers'}</button></div>
@@ -1060,6 +1789,9 @@ export function StudentCounselingPage() {
   const [actionItems, setActionItems] = useState<CounselorCollaborationItem[]>([]);
   const [notes, setNotes] = useState<{ id: string; body: string; tags?: string[]; created_at: string }[]>([]);
   const [meetings, setMeetings] = useState<CounselingMeeting[]>([]);
+  const [endorsedElectives, setEndorsedElectives] = useState<
+    { course_id: string; code?: string; title: string; action: string; note?: string; score?: number }[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -1084,6 +1816,7 @@ export function StudentCounselingPage() {
         setCounselor(data.counselor);
         setActionItems(data.action_items ?? []);
         setNotes(data.notes ?? []);
+        setEndorsedElectives(data.endorsed_electives ?? []);
         setMeetings(data.meetings ?? []);
       })
       .catch(() => setError('Could not load counseling overview.'))
@@ -1126,8 +1859,9 @@ export function StudentCounselingPage() {
       setSuccess('Meeting request submitted to your counselor.');
       setTimeout(() => setSuccess(''), 4000);
       loadOverview();
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Could not submit meeting request.');
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      toast.error(apiErr?.response?.data?.message || 'Could not submit meeting request.');
     } finally {
       setSubmitting(false);
     }
@@ -1137,8 +1871,7 @@ export function StudentCounselingPage() {
     <StudentShell active="counseling">
       <div className="student-heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <p className="eyebrow">COUNSELOR GUIDANCE</p>
-          <h1>Academic & Career Counseling</h1>
+          <h1>Academic &amp; Career Counseling</h1>
           <p>Review personalized advice, track assigned action items, and book 1-on-1 sessions.</p>
         </div>
         <button
@@ -1154,11 +1887,11 @@ export function StudentCounselingPage() {
       {success && <div className="quality-banner" style={{ borderColor: '#10b981', color: '#047857' }}>{success}</div>}
 
       {/* Counselor Contact Banner */}
-      <div className="student-section" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+      <div className="student-section flex justify-between items-center gap-4">
         <div>
-          <span style={{ fontSize: '0.8rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Assigned Academic Counselor</span>
-          <h3 style={{ margin: '2px 0 0 0', color: '#0f172a' }}>{counselor?.name || 'Academic Advisor Assigned'}</h3>
-          <p style={{ margin: 0, fontSize: '0.85rem', color: '#475569' }}>{counselor?.email || 'Support is active for your department & batch.'}</p>
+          <span className="text-[0.75rem] font-semibold uppercase tracking-wider text-[#829AB1] dark:text-[#64748B]">Assigned Academic Counselor</span>
+          <h3 className="mt-0.5 mb-0 text-[1.125rem] font-bold text-[#0B1F33] dark:text-[#F1F5F9]">{counselor?.name || 'Academic Advisor Assigned'}</h3>
+          <p className="m-0 text-[0.85rem] text-[#52606D] dark:text-[#94A3B8]">{counselor?.email || 'Support is active for your department & batch.'}</p>
         </div>
         <button className="button-secondary compact" onClick={() => setShowModal(true)}>
           Book appointment
@@ -1168,15 +1901,15 @@ export function StudentCounselingPage() {
       {loading ? (
         <div className="student-loading" aria-label="Loading counseling" />
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem', marginTop: '1rem' }}>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-4">
           {/* Action Items Checklist */}
           <div className="student-section" style={{ margin: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <ListTodo size={16} color="#047857" />
-                <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a' }}>Assigned Action Items</h3>
+                <ListTodo size={16} className="text-[#4CB034]" />
+                <h3 className="m-0 text-[1.05rem] font-semibold">Assigned Action Items</h3>
               </div>
-              <span className="role-chip">
+              <span className="role-chip tabular-nums">
                 {actionItems.filter((i) => i.completed).length} / {actionItems.length} Completed
               </span>
             </div>
@@ -1188,16 +1921,7 @@ export function StudentCounselingPage() {
                 {actionItems.map((item) => (
                   <label
                     key={item.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '8px',
-                      padding: '8px 10px',
-                      background: item.completed ? '#f8fafc' : '#ffffff',
-                      border: '1px solid #e2e8f0',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                    }}
+                    className="flex items-start gap-2.5 px-3 py-2 rounded-[8px] border border-[#E2E6EC] dark:border-[#1E293B] bg-[#FAF9F6] dark:bg-[#0B0F17] cursor-pointer"
                   >
                     <input
                       type="checkbox"
@@ -1207,16 +1931,16 @@ export function StudentCounselingPage() {
                     />
                     <div style={{ flex: 1 }}>
                       <span
-                        style={{
-                          fontSize: '0.88rem',
-                          textDecoration: item.completed ? 'line-through' : 'none',
-                          color: item.completed ? '#94a3b8' : '#0f172a',
-                        }}
+                        className={`text-[0.88rem] ${
+                          item.completed
+                            ? 'line-through text-[#829AB1] dark:text-[#64748B]'
+                            : 'text-[#0B1F33] dark:text-[#F1F5F9]'
+                        }`}
                       >
                         {item.task}
                       </span>
                       {item.note_tag && (
-                        <span style={{ display: 'block', fontSize: '0.72rem', color: '#64748b', marginTop: '2px' }}>
+                        <span className="block text-[0.72rem] text-[#52606D] dark:text-[#94A3B8] mt-0.5">
                           #{item.note_tag}
                         </span>
                       )}
@@ -1231,10 +1955,10 @@ export function StudentCounselingPage() {
           <div className="student-section" style={{ margin: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Calendar size={16} color="#0284c7" />
-                <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a' }}>Counseling Sessions</h3>
+                <Calendar size={16} className="text-[#0F4C81] dark:text-[#60A5FA]" />
+                <h3 className="m-0 text-[1.05rem] font-semibold">Counseling Sessions</h3>
               </div>
-              <span className="role-chip">{meetings.length} Scheduled</span>
+              <span className="role-chip tabular-nums">{meetings.length} Scheduled</span>
             </div>
 
             {meetings.length === 0 ? (
@@ -1269,6 +1993,47 @@ export function StudentCounselingPage() {
         </div>
       )}
 
+      {/* Counselor-Endorsed Electives */}
+      {endorsedElectives.length > 0 && (
+        <div className="student-section" style={{ marginTop: '1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '8px' }}>
+            <div>
+              <h3 style={{ margin: 0 }}>Counselor-Endorsed Electives</h3>
+              <p className="section-caption" style={{ margin: 0 }}>
+                Courses reviewed and approved by your academic advisor.
+              </p>
+            </div>
+            <Link className="button-primary compact" to="/recommendations">
+              View &amp; Enroll <ArrowRight size={14} />
+            </Link>
+          </div>
+          <div className="space-y-2">
+            {endorsedElectives.map((ec) => (
+              <div
+                key={ec.course_id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#E2E6EC] dark:border-[#1E293B] bg-[#FAF9F6] dark:bg-[#0B0F17] px-3.5 py-2.5"
+              >
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <strong className="text-[0.9rem] text-[#0B1F33] dark:text-[#F1F5F9]">
+                      {ec.code ? `${ec.code} · ` : ''}{ec.title}
+                    </strong>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#4CB034]/12 border border-[#4CB034]/25 px-2.5 py-0.5 text-[0.72rem] font-semibold text-[#338221] dark:text-[#4CB034]">
+                      <Check size={12} /> Approved by Advisor
+                    </span>
+                  </div>
+                  {ec.note && (
+                    <p className="m-0 mt-1 text-[0.78rem] text-[#52606D] dark:text-[#94A3B8]">
+                      {ec.note}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Shared Counselor Advice Feed */}
       <div className="student-section" style={{ marginTop: '1.25rem' }}>
         <h3 style={{ marginBottom: '0.75rem' }}>Counselor Advice & Guidance Feed</h3>
@@ -1277,16 +2042,39 @@ export function StudentCounselingPage() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {notes.map((n) => (
-              <article key={n.id} className="counselor-note" style={{ borderLeft: '3px solid #10b981' }}>
+              <article
+                key={n.id}
+                className="rounded-[8px] border border-[#E2E6EC] dark:border-[#1E293B] border-l-[3px] border-l-[#4CB034] bg-[#FAF9F6] dark:bg-[#0B0F17] p-4"
+              >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                  <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#047857' }}>
-                    📢 Advice from Counselor
+                  <span className="text-[0.75rem] font-semibold text-[#338221] dark:text-[#4CB034]">
+                    Advice from Counselor
                   </span>
-                  <span style={{ fontSize: '0.72rem', opacity: 0.7 }}>
+                  <span className="text-[0.72rem] text-[#829AB1] dark:text-[#64748B] tabular-nums">
                     {new Date(n.created_at).toLocaleDateString()}
                   </span>
                 </div>
-                <p style={{ margin: 0, fontSize: '0.9rem', color: '#1e293b' }}>{n.body}</p>
+                <p className="m-0 text-[0.9rem] leading-relaxed text-[#0B1F33] dark:text-[#F1F5F9] whitespace-pre-line">
+                  {n.body
+                    .replace(/\b[0-9a-fA-F]{24}\b/g, 'Competency Skill')
+                    .split(/(\[CRITICAL RISK\]|\[AT RISK\]|\*\*.*?\*\*)/g)
+                    .map((part, idx) => {
+                      if (part === '[CRITICAL RISK]' || part === '[AT RISK]') {
+                        return (
+                          <span
+                            key={idx}
+                            className="inline-flex items-center rounded px-1.5 py-0.5 text-[0.6875rem] font-bold uppercase bg-[#DC2626]/12 text-[#DC2626] dark:bg-[#EF4444]/20 dark:text-[#F87171] mr-1"
+                          >
+                            {part.replace(/[[\]]/g, '')}
+                          </span>
+                        );
+                      }
+                      if (part.startsWith('**') && part.endsWith('**')) {
+                        return <strong key={idx}>{part.slice(2, -2)}</strong>;
+                      }
+                      return <span key={idx}>{part}</span>;
+                    })}
+                </p>
               </article>
             ))}
           </div>
@@ -1309,19 +2097,12 @@ export function StudentCounselingPage() {
           }}
         >
           <div
-            style={{
-              background: '#ffffff',
-              borderRadius: '10px',
-              maxWidth: '460px',
-              width: '100%',
-              padding: '1.5rem',
-              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)',
-            }}
+            className="bg-white dark:bg-[#111722] border border-[#E2E6EC] dark:border-[#1E293B] text-[#0B1F33] dark:text-[#F1F5F9] rounded-[10px] max-w-[460px] w-full p-6 shadow-2xl"
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Calendar size={18} color="#0284c7" />
-                <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#0f172a' }}>Request a Counseling Session</h3>
+                <Calendar size={18} className="text-[#0F4C81] dark:text-[#60A5FA]" />
+                <h3 className="m-0 text-[1.1rem] font-semibold">Request a Counseling Session</h3>
               </div>
               <button className="icon-button" style={{ border: 'none', background: 'transparent' }} onClick={() => setShowModal(false)}>
                 <X size={16} />
@@ -1397,13 +2178,6 @@ export function StudentCounselingPage() {
       )}
     </StudentShell>
   );
-}
-
-function StudentShell({ active, children }: { active: string; children: ReactNode }) {
-  const user = useAuthStore((state) => state.user);
-  const clearSession = useAuthStore((state) => state.clearSession);
-  async function signOut() { await api.post('/auth/logout').catch(() => undefined); clearSession(); }
-  return <main className="student-shell"><header className="student-header"><Link to="/dashboard" className="brand-lockup"><BrandLogo variant="full" size="md" /></Link><nav className="student-nav" aria-label="Student navigation"><Link className={active === 'dashboard' ? 'active' : ''} to="/dashboard">Overview</Link><Link className={active === 'profile' ? 'active' : ''} to="/profile">Profile</Link><Link className={active === 'interests' ? 'active' : ''} to="/interests">Interests</Link><Link className={active === 'career' ? 'active' : ''} to="/career">Career paths</Link><Link className={active === 'recommendations' ? 'active' : ''} to="/recommendations">Electives</Link><Link className={active === 'assessments' ? 'active' : ''} to="/assessments">Assessments</Link><Link className={active === 'counseling' ? 'active' : ''} to="/counseling">Counselor</Link><Link className={active === 'market' ? 'active' : ''} to="/market">Market</Link></nav><div className="student-user"><span>{user?.full_name}</span><button className="icon-button" onClick={() => void signOut()} aria-label="Sign out" title="Sign out"><LogOut size={17} /></button></div></header><section className="student-content">{children}</section><footer className="global-footer">NexCareer provides guidance; it does not guarantee job placement or replace human counselors.</footer></main>;
 }
 
 const CAREER_TITLES: Record<string, string> = {

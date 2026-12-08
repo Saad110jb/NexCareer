@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { BookOpen, CheckCircle2, Download, GraduationCap, LogOut, Plus, Tags, Trash2, Users, X } from 'lucide-react';
+import { BookOpen, CheckCircle2, Download, GraduationCap, Plus, Tags, Trash2, Users, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../api/client';
 import { useAuthStore } from '../store/authStore';
-import { BrandLogo } from '../components/BrandLogo';
+import { AdminShell } from '../components/AdminShell';
 
 type Course = {
   id: string;
@@ -16,6 +16,7 @@ type Course = {
   status: string;
   seats_total: number;
   seats_taken: number;
+  semester_offered?: number[];
   has_embedding?: boolean;
 };
 type Domain = { id: string; name: string; slug: string; description: string };
@@ -33,7 +34,6 @@ function getErrorMessage(err: unknown, fallback: string): string {
 
 export function AdminCatalogPage() {
   const user = useAuthStore((state) => state.user);
-  const clearSession = useAuthStore((state) => state.clearSession);
   const [tab, setTab] = useState<'courses' | 'taxonomy'>('courses');
   const [courses, setCourses] = useState<Course[]>([]);
   const [domains, setDomains] = useState<Domain[]>([]);
@@ -50,7 +50,17 @@ export function AdminCatalogPage() {
   const [domainForm, setDomainForm] = useState({ name: '', slug: '', description: '' });
   const [skillForm, setSkillForm] = useState({ name: '', slug: '', domain_id: '', category: 'technical' });
   const [rosterCourse, setRosterCourse] = useState<Course | null>(null);
-  const [rosterStudents, setRosterStudents] = useState<any[]>([]);
+  const [rosterStudents, setRosterStudents] = useState<Array<{
+    id?: string;
+    _id?: string;
+    student_name?: string;
+    roll_number?: string;
+    student_email?: string;
+    department?: string;
+    batch?: string;
+    semester?: number;
+    enrolled_at?: string;
+  }>>([]);
   const [loadingRoster, setLoadingRoster] = useState(false);
 
   async function openRoster(course: Course) {
@@ -176,15 +186,20 @@ export function AdminCatalogPage() {
     }
   }
 
-  async function updateAvailability(course: Course) {
-    const full = course.status !== 'seats_full';
+  async function updateAvailability(course: Course, nextStatus?: string, nextSemesters?: number[], nextDept?: string) {
+    const statusToSet = nextStatus ?? (course.status === 'offered' ? 'seats_full' : 'offered');
+    const total = Number(course.seats_total || 40);
+    const taken = Number(course.seats_taken || 0);
     try {
       await api.patch(`/admin/courses/${course.id}/availability`, {
-        status: full ? 'seats_full' : 'offered',
-        seats_total: course.seats_total,
-        seats_taken: full ? course.seats_total : Math.min(course.seats_taken, Math.max(0, course.seats_total - 1)),
+        status: statusToSet,
+        seats_total: total,
+        seats_taken: taken,
+        ...(nextSemesters !== undefined ? { semester_offered: nextSemesters } : {}),
+        ...(nextDept !== undefined ? { department: nextDept } : {}),
       });
       await loadCourses();
+      toast.success(`Updated ${course.code}.`);
     } catch {
       toast.error('Availability could not be changed.');
     }
@@ -216,31 +231,13 @@ export function AdminCatalogPage() {
   }
 
   return (
-    <main className="admin-shell">
-      <header className="admin-header">
-        <div className="brand-lockup">
-          <BrandLogo variant="full" size="md" />
-          <span className="crumb">ADMIN / CATALOG</span>
-        </div>
-        <nav className="admin-nav">
-          {user.role === 'super_admin' && (
-            <Link to="/super/models" style={{ fontWeight: 600, color: '#047857' }}>
-              Super Admin
-            </Link>
-          )}
-          <Link to="/admin/access">Access</Link>
-          <Link to="/admin/syllabi">Syllabi</Link>
-          <button className="icon-button" onClick={() => clearSession()} aria-label="Sign out" title="Sign out">
-            <LogOut size={18} />
-          </button>
-        </nav>
-      </header>
-
-      <section className="admin-content">
+    <AdminShell active="catalog">
         <div className="page-heading">
           <div>
-            <p className="eyebrow">ACADEMIC DATA</p>
             <h1>Catalog &amp; taxonomy</h1>
+            <p className="mt-1 text-[0.875rem] text-[#52606D] dark:text-[#94A3B8]">
+              Canonical courses, domain taxonomies, and competency mappings.
+            </p>
           </div>
           <span className="role-chip">
             <GraduationCap size={15} /> {user.role.replace('_', ' ')}
@@ -359,6 +356,7 @@ export function AdminCatalogPage() {
                     <th>Course</th>
                     <th>Domain</th>
                     <th>Department</th>
+                    <th>Semester</th>
                     <th>Seats</th>
                     <th>Embedding</th>
                     <th>Availability</th>
@@ -384,7 +382,43 @@ export function AdminCatalogPage() {
                           {course.domain || 'General'}
                         </span>
                       </td>
-                      <td>{course.department}</td>
+                      <td>
+                        <select
+                          aria-label={`Department for ${course.code}`}
+                          value={course.department || 'General'}
+                          onChange={(e) => void updateAvailability(course, course.status, undefined, e.target.value)}
+                          style={{ fontSize: '0.78rem', padding: '2px 6px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                        >
+                          {Array.from(new Set([
+                            course.department || 'General',
+                            'Computer Science',
+                            'Software Engineering',
+                            'Artificial Intelligence',
+                            'Data Science',
+                            'Cyber Security',
+                            'Electrical Engineering',
+                            'General',
+                          ])).map((dept) => (
+                            <option key={dept} value={dept}>{dept}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <select
+                          aria-label={`Semester for ${course.code}`}
+                          value={course.semester_offered?.[0] ? String(course.semester_offered[0]) : ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            void updateAvailability(course, course.status, val ? [Number(val)] : []);
+                          }}
+                          style={{ fontSize: '0.78rem', padding: '2px 6px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                        >
+                          <option value="">All Sem</option>
+                          {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                            <option key={s} value={String(s)}>Sem {s}</option>
+                          ))}
+                        </select>
+                      </td>
                       <td>
                         <button
                           type="button"
@@ -405,7 +439,7 @@ export function AdminCatalogPage() {
                           title="Click to view enrolled students roster"
                         >
                           <Users size={12} />
-                          <span>{course.seats_taken} / {course.seats_total}</span>
+                          <span>{course.seats_taken ?? 0} / {course.seats_total ?? 40}</span>
                         </button>
                       </td>
                       <td>
@@ -437,9 +471,17 @@ export function AdminCatalogPage() {
                         </button>
                       </td>
                       <td>
-                        <button className={`status-pill ${course.status}`} onClick={() => void updateAvailability(course)}>
-                          {course.status.replace('_', ' ')}
-                        </button>
+                        <select
+                          aria-label={`Availability for ${course.code}`}
+                          className={`status-pill ${course.status}`}
+                          value={course.status}
+                          onChange={(e) => void updateAvailability(course, e.target.value)}
+                          style={{ cursor: 'pointer', fontWeight: 600, fontSize: '0.78rem', padding: '3px 8px', borderRadius: '999px' }}
+                        >
+                          <option value="offered">Offered</option>
+                          <option value="seats_full">Seats Full</option>
+                          <option value="not_offered">Not Offered</option>
+                        </select>
                       </td>
                       <td>
                         <button className="icon-button danger" aria-label={`Delete ${course.code}`} onClick={() => void deleteCourse(course)}>
@@ -474,24 +516,15 @@ export function AdminCatalogPage() {
                 }}
               >
                 <div
-                  style={{
-                    background: '#ffffff',
-                    borderRadius: '12px',
-                    maxWidth: '850px',
-                    width: '100%',
-                    maxHeight: '90vh',
-                    overflowY: 'auto',
-                    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
-                    padding: '1.5rem',
-                  }}
+                  className="bg-white dark:bg-[#111722] border border-[#E2E6EC] dark:border-[#1E293B] text-[#0B1F33] dark:text-[#F1F5F9] rounded-[12px] max-w-[850px] w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6"
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem' }}>
                     <div>
-                      <span className="eyebrow" style={{ color: '#047857', fontWeight: 700 }}>COURSE ENROLLMENT ROSTER</span>
-                      <h2 style={{ margin: '4px 0', fontSize: '1.4rem', color: '#0f172a' }}>
+                      <span className="eyebrow font-bold">COURSE ENROLLMENT ROSTER</span>
+                      <h2 className="my-1 text-[1.4rem] font-bold text-[#0B1F33] dark:text-[#F1F5F9]">
                         {rosterCourse.code} · {rosterCourse.title}
                       </h2>
-                      <p style={{ margin: 0, fontSize: '0.88rem', color: '#64748b' }}>
+                      <p className="m-0 text-[0.88rem] text-[#52606D] dark:text-[#94A3B8]">
                         Seats: <strong>{rosterCourse.seats_taken}</strong> / {rosterCourse.seats_total} taken · {rosterCourse.department}
                       </p>
                     </div>
@@ -506,7 +539,7 @@ export function AdminCatalogPage() {
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '8px' }}>
-                    <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155' }}>
+                    <span className="text-[0.9rem] font-semibold text-[#0B1F33] dark:text-[#F1F5F9]">
                       Enrolled Students ({rosterStudents.length})
                     </span>
                     <button
@@ -523,10 +556,10 @@ export function AdminCatalogPage() {
                   {loadingRoster ? (
                     <div className="student-loading" aria-label="Loading student roster" />
                   ) : rosterStudents.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '2.5rem 1rem', background: '#f8fafc', borderRadius: '8px', border: '1px dashed #cbd5e1' }}>
-                      <Users size={32} style={{ color: '#94a3b8', margin: '0 auto 8px' }} />
-                      <p style={{ margin: 0, fontWeight: 600, color: '#475569' }}>No students have enrolled in this course yet.</p>
-                      <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
+                    <div className="text-center py-10 px-4 rounded-[8px] border border-dashed border-[#CBD2D9] dark:border-[#1E293B] bg-[#FAF9F6] dark:bg-[#0B0F17]">
+                      <Users size={32} className="text-[#829AB1] dark:text-[#64748B] mx-auto mb-2" />
+                      <p className="m-0 font-semibold text-[#0B1F33] dark:text-[#F1F5F9]">No students have enrolled in this course yet.</p>
+                      <p className="mt-1 mb-0 text-[0.85rem] text-[#52606D] dark:text-[#94A3B8]">
                         Students can select and enroll in this course from their Recommended Electives portal.
                       </p>
                     </div>
@@ -667,17 +700,12 @@ export function AdminCatalogPage() {
             </section>
           </div>
         )}
-      </section>
-      <footer className="global-footer">
-        NexCareer provides guidance; it does not guarantee job placement or replace human counselors.
-      </footer>
-    </main>
+    </AdminShell>
   );
 }
 
 export function AdminSyllabiPage() {
   const user = useAuthStore((state) => state.user);
-  const clearSession = useAuthStore((state) => state.clearSession);
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseId, setCourseId] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -749,31 +777,13 @@ export function AdminSyllabiPage() {
   }
 
   return (
-    <main className="admin-shell">
-      <header className="admin-header">
-        <div className="brand-lockup">
-          <BrandLogo variant="full" size="md" />
-          <span className="crumb">ADMIN / SYLLABI</span>
-        </div>
-        <nav className="admin-nav">
-          {user.role === 'super_admin' && (
-            <Link to="/super/models" style={{ fontWeight: 600, color: '#047857' }}>
-              Super Admin
-            </Link>
-          )}
-          <Link to="/admin/courses">Catalog</Link>
-          <Link to="/admin/access">Access</Link>
-          <button className="icon-button" onClick={() => clearSession()} aria-label="Sign out" title="Sign out">
-            <LogOut size={18} />
-          </button>
-        </nav>
-      </header>
-
-      <section className="admin-content">
+    <AdminShell active="syllabi">
         <div className="page-heading">
           <div>
-            <p className="eyebrow">DOCUMENT PIPELINE</p>
             <h1>Syllabus library</h1>
+            <p className="mt-1 text-[0.875rem] text-[#52606D] dark:text-[#94A3B8]">
+              Upload course outline PDFs to extract skill vectors and update RAG indices.
+            </p>
           </div>
         </div>
 
@@ -811,23 +821,73 @@ export function AdminSyllabiPage() {
             </button>
           </form>
 
-          {taskId && (
-            <div className="task-state" role="status" style={{ marginTop: '16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-              {taskStatus === 'completed' && <CheckCircle2 size={18} color="#10b981" />}
-              <div>
-                <strong style={{ textTransform: 'capitalize', color: taskStatus === 'completed' ? '#059669' : taskStatus === 'failed' ? '#dc2626' : '#2563eb' }}>
-                  {taskStatus || 'queued'}
-                </strong>
-                <span style={{ display: 'block', fontSize: '0.75rem', color: '#64748b' }}>Task ID: {taskId}</span>
+          {taskId && (() => {
+            const stage =
+              taskStatus === 'completed'
+                ? 3
+                : taskStatus === 'processing' || taskStatus === 'running'
+                ? 2
+                : taskStatus === 'failed'
+                ? 0
+                : 1;
+            const stages = [
+              { num: 1, label: 'Extracting text' },
+              { num: 2, label: 'Mapping skill vectors' },
+              { num: 3, label: 'Indexed' },
+            ];
+            return (
+              <div className="task-state mt-4 rounded-[8px] border border-[#E2E6EC] dark:border-[#1E293B] bg-[#FAF9F6] dark:bg-[#0B0F17] p-4" role="status">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-2">
+                    {taskStatus === 'completed' && <CheckCircle2 size={17} className="text-[#4CB034]" />}
+                    <strong className="text-[0.875rem] capitalize text-[#0B1F33] dark:text-[#F1F5F9]">
+                      {taskStatus || 'queued'}
+                    </strong>
+                  </div>
+                  <span className="text-[0.72rem] font-mono text-[#829AB1] dark:text-[#64748B] tabular-nums">
+                    Task {taskId}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {stages.map((s) => {
+                    const done = stage >= s.num;
+                    const active = stage === s.num && taskStatus !== 'completed';
+                    return (
+                      <div key={s.num} className="space-y-1">
+                        <div className="h-1.5 w-full rounded-full bg-[#E2E6EC] dark:bg-[#1E293B] overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              taskStatus === 'failed'
+                                ? 'bg-[#DC2626]'
+                                : done
+                                ? 'bg-[#4CB034]'
+                                : 'bg-transparent'
+                            }`}
+                            style={{
+                              width: done ? '100%' : '0%',
+                              transition: 'width 400ms cubic-bezier(0.22, 1, 0.36, 1)',
+                            }}
+                          />
+                        </div>
+                        <span
+                          className={`block text-[0.72rem] font-medium ${
+                            done
+                              ? 'text-[#338221] dark:text-[#4CB034]'
+                              : active
+                              ? 'text-[#0F4C81] dark:text-[#60A5FA]'
+                              : 'text-[#829AB1] dark:text-[#64748B]'
+                          }`}
+                        >
+                          {s.num}. {s.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
         </section>
-      </section>
-
-      <footer className="global-footer">
-        NexCareer provides guidance; it does not guarantee job placement or replace human counselors.
-      </footer>
-    </main>
+    </AdminShell>
   );
 }

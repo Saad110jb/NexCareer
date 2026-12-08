@@ -19,7 +19,7 @@ from app.core.config import settings
 from app.core.deps import get_current_user, get_db
 from app.core.errors import Conflict, ValidationFailed
 from app.core.rbac import Permission, require_perm
-from app.services import audit_service
+from app.services import audit_service, live_course_scraper_service, live_scraper_service
 
 router = APIRouter(
     prefix="/superadmin/scraper",
@@ -46,27 +46,28 @@ def _ser(doc: dict[str, Any]) -> dict[str, Any]:
 
 @router.get("/schedules")
 async def list_scraper_schedules(db: AsyncIOMotorDatabase = Depends(get_db)):  # noqa: B008
-    count = await db.scraper_schedules.count_documents({})
-    if count == 0:
-        default_schedules = [
-            {
-                "source": "rozee",
-                "cron": "0 */6 * * *",
-                "enabled": True,
-                "min_interval_guard": settings.SCRAPER_MIN_INTERVAL_MIN,
-                "created_at": datetime.now(UTC),
-                "updated_at": datetime.now(UTC),
-            },
-            {
-                "source": "linkedin",
-                "cron": "0 0 * * *",
-                "enabled": False,
-                "min_interval_guard": settings.SCRAPER_MIN_INTERVAL_MIN,
-                "created_at": datetime.now(UTC),
-                "updated_at": datetime.now(UTC),
-            },
-        ]
-        await db.scraper_schedules.insert_many(default_schedules)
+    now = datetime.now(UTC)
+    default_schedules = [
+        {"source": "rozee", "cron": "0 */6 * * *", "enabled": True},
+        {"source": "pakistan_ats", "cron": "0 */6 * * *", "enabled": True},
+        {"source": "remotive", "cron": "0 */12 * * *", "enabled": True},
+        {"source": "arbeitnow", "cron": "0 */12 * * *", "enabled": True},
+        {"source": "aggregator", "cron": "0 0 * * *", "enabled": True},
+        {"source": "linkedin", "cron": "0 0 * * *", "enabled": True},
+        {"source": "coursera", "cron": "0 2 * * *", "enabled": True},
+        {"source": "udemy", "cron": "0 3 * * *", "enabled": True},
+    ]
+    existing_sources = {doc.get("source") async for doc in db.scraper_schedules.find({}, {"source": 1})}
+    for sched in default_schedules:
+        if sched["source"] not in existing_sources:
+            await db.scraper_schedules.insert_one(
+                {
+                    **sched,
+                    "min_interval_guard": settings.SCRAPER_MIN_INTERVAL_MIN,
+                    "created_at": now,
+                    "updated_at": now,
+                }
+            )
     rows = db.scraper_schedules.find({})
     return {"items": [_ser(doc) async for doc in rows]}
 
@@ -126,6 +127,15 @@ async def trigger_scraper_run(
     source = payload.get("source", "")
     if not source:
         raise ValidationFailed("source is required.")
+
+    # Auto-expire stale queued/running jobs (> 3 minutes old, e.g. interrupted by server reload)
+    from datetime import timedelta  # noqa: PLC0415
+
+    stale_cutoff = datetime.now(UTC) - timedelta(minutes=3)
+    await db.scrape_runs.update_many(
+        {"source": source, "status": {"$in": ["running", "queued"]}, "started_at": {"$lt": stale_cutoff}},
+        {"$set": {"status": "failed", "finished_at": datetime.now(UTC), "errors": ["Interrupted or timed out"]}},
+    )
 
     # Check rate: prevent running the same source too frequently
     recent = await db.scrape_runs.find_one(
@@ -253,7 +263,7 @@ SAMPLE_LINKEDIN_JOBS = [
 
 
 async def _execute_in_process_scraper(db: AsyncIOMotorDatabase, source: str, run_id: str):
-    """Fallback in-process harvester executing when Celery is not active."""
+    """Execute live job harvesting (with public API and offline sample fallback)."""
     try:
         await db.scrape_runs.update_one(
             {"_id": ObjectId(run_id)},
@@ -261,30 +271,88 @@ async def _execute_in_process_scraper(db: AsyncIOMotorDatabase, source: str, run
         )
         await _ensure_taxonomy(db)
 
-        # Build lookup tables
-        career_map = {c["slug"]: str(c["_id"]) async for c in db.careers.find({})}
-        skill_map = {s["name"]: str(s["_id"]) async for s in db.skills.find({})}
+        if source in {"coursera", "udemy"}:
+            res = await live_course_scraper_service.harvest_online_courses(db, source)
+            await db.scrape_runs.update_one(
+                {"_id": ObjectId(run_id)},
+                {
+                    "$set": {
+                        "status": "completed",
+                        "finished_at": datetime.now(UTC),
+                        "pages_fetched": res["pages_fetched"],
+                        "postings_new": res["postings_new"],
+                        "postings_dupe": res["postings_dupe"],
+                        "errors": [],
+                        "blocked": False,
+                        "used_fallback": res["used_fallback"],
+                    }
+                },
+            )
+            return
 
-        source_jobs = SAMPLE_ROZEE_JOBS if source == "rozee" else SAMPLE_LINKEDIN_JOBS
-        pages_fetched = len(source_jobs) // 3 + 1
+        career_map = {c["slug"]: str(c["_id"]) async for c in db.careers.find({})}
+        skill_docs = [s async for s in db.skills.find({"is_active": True})]
+        skill_map = {s["name"]: str(s["_id"]) for s in skill_docs}
+
+        used_fallback = False
+        rate_limited = False
+        source_jobs: list[dict[str, Any]] = []
+
+        if source == "linkedin":
+            source_jobs, rate_limited = await live_scraper_service.fetch_linkedin_guest_jobs()
+            if not source_jobs:
+                source_jobs = await live_scraper_service.fetch_public_tech_api_jobs(limit=25)
+        elif source == "pakistan_ats":
+            source_jobs = await live_scraper_service.fetch_pakistan_ats_jobs(limit=30)
+        elif source == "remotive":
+            source_jobs = await live_scraper_service.fetch_remotive_jobs(limit=25)
+        elif source == "arbeitnow":
+            source_jobs = await live_scraper_service.fetch_arbeitnow_jobs(limit=25)
+        elif source == "aggregator":
+            source_jobs = await live_scraper_service.fetch_aggregator_pakistan_jobs(limit=25)
+            if not source_jobs:
+                source_jobs = await live_scraper_service.fetch_pakistan_ats_jobs(limit=25)
+        elif source == "rozee":
+            source_jobs = await live_scraper_service.fetch_rozee_jobs()
+
+        if not source_jobs:
+            used_fallback = True
+            source_jobs = SAMPLE_ROZEE_JOBS if source == "rozee" else SAMPLE_LINKEDIN_JOBS
+
+        pages_fetched = max(1, len(source_jobs) // 5)
         new_count = 0
         dupe_count = 0
         now = datetime.now(UTC)
 
         for job in source_jobs:
-            canonical = f"{job['title']}|{job['company']}|{job['location']}|{source}".casefold()
-            job_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+            url = str(job.get("url", ""))
+            job_hash = live_scraper_service.compute_job_hash(
+                job["title"], job["company"], job.get("location", ""), source, url=url
+            )
 
             existing = await db.job_postings.find_one({"hash": job_hash})
             if existing:
                 dupe_count += 1
+                await db.job_postings.update_one(
+                    {"_id": existing["_id"]},
+                    {"$set": {"last_seen_at": now.isoformat(), "scraped_at": now.isoformat()}},
+                )
                 continue
 
-            career_id = career_map.get(job["career_slug"])
-            extracted = [
-                {"skill_id": skill_map.get(s, s), "name": s, "confidence": 0.9}
-                for s in job["skills"]
-            ]
+            career_slug = job.get("career_slug") or live_scraper_service.infer_career_slug(
+                job["title"], job.get("description") or job.get("desc", "")
+            )
+            career_id = career_map.get(career_slug) or career_map.get("software-engineer")
+            desc_text = job.get("description") or job.get("desc", "")
+            if job.get("skills"):
+                extracted = [
+                    {"skill_id": skill_map.get(s, s), "name": s, "confidence": 0.9}
+                    for s in job["skills"]
+                ]
+            else:
+                extracted = live_scraper_service.extract_skills_from_text(
+                    f"{job['title']} {desc_text}", skill_docs
+                )
 
             doc = {
                 "source": source,
@@ -292,17 +360,18 @@ async def _execute_in_process_scraper(db: AsyncIOMotorDatabase, source: str, run
                 "title": job["title"],
                 "normalized_role": career_id,
                 "company": job["company"],
-                "location": job["location"],
-                "salary_min_pkr": job["salary_min_pkr"],
-                "salary_max_pkr": job["salary_max_pkr"],
+                "location": job.get("location", "Remote"),
+                "salary_min_pkr": job.get("salary_min_pkr"),
+                "salary_max_pkr": job.get("salary_max_pkr"),
                 "currency": "PKR",
-                "description": job["desc"],
+                "description": desc_text,
                 "extracted_skills": extracted,
-                "posted_at": now.isoformat(),
+                "posted_at": job.get("posted_at") or now.isoformat(),
                 "scraped_at": now.isoformat(),
+                "last_seen_at": now.isoformat(),
                 "scrape_run_id": run_id,
                 "hash": job_hash,
-                "url": f"https://{source}.example.com/jobs/{job_hash[:10]}",
+                "url": url or f"https://{source}.example.com/jobs/{job_hash[:10]}",
             }
             await db.job_postings.insert_one(doc)
             new_count += 1
@@ -353,8 +422,9 @@ async def _execute_in_process_scraper(db: AsyncIOMotorDatabase, source: str, run
                     "pages_fetched": pages_fetched,
                     "postings_new": new_count,
                     "postings_dupe": dupe_count,
-                    "errors": [],
+                    "errors": ["LinkedIn rate-limited; used public tech API feed"] if rate_limited and not used_fallback else [],
                     "blocked": False,
+                    "used_fallback": used_fallback,
                 }
             },
         )
@@ -372,6 +442,64 @@ async def _execute_in_process_scraper(db: AsyncIOMotorDatabase, source: str, run
 
 
 # ── Scrape run history ────────────────────────────────────────────────────────
+
+@router.get("/data")
+async def list_scraped_data(
+    source: str | None = None,
+    limit: int = Query(default=30, ge=1, le=100),
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    """Return latest updated scraped job postings and online courses."""
+    jobs: list[dict[str, Any]] = []
+    courses: list[dict[str, Any]] = []
+
+    job_sources = {"linkedin", "rozee", "pakistan_ats", "remotive", "arbeitnow", "aggregator"}
+    if not source or source in job_sources:
+        j_query: dict[str, Any] = {"source": source} if source in job_sources else {}
+        async for doc in db.job_postings.find(j_query).sort("scraped_at", -1).limit(limit):
+            jobs.append(
+                {
+                    "id": str(doc["_id"]),
+                    "kind": "job",
+                    "source": doc.get("source", ""),
+                    "title": doc.get("title", ""),
+                    "subtitle": f"{doc.get('company', '')} · {doc.get('location', '')}".strip(" ·"),
+                    "skills": [s.get("name", "") for s in (doc.get("extracted_skills") or []) if s.get("name")],
+                    "url": doc.get("url", ""),
+                    "updated_at": doc.get("last_seen_at") or doc.get("scraped_at") or doc.get("posted_at"),
+                }
+            )
+
+    if not source or source in {"coursera", "udemy"}:
+        c_query: dict[str, Any] = {"provider": source} if source in {"coursera", "udemy"} else {}
+        async for doc in db.external_courses.find(c_query).sort("fetched_at", -1).limit(limit):
+            fetched = doc.get("fetched_at")
+            courses.append(
+                {
+                    "id": str(doc["_id"]),
+                    "kind": "course",
+                    "source": doc.get("provider", ""),
+                    "title": doc.get("title", ""),
+                    "subtitle": f"{doc.get('level', 'All Levels')} · ★ {doc.get('rating', 4.6)}",
+                    "skills": list(doc.get("skills") or []),
+                    "url": doc.get("url", ""),
+                    "updated_at": fetched.isoformat() if isinstance(fetched, datetime) else fetched,
+                }
+            )
+
+    combined = sorted(
+        [*jobs, *courses],
+        key=lambda item: str(item.get("updated_at") or ""),
+        reverse=True,
+    )[:limit]
+    return {
+        "items": combined,
+        "counts": {
+            "jobs": await db.job_postings.count_documents({}),
+            "courses": await db.external_courses.count_documents({}),
+        },
+    }
+
 
 @router.get("/runs")
 async def list_scrape_runs(

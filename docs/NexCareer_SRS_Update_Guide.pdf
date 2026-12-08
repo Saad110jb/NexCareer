@@ -1,0 +1,502 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 7206 >>
+stream
+0.043 0.122 0.200 rg
+0 739.89 595.28 102 re f
+0.080 0.450 0.720 rg
+0 735.89 595.28 4 re f
+1 1 1 rg
+BT /F2 18.5 Tf
+38.00 799.89 Td (NexCareer - SRS Document Update Guide) Tj ET
+0.85 0.90 0.96 rg
+BT /F1 9.8 Tf
+38.00 778.89 Td (Exact Code-to-Document Changes Needed in Your 79-Page NexCareer_SRS.pdf) Tj ET
+0.65 0.76 0.88 rg
+BT /F1 8.4 Tf
+38.00 757.89 Td (FAST-NUCES FYP  |  Team: M. Saad \(22F-3411\), M. Saood \(22F-0504\), Sohaib Ahmad \(22F-3805\)  |  Date: 2026-12-08) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 9.0 Tf 38.00 715.89 Td (Use this checklist while editing your Word/SRS document before final FYP submission. Every item below) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 9.0 Tf 38.00 703.29 Td (lists the exact SRS section, page, figure, or table number, what the old document currently says, and) Tj ET
+0.18 0.22 0.28 rg
+BT /F1 9.0 Tf 38.00 690.69 Td (what to write instead so your report matches your real NexCareer v2 code 100%.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.0 Tf 38.00 670.09 Td (Part 1: Architecture, Tech Stack & AI Engine Changes) Tj ET
+0.080 0.450 0.720 RG 1.1 w
+38.00 665.09 m 557.28 665.09 l S
+0.982 0.987 0.994 rg
+38.00 468.39 519.28 183.70 re f
+0.83 0.87 0.92 RG 0.55 w
+38.00 468.39 519.28 183.70 re S
+0.080 0.450 0.720 rg
+38.00 468.39 3.4 183.70 re f
+0.92 0.945 0.978 rg
+41.40 632.59 515.88 19.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.4 Tf 47.00 638.89 Td (1. System Architecture & Backend Stack) Tj ET
+0.080 0.450 0.720 rg
+BT /F2 7.8 Tf 482.88 639.09 Td (ARCHITECTURE) Tj ET
+0.18 0.28 0.42 rg
+BT /F2 8.2 Tf 47.00 621.59 Td (Where in SRS: Section 4.2 \(p. 11-12\), Fig. 3 Activity Diagram \(p. 47\), Fig. 21 Component Diagram) Tj ET
+0.18 0.28 0.42 rg
+BT /F2 8.2 Tf 47.00 610.19 Td (\(p. 65\)) Tj ET
+0.58 0.16 0.16 rg
+BT /F1 8.3 Tf 47.00 598.79 Td (Old SRS says: Dual backend \(FastAPI + Node.js\), where Node.js handles API gateway, middleware, and) Tj ET
+0.58 0.16 0.16 rg
+BT /F1 8.3 Tf 47.00 587.39 Td (notifications.) Tj ET
+0.06 0.38 0.22 rg
+BT /F2 8.4 Tf 47.00 573.99 Td (Update to \(Matches Actual Code\):) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 562.59 Td (- Replace the dual backend with a single Python FastAPI backend \(backend/\) + a private FastAPI) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 551.19 Td (AI Engine \(ai-engine/\). Node.js \(server-node/\) was retired in v2.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 539.79 Td (- Add Redis 7 for real-time Streams, Pub/Sub notifications, WebSocket fan-out, and rate) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 528.39 Td (limiting.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 516.99 Td (- Add Celery + Celery Beat for background tasks, scheduled scrapers, and 24h/1h meeting) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 505.59 Td (reminders.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 494.19 Td (- Add Nginx \(infra/nginx/nginx.conf\) as the reverse proxy and security header layer.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 482.79 Td (- Add the isolated Linux Sandbox Runner \(sandbox-runner/\) for safe auto-graded coding tests.) Tj ET
+0.982 0.987 0.994 rg
+38.00 334.19 519.28 126.70 re f
+0.83 0.87 0.92 RG 0.55 w
+38.00 334.19 519.28 126.70 re S
+0.080 0.450 0.720 rg
+38.00 334.19 3.4 126.70 re f
+0.92 0.945 0.978 rg
+41.40 441.39 515.88 19.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.4 Tf 47.00 447.69 Td (2. Frontend Technology Stack) Tj ET
+0.080 0.450 0.720 rg
+BT /F2 7.8 Tf 491.28 447.89 Td (FRONTEND) Tj ET
+0.18 0.28 0.42 rg
+BT /F2 8.2 Tf 47.00 430.39 Td (Where in SRS: Section 2.7.2 \(p. 4\), Section 4.1 \(p. 11\), Section 5.2 \(p. 13\)) Tj ET
+0.58 0.16 0.16 rg
+BT /F1 8.3 Tf 47.00 418.99 Td (Old SRS says: Lists only 'React.js & Tailwind CSS'.) Tj ET
+0.06 0.38 0.22 rg
+BT /F2 8.4 Tf 47.00 405.59 Td (Update to \(Matches Actual Code\):) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 394.19 Td (- Update to React 18 + TypeScript + Vite + Tailwind CSS.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 382.79 Td (- Add Zustand for storing the short-lived JWT access token safely in memory \(not localStorage\).) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 371.39 Td (- Add Axios \(frontend/src/api/client.ts\) with single-flight token refresh and automatic) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 359.99 Td (X-CSRF-Token header attachment.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 348.59 Td (- Add Vitest + ESLint for automated frontend unit testing and strict code quality checks.) Tj ET
+0.982 0.987 0.994 rg
+38.00 85.99 519.28 240.70 re f
+0.83 0.87 0.92 RG 0.55 w
+38.00 85.99 519.28 240.70 re S
+0.080 0.450 0.720 rg
+38.00 85.99 3.4 240.70 re f
+0.92 0.945 0.978 rg
+41.40 307.19 515.88 19.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.4 Tf 47.00 313.49 Td (3. AI & Machine Learning Engine Models) Tj ET
+0.080 0.450 0.720 rg
+BT /F2 7.8 Tf 491.28 313.69 Td (AI ENGINE) Tj ET
+0.18 0.28 0.42 rg
+BT /F2 8.2 Tf 47.00 296.19 Td (Where in SRS: Abstract \(p. iii\), Section 2.7.2 \(p. 4\), Section 4.4 \(p. 12\), UC-03 / UC-05 / UC-12) Tj ET
+0.18 0.28 0.42 rg
+BT /F2 8.2 Tf 47.00 284.79 Td (/ UC-14) Tj ET
+0.58 0.16 0.16 rg
+BT /F1 8.3 Tf 47.00 273.39 Td (Old SRS says: Lists 'XGBoost, BERT, and SBERT' without explainability, local LLM briefings, or) Tj ET
+0.58 0.16 0.16 rg
+BT /F1 8.3 Tf 47.00 261.99 Td (drift monitoring.) Tj ET
+0.06 0.38 0.22 rg
+BT /F2 8.4 Tf 47.00 248.59 Td (Update to \(Matches Actual Code\):) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 237.19 Td (- Highlight 100% Local AI: all models run locally inside ai-engine/ with zero paid external AI) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 225.79 Td (APIs.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 214.39 Td (- Career Prediction: XGBoost \(multi:softprob\) + SHAP TreeExplainer \(top-5 feature attributions\)) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 202.99 Td (+ Probability Calibration + PSI Drift Detection + ModelRegistry \(atomic promotion & 1-click) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 191.59 Td (rollback\).) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 180.19 Td (- Data Transparency: Mention that XGBoost bootstraps on a 3,000-row synthetic alumni seed) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 168.79 Td (\(seed_alumni.csv\) with a UI notice until real university alumni CSV records are uploaded.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 157.39 Td (- Course & Syllabus RAG: SBERT \(all-MiniLM-L6-v2, 384-D embeddings\) with deterministic hash) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 145.99 Td (fallback + LocalVectorStore / AtlasVectorStore.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 134.59 Td (- Skill & Interest Extraction: Canonical skill taxonomy/alias matching + SBERT semantic) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 123.19 Td (similarity fallback \(clarify that live GPU fine-tuned BERT weights are not used\).) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 111.79 Td (- NEW AI Feature: Local Qwen2.5-1.5B-Instruct + PEFT LoRA \(with deterministic fallback in) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 100.39 Td (counselor_ai.py\) powering Counselor Pre-Meeting AI Briefings and student action plans.) Tj ET
+0.82 0.86 0.91 RG 0.5 w
+38.00 34 m 557.28 34 l S
+0.45 0.50 0.56 rg
+BT /F1 8 Tf 38.00 22 Td (NexCareer SRS Document Update Checklist - Code vs. Document Diff) Tj ET
+BT /F1 8 Tf 505.28 22 Td (Page 1 of 3) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 8065 >>
+stream
+0.043 0.122 0.200 rg
+0 809.89 595.28 32 re f
+0.080 0.450 0.720 rg
+0 807.89 595.28 2 re f
+1 1 1 rg
+BT /F2 9 Tf
+38.00 820.89 Td (NexCareer - SRS Document Update Guide) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.0 Tf 38.00 785.89 Td (Part 2: Job Market Scraper & Use Case Changes) Tj ET
+0.080 0.450 0.720 RG 1.1 w
+38.00 780.89 m 557.28 780.89 l S
+0.982 0.987 0.994 rg
+38.00 527.19 519.28 240.70 re f
+0.83 0.87 0.92 RG 0.55 w
+38.00 527.19 519.28 240.70 re S
+0.080 0.450 0.720 rg
+38.00 527.19 3.4 240.70 re f
+0.92 0.945 0.978 rg
+41.40 748.39 515.88 19.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.4 Tf 47.00 754.69 Td (4. Job Market Scraping Sources & Cron Frequencies) Tj ET
+0.080 0.450 0.720 rg
+BT /F2 7.8 Tf 491.28 754.89 Td (SCRAPER) Tj ET
+0.18 0.28 0.42 rg
+BT /F2 8.2 Tf 47.00 737.39 Td (Where in SRS: Sec 2.2, 2.4, 2.5, 4.5; UC-08 \(p. 18, 31-33\); UC-13 \(p. 20, 39-40\); Fig. 1 \(p. 14\),) Tj ET
+0.18 0.28 0.42 rg
+BT /F2 8.2 Tf 47.00 725.99 Td (Fig. 11 \(p. 55\), Fig. 16 \(p. 60\)) Tj ET
+0.58 0.16 0.16 rg
+BT /F1 8.3 Tf 47.00 714.59 Td (Old SRS says: Selenium + BeautifulSoup scraping LinkedIn, Rozee.pk, and Upwork on a 'weekly') Tj ET
+0.58 0.16 0.16 rg
+BT /F1 8.3 Tf 47.00 703.19 Td (schedule \(Fig. 1 also lists Indeed & Skilljar\).) Tj ET
+0.06 0.38 0.22 rg
+BT /F2 8.4 Tf 47.00 689.79 Td (Update to \(Matches Actual Code\):) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 678.39 Td (- Update to a Zero-Block Pluggable Multi-Source Architecture \(scraper/sources/public_boards.py\):) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 666.99 Td (- 1\) Rozee.pk \(Selenium + YAML selectors, optional/lazy-loaded\).) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 655.59 Td (- 2\) Pakistan ATS Public JSON Boards \(pakistan_ats\): live Greenhouse JSON feeds of top Pakistani) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 644.19 Td (tech employers \(Motive, Careem; configurable via PAKISTAN_ATS_BOARDS\).) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 632.79 Td (- 3\) Remotive \(remotive\) & Arbeitnow \(arbeitnow\): free public tech/remote JSON job APIs.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 621.39 Td (- 4\) Aggregator API \(aggregator\): optional JSearch \(RapidAPI\) / SerpApi Google Jobs filtered for) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 609.99 Td (Pakistan.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 598.59 Td (- 5\) CSV Folder \(csv\) & Generic REST API \(api\) adapters for offline/custom imports.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 587.19 Td (- Explain LinkedIn & Upwork honestly: direct HTML scraping is intentionally disabled for) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 575.79 Td (ToS/anti-bot/Cloudflare compliance, replaced by legal public ATS JSON feeds and aggregator APIs.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 564.39 Td (- UC-13 Schedules: Update from 'weekly' to Hourly, Every 6h, Every 12h, Daily, Weekly, Twice a) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 552.99 Td (Month \(1st & 15th\), Monthly, Quarterly \(3 Months\), and Per Semester \(6 Months\) with) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 541.59 Td (SCRAPER_MIN_INTERVAL_MIN guard.) Tj ET
+0.982 0.987 0.994 rg
+38.00 358.79 519.28 160.90 re f
+0.83 0.87 0.92 RG 0.55 w
+38.00 358.79 519.28 160.90 re S
+0.080 0.450 0.720 rg
+38.00 358.79 3.4 160.90 re f
+0.92 0.945 0.978 rg
+41.40 500.19 515.88 19.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.4 Tf 47.00 506.49 Td (5. UC-02 \(Goals & Interests\) and UC-06 \(Assessments & Sandbox\)) Tj ET
+0.080 0.450 0.720 rg
+BT /F2 7.8 Tf 491.28 506.69 Td (USE CASES) Tj ET
+0.18 0.28 0.42 rg
+BT /F2 8.2 Tf 47.00 489.19 Td (Where in SRS: UC-02 \(p. 23-24, Fig. 5 p. 49\) and UC-06 \(p. 29-30, Fig. 9 p. 53\)) Tj ET
+0.58 0.16 0.16 rg
+BT /F1 8.3 Tf 47.00 477.79 Td (Old SRS says: UC-02 Step 2 mentions 'descriptive text or voice command'. UC-06 does not mention) Tj ET
+0.58 0.16 0.16 rg
+BT /F1 8.3 Tf 47.00 466.39 Td (Linux sandbox isolation or exam guards.) Tj ET
+0.06 0.38 0.22 rg
+BT /F2 8.4 Tf 47.00 452.99 Td (Update to \(Matches Actual Code\):) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 441.59 Td (- UC-02 Fix: Remove 'or voice command' from Step 2 and SSD Fig. 5. Keep text input, NLP) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 430.19 Td (skill/interest extraction, vague-input detection, and manual searchable domain selection.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 418.79 Td (- UC-06 Additions: Document the isolated Linux coding sandbox \(sandbox-runner/\) using seccomp) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 407.39 Td (socket-deny, 128MB RAM limit, 5s timeout, read-only rootfs, cap_drop: ALL, pids_limit: 50, and) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 395.99 Td (fail-closed safety off Linux.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 384.59 Td (- UC-06 Exam Controls: Add server-side expiry timer, autosave, single-active-attempt guard,) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 373.19 Td (feedback-before-retake gate, and Admin question-approval workflow \(admin_questions.py\).) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.0 Tf 38.00 347.29 Td (Part 3: Security Hardening, New Features & Database Schema) Tj ET
+0.080 0.450 0.720 RG 1.1 w
+38.00 342.29 m 557.28 342.29 l S
+0.982 0.987 0.994 rg
+38.00 88.59 519.28 240.70 re f
+0.83 0.87 0.92 RG 0.55 w
+38.00 88.59 519.28 240.70 re S
+0.080 0.450 0.720 rg
+38.00 88.59 3.4 240.70 re f
+0.92 0.945 0.978 rg
+41.40 309.79 515.88 19.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.4 Tf 47.00 316.09 Td (6. Security Architecture & OWASP Hardening \(Strong Viva Point\)) Tj ET
+0.080 0.450 0.720 rg
+BT /F2 7.8 Tf 491.28 316.29 Td (SECURITY) Tj ET
+0.18 0.28 0.42 rg
+BT /F2 8.2 Tf 47.00 298.79 Td (Where in SRS: Section 3.3.2 & 3.3.4 \(p. 11\), UC-16 \(p. 43-44\), UC-17 \(p. 45-46\)) Tj ET
+0.58 0.16 0.16 rg
+BT /F1 8.3 Tf 47.00 287.39 Td (Old SRS says: Basic JWT/bcrypt mention without CSRF defense, NoSQL body sanitization, CSP, or) Tj ET
+0.58 0.16 0.16 rg
+BT /F1 8.3 Tf 47.00 275.99 Td (encryption details.) Tj ET
+0.06 0.38 0.22 rg
+BT /F2 8.4 Tf 47.00 262.59 Td (Update to \(Matches Actual Code\):) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 251.19 Td (- Password Hashing: Argon2id \(update any mention of bcrypt\).) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 239.79 Td (- Session Security: 15-minute in-memory JWT + 7-day rotating refresh tokens in HttpOnly; Secure;) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 228.39 Td (SameSite=strict cookies with token-family reuse detection.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 216.99 Td (- CSRF Protection: Double-Submit CSRF cookie \(nexcareer_csrf\) + X-CSRF-Token header +) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 205.59 Td (Origin/Referer allowlist on /auth/refresh and /auth/logout.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 194.19 Td (- OWASP Middleware & Headers: Strict CSP \(script-src 'self', no 'unsafe-inline' on APIs,) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 182.79 Td (object-src 'none', base-uri 'self'\), HSTS, X-Frame-Options: DENY \(aligned in FastAPI & Nginx\),) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 171.39 Td (explicit CORS method/header allowlists.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 159.99 Td (- NoSQL Injection Defense: Recursive NoSQLSanitizerMiddleware blocking $ and .$ operators in) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 148.59 Td (both query parameters and JSON request bodies.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 137.19 Td (- Data & Endpoint Controls: Fernet encryption for private counselor_only notes,) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 125.79 Td (IDOR/assignment-scoped ownership checks, SlowAPI rate limiting, internal-network guard on) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 114.39 Td (/metrics, X-Internal-Key on ai-engine, PDF magic-byte validation, single-use WebSocket tickets) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 102.99 Td (\(/ws/ticket\), and GDPR export/delete \(/profile/me/export, DELETE /profile/me\).) Tj ET
+0.82 0.86 0.91 RG 0.5 w
+38.00 34 m 557.28 34 l S
+0.45 0.50 0.56 rg
+BT /F1 8 Tf 38.00 22 Td (NexCareer SRS Document Update Checklist - Code vs. Document Diff) Tj ET
+BT /F1 8 Tf 505.28 22 Td (Page 2 of 3) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 8167 >>
+stream
+0.043 0.122 0.200 rg
+0 809.89 595.28 32 re f
+0.080 0.450 0.720 rg
+0 807.89 595.28 2 re f
+1 1 1 rg
+BT /F2 9 Tf
+38.00 820.89 Td (NexCareer - SRS Document Update Guide) Tj ET
+0.982 0.987 0.994 rg
+38.00 594.79 519.28 195.10 re f
+0.83 0.87 0.92 RG 0.55 w
+38.00 594.79 519.28 195.10 re S
+0.080 0.450 0.720 rg
+38.00 594.79 3.4 195.10 re f
+0.92 0.945 0.978 rg
+41.40 770.39 515.88 19.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.4 Tf 47.00 776.69 Td (7. New Implemented Features Missing from Your SRS \(Add to Scope\)) Tj ET
+0.080 0.450 0.720 rg
+BT /F2 7.8 Tf 491.28 776.89 Td (NEW SCOPE) Tj ET
+0.18 0.28 0.42 rg
+BT /F2 8.2 Tf 47.00 759.39 Td (Where in SRS: Section 2.2 \(Product Scope\) & Section 3.1 \(System Features\)) Tj ET
+0.58 0.16 0.16 rg
+BT /F1 8.3 Tf 47.00 747.99 Td (Old SRS says: These completed v2 modules are not yet listed in the SRS document.) Tj ET
+0.06 0.38 0.22 rg
+BT /F2 8.4 Tf 47.00 734.59 Td (Update to \(Matches Actual Code\):) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 723.19 Td (- Real-Time Communication & Scheduling \(realtime.py\): WebSocket live notifications,) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 711.79 Td (HTML-sanitized Counselor <-> Student messaging, availability rules, conflict-checked meeting) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 700.39 Td (booking, 24h/1h Celery reminders, and .ics calendar downloads.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 688.99 Td (- Elective Enrollment & Rosters \(enrollments.py\): Student elective enrollment/withdrawal, live) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 677.59 Td (seat capacity tracking, and Admin CSV roster export.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 666.19 Td (- Counselor Collaboration \(counselor_collaboration.py\): AI pre-meeting briefings, shared student) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 654.79 Td (action items, CSV/PDF progress reports, automated risk-flag scanning, and versioned) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 643.39 Td (recommendation overrides.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 631.99 Td (- Super Admin Governance & Observability \(superadmin_system.py, search.py\): Feature flags, Head) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 620.59 Td (Admin provisioning, role-targeted broadcasts, immutable audit logs, error logs, Prometheus +) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 609.19 Td (Grafana metrics, and global Command Palette quick search.) Tj ET
+0.982 0.987 0.994 rg
+38.00 426.39 519.28 160.90 re f
+0.83 0.87 0.92 RG 0.55 w
+38.00 426.39 519.28 160.90 re S
+0.080 0.450 0.720 rg
+38.00 426.39 3.4 160.90 re f
+0.92 0.945 0.978 rg
+41.40 567.79 515.88 19.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.4 Tf 47.00 574.09 Td (8. Database Schema \(Normalized MongoDB + GridFS\)) Tj ET
+0.080 0.450 0.720 rg
+BT /F2 7.8 Tf 491.28 574.29 Td (DATABASE) Tj ET
+0.18 0.28 0.42 rg
+BT /F2 8.2 Tf 47.00 556.79 Td (Where in SRS: Section 6.10, Fig. 28 Database Schema \(p. 70-71\)) Tj ET
+0.58 0.16 0.16 rg
+BT /F1 8.3 Tf 47.00 545.39 Td (Old SRS says: Shows one monolithic nested nex_career_data JSON document with bcrypt hash) Tj ET
+0.58 0.16 0.16 rg
+BT /F1 8.3 Tf 47.00 533.99 Td (\($2b$12$...\) and 'LinkedIn Learning'.) Tj ET
+0.06 0.38 0.22 rg
+BT /F2 8.4 Tf 47.00 520.59 Td (Update to \(Matches Actual Code\):) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 509.19 Td (- Replace with the actual normalized multi-collection MongoDB design: users, authorized_users,) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 497.79 Td (signup_requests, student_profiles, career_predictions, skill_gap_reports, recommendations,) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 486.39 Td (recommendation_overrides, enrollments, assessments, questions, student_notes, risk_flags,) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 474.99 Td (meetings, conversations, notifications, domains, skills, careers, courses, syllabi,) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 463.59 Td (job_postings, market_snapshots, scrape_runs, scraper_schedules, external_courses, audit_logs.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 452.19 Td (- Add MongoDB GridFS buckets used to store uploaded PDF transcripts and course syllabi.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 440.79 Td (- Change the sample password hash from $2b$12$... \(bcrypt\) to $argon2id$... \(Argon2id\).) Tj ET
+0.982 0.987 0.994 rg
+38.00 257.99 519.28 160.90 re f
+0.83 0.87 0.92 RG 0.55 w
+38.00 257.99 519.28 160.90 re S
+0.080 0.450 0.720 rg
+38.00 257.99 3.4 160.90 re f
+0.92 0.945 0.978 rg
+41.40 399.39 515.88 19.50 re f
+0.043 0.122 0.200 rg
+BT /F2 9.4 Tf 47.00 405.69 Td (9. Add Testing & CI/CD Quality Assurance Section) Tj ET
+0.080 0.450 0.720 rg
+BT /F2 7.8 Tf 482.88 405.89 Td (TESTING / CI) Tj ET
+0.18 0.28 0.42 rg
+BT /F2 8.2 Tf 47.00 388.39 Td (Where in SRS: Recommended new subsection at end of Section 3 or Testing Chapter) Tj ET
+0.58 0.16 0.16 rg
+BT /F1 8.3 Tf 47.00 376.99 Td (Old SRS says: No automated test counts, security tests, or CI/CD pipeline documented yet.) Tj ET
+0.06 0.38 0.22 rg
+BT /F2 8.4 Tf 47.00 363.59 Td (Update to \(Matches Actual Code\):) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 352.19 Td (- Automated Test Suite \(164+ passing tests\): Backend \(103 tests incl. 5 security hardening &) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 340.79 Td (automated route-scan tests\), AI Engine \(23\), Scraper \(7\), Sandbox \(6 + 1 Linux seccomp test\),) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 329.39 Td (Frontend Vitest \(25\) with 0 ESLint errors and clean Vite build.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 317.99 Td (- CI/CD Pipeline \(.github/workflows/ci.yml\): Blocking GitHub Actions gates for mypy type) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 306.59 Td (checking, pytest with >= 75% coverage gate, ESLint, Vite production build, and Ubuntu Linux) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 295.19 Td (sandbox verification.) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 50.00 283.79 Td (- Performance Testing: Include reference to the k6 load test script \(infra/k6/load_test.js\) and) Tj ET
+0.12 0.16 0.22 rg
+BT /F1 8.4 Tf 56.00 272.39 Td (NexCareer_Test_Report.pdf.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.0 Tf 38.00 246.49 Td (Part 4: Quick Typo & Formatting Fixes in NexCareer_SRS.pdf) Tj ET
+0.080 0.450 0.720 RG 1.1 w
+38.00 241.49 m 557.28 241.49 l S
+0.996 0.985 0.965 rg
+38.00 78.99 519.28 149.50 re f
+0.88 0.78 0.62 RG 0.6 w
+38.00 78.99 519.28 149.50 re S
+0.78 0.42 0.08 rg
+38.00 78.99 3.4 149.50 re f
+0.97 0.93 0.87 rg
+41.40 208.99 515.88 19.50 re f
+0.42 0.20 0.03 rg
+BT /F2 9.4 Tf 47.00 215.29 Td (Quick Formatting & Typo Fixes Spotted in NexCareer_SRS.pdf) Tj ET
+0.20 0.16 0.12 rg
+BT /F1 8.4 Tf 48.00 197.49 Td ([Cover Page, p. 1] Found: Year '2025' and 'Sohaib Ahmad\(22F-3805\)' -> Fix: Update year to '2026') Tj ET
+0.20 0.16 0.12 rg
+BT /F1 8.4 Tf 56.00 185.89 Td (\(if submitting in 2026\) and add space: 'Sohaib Ahmad \(22F-3805\)') Tj ET
+0.20 0.16 0.12 rg
+BT /F1 8.4 Tf 48.00 174.29 Td ([Table of Contents, p. iv] Found: Jumps from 2.7.4 straight to 4. Tools and Technologies -> Fix:) Tj ET
+0.20 0.16 0.12 rg
+BT /F1 8.4 Tf 56.00 162.69 Td (Add missing Section '3. System Requirements Specification \(p. 7-11\)' to the TOC) Tj ET
+0.20 0.16 0.12 rg
+BT /F1 8.4 Tf 48.00 151.09 Td ([List of Tables, p. vii] Found: Table 30 says 'Attempt Auto-Graded Assessment \(UC-06 - RAG) Tj ET
+0.20 0.16 0.12 rg
+BT /F1 8.4 Tf 56.00 139.49 Td (Role\)' -> Fix: Fix title to 'Recommend University Electives \(UC-05 - RAG Role\)' to match p. 27) Tj ET
+0.20 0.16 0.12 rg
+BT /F1 8.4 Tf 48.00 127.89 Td ([Table 30, p. 27] Found: Copy-paste typo says 'Clinical RAG' -> Fix: Change 'Clinical RAG' to) Tj ET
+0.20 0.16 0.12 rg
+BT /F1 8.4 Tf 56.00 116.29 Td ('Educational / Curriculum RAG') Tj ET
+0.20 0.16 0.12 rg
+BT /F1 8.4 Tf 48.00 104.69 Td ([Fig. 2 Use Case Diagram, p. 15] Found: Typos: 'Counsler', 'Catalouge', 'Scrap Job Data' -> Fix:) Tj ET
+0.20 0.16 0.12 rg
+BT /F1 8.4 Tf 56.00 93.09 Td (Fix spelling to 'Counselor', 'Catalog', and 'Scrape Job Data') Tj ET
+0.82 0.86 0.91 RG 0.5 w
+38.00 34 m 557.28 34 l S
+0.45 0.50 0.56 rg
+BT /F1 8 Tf 38.00 22 Td (NexCareer SRS Document Update Checklist - Code vs. Document Diff) Tj ET
+BT /F1 8 Tf 505.28 22 Td (Page 3 of 3) Tj ET
+endstream
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000133 00000 n 
+0000000203 00000 n 
+0000000278 00000 n 
+0000000420 00000 n 
+0000007677 00000 n 
+0000007819 00000 n 
+0000015935 00000 n 
+0000016078 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R >>
+startxref
+24297
+%%EOF

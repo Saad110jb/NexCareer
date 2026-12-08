@@ -1,10 +1,10 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Check, Copy, Eye, EyeOff, Globe, Key, LogOut, Pencil, Plus, RotateCcw, ShieldCheck, Trash2, Upload, UserCheck, Users, X } from 'lucide-react';
+import { Navigate } from 'react-router-dom';
+import { Check, Copy, Eye, EyeOff, Globe, Key, Pencil, Plus, RotateCcw, ShieldCheck, Trash2, Upload, UserCheck, Users, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../api/client';
 import { useAuthStore } from '../store/authStore';
-import { BrandLogo } from '../components/BrandLogo';
+import { AdminShell } from '../components/AdminShell';
 
 type AuthorizedUser = {
   id: string;
@@ -63,8 +63,6 @@ function getErrorMessage(err: unknown, fallback: string): string {
 
 export function AdminAccessPage() {
   const user = useAuthStore((state) => state.user);
-  const clearSession = useAuthStore((state) => state.clearSession);
-  const navigate = useNavigate();
 
   const isHeadAdmin = user?.role === 'super_admin' || Boolean(user?.is_head_admin);
 
@@ -84,6 +82,15 @@ export function AdminAccessPage() {
     temp_password?: string;
   } | null>(null);
   const [showPasswords, setShowPasswords] = useState(false);
+  const [newlyAddedEmail, setNewlyAddedEmail] = useState<string | null>(null);
+  const [confirmDeleteEmail, setConfirmDeleteEmail] = useState<string | null>(null);
+  const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
+  const [csvImportState, setCsvImportState] = useState<{
+    status: 'validating' | 'done' | 'error';
+    fileName: string;
+    created: number;
+    rejected: number;
+  } | null>(null);
 
   // Counselor batch assignments state
   const [counselors, setCounselors] = useState<CounselorUser[]>([]);
@@ -194,6 +201,8 @@ export function AdminAccessPage() {
         role: res.data.role,
         temp_password: tempPwd,
       });
+      setNewlyAddedEmail(res.data.email.toLowerCase());
+      window.setTimeout(() => setNewlyAddedEmail(null), 1500);
 
       setEmail('');
       await loadAccessRecords();
@@ -218,6 +227,7 @@ export function AdminAccessPage() {
   async function importCsv(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    setCsvImportState({ status: 'validating', fileName: file.name, created: 0, rejected: 0 });
     const body = new FormData();
     body.append('file', file);
     try {
@@ -226,9 +236,11 @@ export function AdminAccessPage() {
       });
       const createdCount = data.created?.length || 0;
       const rejectedCount = data.rejected?.length || 0;
+      setCsvImportState({ status: 'done', fileName: file.name, created: createdCount, rejected: rejectedCount });
       toast.success(`${createdCount} accounts processed; ${rejectedCount} rejected.`);
       await loadAccessRecords();
     } catch (err) {
+      setCsvImportState({ status: 'error', fileName: file.name, created: 0, rejected: 0 });
       toast.error(getErrorMessage(err, 'CSV import failed. Check file format and email domains.'));
     } finally {
       event.target.value = '';
@@ -293,17 +305,15 @@ export function AdminAccessPage() {
       await api.delete(`/access/authorized/${encodeURIComponent(record.email)}`);
       await loadAccessRecords();
       toast.success(`Access revoked for ${record.email}.`);
-    } catch {
-      toast.error('Access could not be revoked.');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Access could not be revoked.'));
     }
   }
 
   async function deletePermanent(record: AuthorizedUser) {
-    if (!window.confirm(`Are you sure you want to permanently delete ${record.email}? This cannot be undone.`)) {
-      return;
-    }
     try {
       await api.delete(`/access/authorized/${encodeURIComponent(record.email)}/permanent`);
+      setConfirmDeleteEmail(null);
       await loadAccessRecords();
       toast.success(`Account ${record.email} permanently deleted.`);
     } catch (err) {
@@ -378,12 +388,6 @@ export function AdminAccessPage() {
     toast.success(`${label} copied to clipboard!`);
   }
 
-  async function signOut() {
-    await api.post('/auth/logout').catch(() => undefined);
-    clearSession();
-    navigate('/login');
-  }
-
   const emailHint = role === 'student'
     ? 'Student domain must be @cfd.nu.edu.pk'
     : 'Admin/Counselor domain must be @nu.edu.pk';
@@ -393,41 +397,33 @@ export function AdminAccessPage() {
     : 'e.g. name@nu.edu.pk';
 
   return (
-    <main className="admin-shell">
-      <header className="admin-header">
-        <div className="brand-lockup">
-          <BrandLogo variant="full" size="md" />
-          <span className="crumb">ADMIN / ACCESS</span>
-        </div>
-        <nav className="admin-nav">
-          {user.role === 'super_admin' && (
-            <Link to="/super/models" style={{ fontWeight: 600, color: '#047857' }}>
-              Super Admin
-            </Link>
-          )}
-          <Link to="/admin/courses">Catalog</Link>
-          <Link to="/admin/syllabi">Syllabi</Link>
-          <button className="icon-button" onClick={() => void signOut()} aria-label="Sign out" title="Sign out">
-            <LogOut size={18} />
-          </button>
-        </nav>
-      </header>
-
-      <section className="admin-content">
+    <AdminShell active="access">
         <div className="page-heading">
           <div>
-            <p className="eyebrow">IDENTITY &amp; PERMISSIONS</p>
             <h1>Access Control &amp; Governance</h1>
+            <p className="mt-1 text-[0.875rem] text-[#52606D] dark:text-[#94A3B8]">
+              University access policies, batch assignments, and domain verification.
+            </p>
           </div>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <span className="role-chip">
-              <ShieldCheck size={15} /> {user.role.replace('_', ' ')}
+          <div className="inline-flex items-center rounded-[8px] border border-[#E2E6EC] dark:border-[#1E293B] bg-white dark:bg-[#111722] p-0.5 text-[0.8rem]">
+            <span
+              className={`px-2.5 py-1 rounded-[6px] font-medium ${
+                !isHeadAdmin
+                  ? 'bg-[#0F4C81] dark:bg-[#2563EB] text-white'
+                  : 'text-[#829AB1] dark:text-[#64748B]'
+              }`}
+            >
+              Admin
             </span>
-            {isHeadAdmin && (
-              <span className="role-chip" style={{ background: '#7c3aed', color: '#fff', border: 'none' }}>
-                Head Admin
-              </span>
-            )}
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] font-medium ${
+                isHeadAdmin
+                  ? 'bg-[#0F4C81] dark:bg-[#2563EB] text-white'
+                  : 'text-[#829AB1] dark:text-[#64748B]'
+              }`}
+            >
+              <ShieldCheck size={14} /> Head Admin
+            </span>
           </div>
         </div>
 
@@ -580,6 +576,51 @@ export function AdminAccessPage() {
                 </button>
               </form>
 
+              {/* CSV Bulk Import Progress Drawer */}
+              {csvImportState && (
+                <div className="admin-domain-enter mt-3 rounded-[8px] border border-[#E2E6EC] dark:border-[#1E293B] bg-[#FAF9F6] dark:bg-[#0B0F17] p-3">
+                  <div className="flex items-center justify-between gap-2 text-[0.8125rem] mb-2">
+                    <span className="font-medium text-[#0B1F33] dark:text-[#F1F5F9]">
+                      {csvImportState.status === 'validating'
+                        ? `Validating ${csvImportState.fileName} against domain policies…`
+                        : csvImportState.status === 'done'
+                        ? `Processed ${csvImportState.fileName}`
+                        : `Validation failed for ${csvImportState.fileName}`}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {csvImportState.status === 'done' && (
+                        <span className="inline-flex items-center rounded-full bg-[#4CB034]/12 border border-[#4CB034]/25 px-2.5 py-0.5 text-[0.72rem] font-semibold text-[#338221] dark:text-[#4CB034] tabular-nums">
+                          {csvImportState.created} Valid • {csvImportState.rejected} Rejected
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setCsvImportState(null)}
+                        aria-label="Dismiss CSV summary"
+                        className="border-0 bg-transparent text-[#829AB1] cursor-pointer"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-[#E2E6EC] dark:bg-[#1E293B] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${
+                        csvImportState.status === 'error'
+                          ? 'bg-[#DC2626]'
+                          : csvImportState.status === 'done'
+                          ? 'bg-[#4CB034]'
+                          : 'bg-[#0F4C81] dark:bg-[#2563EB]'
+                      }`}
+                      style={{
+                        width: csvImportState.status === 'validating' ? '65%' : '100%',
+                        transition: 'width 350ms cubic-bezier(0.22, 1, 0.36, 1)',
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
               {/* Authorized Users Table */}
               <div className="table-wrap" style={{ marginTop: '16px' }}>
                 <table>
@@ -596,9 +637,19 @@ export function AdminAccessPage() {
                   <tbody>
                     {authorized.map((record) => {
                       const displayPwd = record.temp_password || (record.role === 'student' ? `${record.email.split('@')[0]}@123` : '—');
+                      const isSelf = record.email.toLowerCase() === (user?.email || '').toLowerCase();
+                      const isNewlyAdded = newlyAddedEmail === record.email.toLowerCase();
+                      const isConfirmingDelete = confirmDeleteEmail === record.email;
                       return (
-                        <tr key={record.id}>
-                          <td><strong>{record.email}</strong></td>
+                        <tr key={record.id} className={isNewlyAdded ? 'admin-row-insert' : undefined}>
+                          <td>
+                            <strong>{record.email}</strong>
+                            {isSelf && (
+                              <span style={{ marginLeft: '6px', fontSize: '0.68rem', padding: '1px 6px', borderRadius: '999px', background: '#dcfce7', color: '#166534', fontWeight: 600 }}>
+                                You
+                              </span>
+                            )}
+                          </td>
                           <td>
                             <span
                               style={{
@@ -616,18 +667,26 @@ export function AdminAccessPage() {
                           </td>
                           <td>{[record.batch, record.department].filter(Boolean).join(' · ') || '—'}</td>
                           {showPasswords && (
-                            <td>
-                              <span style={{ fontFamily: 'monospace', fontSize: '0.82rem', background: '#f8fafc', padding: '2px 6px', borderRadius: '4px' }}>
+                            <td className="transition-opacity duration-150">
+                              <span style={{ fontFamily: 'monospace', fontSize: '0.82rem', padding: '2px 6px', borderRadius: '4px' }}>
                                 {displayPwd}
                               </span>
                               {displayPwd !== '—' && (
                                 <button
                                   className="icon-button"
-                                  onClick={() => copyToClipboard(displayPwd, 'Password')}
+                                  onClick={() => {
+                                    copyToClipboard(displayPwd, 'Password');
+                                    setCopiedEmail(record.email);
+                                    window.setTimeout(() => setCopiedEmail(null), 1500);
+                                  }}
                                   title="Copy password"
                                   style={{ marginLeft: '6px' }}
                                 >
-                                  <Copy size={13} />
+                                  {copiedEmail === record.email ? (
+                                    <Check size={13} className="text-[#4CB034]" />
+                                  ) : (
+                                    <Copy size={13} />
+                                  )}
                                 </button>
                               )}
                             </td>
@@ -637,42 +696,68 @@ export function AdminAccessPage() {
                           </td>
                           <td>
                             <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end', alignItems: 'center' }}>
-                              <button
-                                className="icon-button"
-                                aria-label={`Edit ${record.email}`}
-                                onClick={() => openEditModal(record)}
-                                title="Edit user details"
-                              >
-                                <Pencil size={15} />
-                              </button>
-                              {record.status === 'revoked' ? (
-                                <button
-                                  className="icon-button"
-                                  style={{ color: '#059669' }}
-                                  aria-label={`Restore ${record.email}`}
-                                  onClick={() => void restore(record)}
-                                  title="Restore access (Enable login)"
-                                >
-                                  <RotateCcw size={15} />
-                                </button>
+                              {isConfirmingDelete ? (
+                                <div className="inline-flex items-center gap-1.5 rounded-full border border-[#FECACA] dark:border-[#7F1D1D] bg-[#FEF2F2] dark:bg-[#450A0A]/40 px-2.5 py-1 text-[0.75rem]">
+                                  <span className="font-medium text-[#B91C1C] dark:text-[#FCA5A5]">Confirm delete?</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => void deletePermanent(record)}
+                                    className="font-bold text-[#DC2626] hover:underline border-0 bg-transparent cursor-pointer px-1"
+                                  >
+                                    Yes
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteEmail(null)}
+                                    className="font-medium text-[#52606D] dark:text-[#94A3B8] hover:underline border-0 bg-transparent cursor-pointer px-1"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
                               ) : (
-                                <button
-                                  className="icon-button danger"
-                                  aria-label={`Revoke ${record.email}`}
-                                  onClick={() => void revoke(record)}
-                                  title="Revoke access"
-                                >
-                                  <X size={15} />
-                                </button>
+                                <>
+                                  <button
+                                    className="icon-button"
+                                    aria-label={`Edit ${record.email}`}
+                                    onClick={() => openEditModal(record)}
+                                    title="Edit user details"
+                                  >
+                                    <Pencil size={15} />
+                                  </button>
+                                  {!isSelf && (
+                                    <>
+                                      {record.status === 'revoked' ? (
+                                        <button
+                                          className="icon-button"
+                                          style={{ color: '#059669' }}
+                                          aria-label={`Restore ${record.email}`}
+                                          onClick={() => void restore(record)}
+                                          title="Restore access (Enable login)"
+                                        >
+                                          <RotateCcw size={15} />
+                                        </button>
+                                      ) : (
+                                        <button
+                                          className="icon-button danger"
+                                          aria-label={`Revoke ${record.email}`}
+                                          onClick={() => void revoke(record)}
+                                          title="Revoke access"
+                                        >
+                                          <X size={15} />
+                                        </button>
+                                      )}
+                                      <button
+                                        className="icon-button danger"
+                                        aria-label={`Delete ${record.email}`}
+                                        onClick={() => setConfirmDeleteEmail(record.email)}
+                                        title="Permanently delete user"
+                                      >
+                                        <Trash2 size={15} />
+                                      </button>
+                                    </>
+                                  )}
+                                </>
                               )}
-                              <button
-                                className="icon-button danger"
-                                aria-label={`Delete ${record.email}`}
-                                onClick={() => void deletePermanent(record)}
-                                title="Permanently delete user"
-                              >
-                                <Trash2 size={15} />
-                              </button>
                             </div>
                           </td>
                         </tr>
@@ -755,7 +840,7 @@ export function AdminAccessPage() {
                   </div>
                 </form>
               ) : (
-                <div style={{ padding: '10px 14px', background: '#f8fafc', borderRadius: '6px', marginBottom: '16px', fontSize: '0.85rem', color: '#64748b' }}>
+                <div className="rounded-[6px] border border-[#E2E6EC] dark:border-[#1E293B] bg-[#FAF9F6] dark:bg-[#0B0F17] px-3.5 py-2.5 mb-4 text-[0.85rem] text-[#52606D] dark:text-[#94A3B8]">
                   Counselor-to-batch assignments can only be configured by the <strong>Head Administrator</strong>.
                 </div>
               )}
@@ -855,7 +940,7 @@ export function AdminAccessPage() {
                   </button>
                 </form>
               ) : (
-                <div style={{ padding: '8px 12px', background: '#f8fafc', borderRadius: '4px', marginBottom: '12px', fontSize: '0.8rem', color: '#64748b' }}>
+                <div className="rounded-[6px] border border-[#E2E6EC] dark:border-[#1E293B] bg-[#FAF9F6] dark:bg-[#0B0F17] px-3 py-2 mb-3 text-[0.8rem] text-[#52606D] dark:text-[#94A3B8]">
                   Domain configuration is restricted to Head Administrator.
                 </div>
               )}
@@ -865,23 +950,15 @@ export function AdminAccessPage() {
                 {defaultDomains.map((d) => (
                   <div
                     key={d.domain}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '8px 12px',
-                      borderRadius: '4px',
-                      background: '#f8fafc',
-                      border: '1px solid #e2e8f0',
-                    }}
+                    className="flex justify-between items-center px-3 py-2 rounded-[8px] border border-[#E2E6EC] dark:border-[#1E293B] bg-[#FAF9F6] dark:bg-[#0B0F17]"
                   >
                     <div>
-                      <strong style={{ color: '#0f172a' }}>@{d.domain}</strong>
-                      <span style={{ marginLeft: '8px', fontSize: '0.72rem', color: '#64748b' }}>
+                      <strong className="text-[#0B1F33] dark:text-[#F1F5F9]">@{d.domain}</strong>
+                      <span className="ml-2 text-[0.72rem] text-[#52606D] dark:text-[#94A3B8]">
                         ({d.role_scope === 'student' ? 'Student Default' : 'Staff Default'})
                       </span>
                     </div>
-                    <span style={{ fontSize: '0.72rem', padding: '2px 6px', background: '#e2e8f0', borderRadius: '4px', color: '#475569' }}>
+                    <span className="text-[0.72rem] px-2 py-0.5 rounded bg-[#E2E6EC] dark:bg-[#1E293B] text-[#52606D] dark:text-[#94A3B8] font-medium">
                       System Default
                     </span>
                   </div>
@@ -890,19 +967,12 @@ export function AdminAccessPage() {
                 {customDomains.map((d) => (
                   <div
                     key={d.domain}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '8px 12px',
-                      borderRadius: '4px',
-                      background: '#eff6ff',
-                      border: '1px solid #bfdbfe',
-                    }}
+                    className="admin-domain-enter flex justify-between items-center px-3 py-2 rounded-[8px] border border-[#0F4C81]/25 dark:border-[#2563EB]/40 bg-[#0F4C81]/[0.06] dark:bg-[#2563EB]/15"
                   >
-                    <div>
-                      <strong style={{ color: '#1e3a8a' }}>@{d.domain}</strong>
-                      <span style={{ marginLeft: '8px', fontSize: '0.72rem', color: '#2563eb' }}>
+                    <div className="flex items-center gap-2">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#4CB034]" />
+                      <strong className="text-[#0F4C81] dark:text-[#60A5FA]">@{d.domain}</strong>
+                      <span className="text-[0.72rem] text-[#52606D] dark:text-[#94A3B8]">
                         ({d.role_scope.toUpperCase()})
                       </span>
                     </div>
@@ -961,7 +1031,6 @@ export function AdminAccessPage() {
             </section>
           </div>
         </div>
-      </section>
 
       {/* Edit User Modal */}
       {editingUser && (
@@ -987,17 +1056,10 @@ export function AdminAccessPage() {
           }}
         >
           <div
-            style={{
-              background: '#fff',
-              borderRadius: '12px',
-              maxWidth: '480px',
-              width: '100%',
-              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-              padding: '24px',
-            }}
+            className="bg-white dark:bg-[#111722] border border-[#E2E6EC] dark:border-[#1E293B] text-[#0B1F33] dark:text-[#F1F5F9] rounded-[12px] max-w-[480px] w-full shadow-2xl p-6"
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 id="edit-user-title" style={{ margin: 0, fontSize: '1.15rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 id="edit-user-title" className="m-0 text-[1.15rem] font-bold text-[#0B1F33] dark:text-[#F1F5F9] flex items-center gap-2">
                 <Pencil size={18} /> Edit Account
               </h3>
               <button
@@ -1009,13 +1071,13 @@ export function AdminAccessPage() {
               </button>
             </div>
 
-            <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: '#64748b' }}>
+            <p className="m-0 mb-4 text-[0.85rem] text-[#52606D] dark:text-[#94A3B8]">
               Updating account privileges and access status for <strong>{editingUser.email}</strong>.
             </p>
 
             <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                <label className="block text-[0.8rem] font-semibold text-[#52606D] dark:text-[#94A3B8] mb-1">
                   Role
                 </label>
                 <select
@@ -1073,13 +1135,16 @@ export function AdminAccessPage() {
                 <select
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value as typeof editStatus)}
+                  disabled={editingUser.email.toLowerCase() === (user?.email || '').toLowerCase()}
                   style={{ width: '100%' }}
                 >
                   <option value="authorized">Authorized (Active — User can log in)</option>
                   <option value="revoked">Revoked (Disabled — Login blocked)</option>
                 </select>
                 <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: '#64748b' }}>
-                  Switching status to Authorized immediately re-activates the account and allows login.
+                  {editingUser.email.toLowerCase() === (user?.email || '').toLowerCase()
+                    ? 'You cannot revoke your own active administrator account.'
+                    : 'Switching status to Authorized immediately re-activates the account and allows login.'}
                 </p>
               </div>
 
@@ -1116,10 +1181,6 @@ export function AdminAccessPage() {
           </div>
         </div>
       )}
-
-      <footer className="global-footer">
-        NexCareer provides guidance; it does not guarantee job placement or replace human counselors.
-      </footer>
-    </main>
+    </AdminShell>
   );
 }

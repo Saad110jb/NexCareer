@@ -54,13 +54,21 @@ async def enroll_course(
     if existing:
         raise ValidationFailed(f"Already enrolled in {course.get('code')}.")
 
-    # Check seat capacity
+    # Check availability status & seat capacity
+    if course.get("status") == "not_offered":
+        raise ValidationFailed(f"Course {course.get('code')} is currently not offered.")
     seats_total = course.get("seats_total") or 0
     seats_taken = course.get("seats_taken") or 0
-    if seats_total > 0 and seats_taken >= seats_total:
+    if course.get("status") == "seats_full" or (seats_total > 0 and seats_taken >= seats_total):
         raise ValidationFailed(f"Course {course.get('code')} is full ({seats_taken}/{seats_total} seats taken).")
 
     profile = await db.student_profiles.find_one({"user_id": student_id}) or {}
+    sem_offered = course.get("semester_offered") or []
+    student_sem = profile.get("current_semester")
+    if sem_offered and student_sem is not None and int(student_sem) not in [int(s) for s in sem_offered]:
+        raise ValidationFailed(
+            f"Course {course.get('code')} is offered for Semester {', '.join(map(str, sem_offered))}."
+        )
     student_name = user.get("full_name") or user.get("email", "Student")
     student_email = user.get("email", "")
     roll_no = (
@@ -100,6 +108,10 @@ async def enroll_course(
         {"_id": course["_id"]},
         {"$set": {"seats_taken": new_seats, "status": new_status, "updated_at": now}},
     )
+    await db.course_waitlists.update_many(
+        {"course_id": str(course["_id"]), "student_id": student_id, "status": {"$in": ["waiting", "notified"]}},
+        {"$set": {"status": "enrolled", "updated_at": now}},
+    )
 
     return {
         "success": True,
@@ -134,6 +146,29 @@ async def drop_course(
         {"_id": course["_id"]},
         {"$set": {"seats_taken": new_seats, "status": "offered", "updated_at": now}},
     )
+    await _notify_next_waitlisted(db, course)
+
+    # Notify counselor if the dropped course was counselor-endorsed
+    course_id_str = str(course["_id"])
+    endorsed = await db.recommendation_overrides.find_one(
+        {
+            "student_id": student_id,
+            "item_ref": {"$in": [course_id_str, course.get("code")]},
+            "status": "active",
+            "action": {"$in": ["approve", "modify", "add"]},
+        }
+    )
+    if endorsed:
+        from app.services.counselor_collaboration_service import notify_assigned_counselor
+
+        await notify_assigned_counselor(
+            db,
+            student_id,
+            title="Endorsed elective dropped",
+            body=f"Student dropped counselor-endorsed course {course.get('code')} ({course.get('title')}).",
+            event_type="endorsed_elective_dropped",
+            metadata={"course_id": course_id_str, "course_code": course.get("code")},
+        )
 
     return {
         "success": True,
@@ -141,6 +176,143 @@ async def drop_course(
         "seats_taken": new_seats,
         "seats_total": course.get("seats_total") or 0,
     }
+
+
+async def _notify_next_waitlisted(db: Any, course: dict[str, Any]) -> None:
+    course_id_str = str(course["_id"])
+    next_entry = await db.course_waitlists.find_one(
+        {"course_id": course_id_str, "status": "waiting"},
+        sort=[("created_at", 1)],
+    )
+    if not next_entry:
+        return
+    now = datetime.now(UTC)
+    await db.course_waitlists.update_one(
+        {"_id": next_entry["_id"]},
+        {"$set": {"status": "notified", "notified_at": now, "updated_at": now}},
+    )
+    await db.notifications.insert_one(
+        {
+            "user_id": next_entry["student_id"],
+            "type": "waitlist_seat_opened",
+            "title": f"Seat opened in {course.get('code')}",
+            "body": f"A seat is now available in {course.get('code')} ({course.get('title')}). Enroll before it fills up.",
+            "course_id": course_id_str,
+            "read": False,
+            "created_at": now,
+        }
+    )
+
+
+@router.get("/enrollments/me/waitlist", dependencies=student_only)
+async def my_waitlists(
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    rows = await db.course_waitlists.find(
+        {"student_id": user["id"], "status": {"$in": ["waiting", "notified"]}}
+    ).sort("created_at", 1).to_list(100)
+    items = []
+    for row in rows:
+        ahead = await db.course_waitlists.count_documents(
+            {
+                "course_id": row["course_id"],
+                "status": "waiting",
+                "created_at": {"$lt": row["created_at"]},
+            }
+        )
+        items.append(
+            {
+                "id": str(row["_id"]),
+                "course_id": row["course_id"],
+                "course_code": row.get("course_code", ""),
+                "course_title": row.get("course_title", ""),
+                "status": row.get("status", "waiting"),
+                "position": 1 if row.get("status") == "notified" else ahead + 1,
+            }
+        )
+    return {"items": items}
+
+
+@router.post("/enrollments/{course_id}/waitlist", dependencies=student_only)
+async def join_waitlist(
+    course_id: str,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    course = await _resolve_course(db, course_id)
+    course_id_str = str(course["_id"])
+    student_id = user["id"]
+
+    existing_enrollment = await db.enrollments.find_one(
+        {
+            "student_id": student_id,
+            "$or": [{"course_id": course_id_str}, {"course_code": course.get("code")}],
+            "status": {"$ne": "dropped"},
+        }
+    )
+    if existing_enrollment:
+        raise ValidationFailed(f"Already enrolled in {course.get('code')}.")
+
+    existing_wait = await db.course_waitlists.find_one(
+        {"course_id": course_id_str, "student_id": student_id, "status": {"$in": ["waiting", "notified"]}}
+    )
+    if existing_wait:
+        ahead = await db.course_waitlists.count_documents(
+            {"course_id": course_id_str, "status": "waiting", "created_at": {"$lt": existing_wait["created_at"]}}
+        )
+        return {
+            "course_id": course_id_str,
+            "course_code": course.get("code"),
+            "status": existing_wait.get("status", "waiting"),
+            "position": ahead + 1,
+        }
+
+    now = datetime.now(UTC)
+    doc = {
+        "course_id": course_id_str,
+        "course_code": course.get("code", ""),
+        "course_title": course.get("title", ""),
+        "student_id": student_id,
+        "status": "waiting",
+        "created_at": now,
+        "updated_at": now,
+    }
+    await db.course_waitlists.insert_one(doc)
+    position = await db.course_waitlists.count_documents({"course_id": course_id_str, "status": "waiting"})
+    return {
+        "course_id": course_id_str,
+        "course_code": course.get("code"),
+        "status": "waiting",
+        "position": position,
+    }
+
+
+@router.delete("/enrollments/{course_id}/waitlist", dependencies=student_only)
+@router.delete("/enrollments/me/waitlist/{course_id}", dependencies=student_only)
+async def leave_waitlist(
+    course_id: str,
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    course = await _resolve_course(db, course_id)
+    course_id_str = str(course["_id"])
+    res = await db.course_waitlists.delete_many(
+        {"course_id": course_id_str, "student_id": user["id"], "status": {"$in": ["waiting", "notified"]}}
+    )
+    return {"removed": res.deleted_count > 0, "course_id": course_id_str}
+
+
+@router.post("/enrollments/me/waitlist", dependencies=student_only)
+async def join_my_waitlist(
+    payload: dict[str, Any],
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    course_id = str(payload.get("course_id", "")).strip()
+    if not course_id:
+        raise ValidationFailed("course_id is required.")
+    return await join_waitlist(course_id=course_id, user=user, db=db)
 
 
 @router.get("/enrollments/my", dependencies=student_only)

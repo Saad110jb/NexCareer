@@ -6,7 +6,7 @@
  *  - SuperAdminScraperPage  /super/scraper
  *  - SuperAdminSystemPage   /super/system
  */
-import type { ReactNode } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Activity, Bell, Brain, Check, Copy, LogOut, Play, RefreshCw, Send, ShieldCheck, Terminal, Unlock, UserPlus } from 'lucide-react';
@@ -432,24 +432,41 @@ export function SuperAdminModelsPage() {
 export function SuperAdminScraperPage() {
   const [schedules, setSchedules] = useState<ScraperScheduleItem[]>([]);
   const [runs, setRuns] = useState<ScrapeRunItem[]>([]);
+  const [scrapedData, setScrapedData] = useState<{ id: string; kind: string; source: string; title: string; subtitle: string; skills: string[]; url: string; updated_at?: string }[]>([]);
+  const [scrapedCounts, setScrapedCounts] = useState<{ jobs: number; courses: number }>({ jobs: 0, courses: 0 });
+  const [dataSourceFilter, setDataSourceFilter] = useState('');
   const [selectedSource, setSelectedSource] = useState('rozee');
   const [selectedCron, setSelectedCron] = useState('0 */6 * * *');
   const [harvesting, setHarvesting] = useState(false);
   const [error, setError] = useState('');
 
-  const fetch = () => {
+  const fetch = (filterSource: string = dataSourceFilter) => {
     api.get<{ items: ScraperScheduleItem[] }>('/superadmin/scraper/schedules').then(r => setSchedules(r.data.items)).catch(() => {});
     api.get<{ items: ScrapeRunItem[] }>('/superadmin/scraper/runs?page_size=20').then(r => setRuns(r.data.items)).catch(() => {});
+    api.get<{ items: typeof scrapedData; counts: { jobs: number; courses: number } }>('/superadmin/scraper/data', {
+      params: { ...(filterSource ? { source: filterSource } : {}), limit: 30 },
+    }).then(r => {
+      setScrapedData(r.data.items ?? []);
+      if (r.data.counts) setScrapedCounts(r.data.counts);
+    }).catch(() => {});
   };
 
-  useEffect(() => { fetch(); }, []);
+  useEffect(() => { fetch(dataSourceFilter); }, [dataSourceFilter]);
+
+  useEffect(() => {
+    const hasActive = runs.some((r) => r.status === 'running' || r.status === 'queued');
+    if (!hasActive) return undefined;
+    const timer = window.setInterval(() => fetch(dataSourceFilter), 2500);
+    return () => window.clearInterval(timer);
+  }, [runs, dataSourceFilter]);
 
   const runNow = async (source: string) => {
     setHarvesting(true);
     try {
       await api.post('/superadmin/scraper/run', { source });
       toast.success(`Harvest triggered for ${source}`);
-      fetch();
+      fetch(dataSourceFilter);
+      window.setTimeout(() => fetch(dataSourceFilter), 3000);
     } catch (e: unknown) {
       setError(getErrorMessage(e, 'Failed to trigger run'));
     } finally {
@@ -492,7 +509,7 @@ export function SuperAdminScraperPage() {
             </div>
             <div>
               <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#fff', fontWeight: 600 }}>Scraper Execution Console</h3>
-              <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Selenium &amp; BeautifulSoup automation module for Pakistani tech job market</span>
+              <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Zero-block public JSON ATS/API feeds &amp; Selenium automation for Pakistani &amp; remote tech jobs</span>
             </div>
           </div>
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -503,7 +520,13 @@ export function SuperAdminScraperPage() {
               style={{ padding: '0.55rem 0.85rem', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', color: '#fff', fontSize: '0.875rem' }}
             >
               <option value="rozee">Rozee.pk (Primary Job Portal)</option>
+              <option value="pakistan_ats">Pakistan ATS Boards (Motive, Careem — Zero-Block)</option>
+              <option value="remotive">Remotive (Live Remote Tech API)</option>
+              <option value="arbeitnow">Arbeitnow (Live Tech Job Board API)</option>
+              <option value="aggregator">Aggregator API (JSearch / SerpApi — Pakistan)</option>
               <option value="linkedin">LinkedIn Jobs (Enterprise)</option>
+              <option value="coursera">Coursera (Online Courses)</option>
+              <option value="udemy">Udemy (Online Courses)</option>
             </select>
             <button
               onClick={() => void runNow(selectedSource)}
@@ -538,6 +561,11 @@ export function SuperAdminScraperPage() {
             <option value="0 */6 * * *">Every 6 Hours (0 */6 * * *)</option>
             <option value="0 */12 * * *">Every 12 Hours (0 */12 * * *)</option>
             <option value="0 0 * * *">Daily at Midnight (0 0 * * *)</option>
+            <option value="0 2 * * 1">Weekly — Mondays 2 AM (0 2 * * 1)</option>
+            <option value="0 2 1,15 * *">Twice a Month — 1st &amp; 15th (0 2 1,15 * *)</option>
+            <option value="0 2 1 * *">Monthly — 1st of Month (0 2 1 * *)</option>
+            <option value="0 2 1 */3 *">Every 3 Months — Quarterly (0 2 1 */3 *)</option>
+            <option value="0 2 1 */6 *">Every 6 Months — Per Semester (0 2 1 */6 *)</option>
           </select>
           <button
             onClick={() => void updateScheduleCron()}
@@ -579,9 +607,69 @@ export function SuperAdminScraperPage() {
         ))}
       </Section>
 
-      <Section title="Run History">
-        {runs.length === 0 && <p style={{ color: '#94a3b8' }}>No scrape runs yet.</p>}
-        {runs.map((run) => (
+      <Section title={`Latest Scraped Data (${scrapedCounts.jobs} Jobs · ${scrapedCounts.courses} Courses)`}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+          {[
+            { key: '', label: 'All Updated' },
+            { key: 'pakistan_ats', label: 'Pakistan ATS' },
+            { key: 'remotive', label: 'Remotive' },
+            { key: 'arbeitnow', label: 'Arbeitnow' },
+            { key: 'rozee', label: 'Rozee Jobs' },
+            { key: 'linkedin', label: 'LinkedIn Jobs' },
+            { key: 'coursera', label: 'Coursera Courses' },
+            { key: 'udemy', label: 'Udemy Courses' },
+          ].map((tab) => (
+            <button
+              key={tab.key || 'all'}
+              type="button"
+              onClick={() => setDataSourceFilter(tab.key)}
+              style={{
+                background: dataSourceFilter === tab.key ? '#7c3aed' : 'rgba(124,58,237,0.12)',
+                color: '#fff',
+                border: '1px solid rgba(124,58,237,0.35)',
+                borderRadius: '8px',
+                padding: '0.35rem 0.75rem',
+                cursor: 'pointer',
+                fontSize: '0.8rem',
+                fontWeight: 600,
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        {scrapedData.length === 0 && <p style={{ color: '#94a3b8' }}>No scraped records yet. Click Run Now above to harvest live data.</p>}
+        {scrapedData.map((item) => (
+          <Card key={`${item.kind}-${item.id}`}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <div>
+                <Badge value={item.source} color={item.kind === 'course' ? '#06b6d4' : '#7c3aed'} />
+                <strong style={{ marginLeft: '0.5rem', fontSize: '0.95rem' }}>{item.title}</strong>
+                <div style={{ color: '#94a3b8', fontSize: '0.8rem', marginTop: '0.2rem' }}>
+                  {item.subtitle}
+                  {item.skills.length > 0 && ` · Skills: ${item.skills.slice(0, 5).join(', ')}`}
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                {item.updated_at && (
+                  <span style={{ color: '#94a3b8', fontSize: '0.78rem' }}>
+                    Updated {new Date(item.updated_at).toLocaleString()}
+                  </span>
+                )}
+                {item.url && (
+                  <a href={item.url} target="_blank" rel="noreferrer" style={{ color: '#38bdf8', fontSize: '0.8rem', textDecoration: 'none' }}>
+                    Open ↗
+                  </a>
+                )}
+              </div>
+            </div>
+          </Card>
+        ))}
+      </Section>
+
+      <Section title="Run History (Updated Runs)">
+        {runs.filter((r) => r.status !== 'skipped').length === 0 && <p style={{ color: '#94a3b8' }}>No completed scrape runs yet.</p>}
+        {runs.filter((r) => r.status !== 'skipped').map((run) => (
           <Card key={run.id}>
             <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
               <Badge value={run.status} color={statusColor(run.status)} />
@@ -629,7 +717,7 @@ export function SuperAdminSystemPage() {
     }
   };
 
-  const handleBroadcast = async (e: React.FormEvent) => {
+  const handleBroadcast = async (e: FormEvent) => {
     e.preventDefault();
     if (!broadcastMessage.trim()) return;
     setBroadcasting(true);
@@ -863,7 +951,7 @@ export function SuperAdminAdminsPage() {
     void loadAdmins();
   }, []);
 
-  const handleProvision = async (e: React.FormEvent) => {
+  const handleProvision = async (e: FormEvent) => {
     e.preventDefault();
     setProvisioning(true);
     setProvisionResult(null);

@@ -19,6 +19,64 @@ def _oid(id_str: str) -> ObjectId:
         raise ValidationFailed(f"Invalid ObjectId: {id_str}") from exc
 
 
+async def find_assigned_counselor_id(db: AsyncIOMotorDatabase, student_id: str) -> str | None:
+    """Resolve the active counselor_id for a student (direct, batch, or department scope)."""
+    assign = await db.counselor_assignments.find_one({"student_id": student_id, "active": True})
+    if assign and assign.get("counselor_id"):
+        return str(assign["counselor_id"])
+    student_doc = (
+        await db.users.find_one({"_id": _oid(student_id)})
+        if ObjectId.is_valid(student_id)
+        else None
+    )
+    if student_doc:
+        or_clauses: list[dict[str, Any]] = []
+        if student_doc.get("batch"):
+            or_clauses.append({"scope": "batch", "batch": student_doc["batch"]})
+        if student_doc.get("department"):
+            or_clauses.append({"scope": "department", "department": student_doc["department"]})
+        if or_clauses:
+            assign = await db.counselor_assignments.find_one({"active": True, "$or": or_clauses})
+            if assign and assign.get("counselor_id"):
+                return str(assign["counselor_id"])
+    return None
+
+
+async def notify_assigned_counselor(
+    db: AsyncIOMotorDatabase,
+    student_id: str,
+    *,
+    title: str,
+    body: str,
+    event_type: str,
+    metadata: dict[str, Any] | None = None,
+) -> None:
+    """Insert a real-time notification for the student's assigned counselor."""
+    counselor_id = await find_assigned_counselor_id(db, student_id)
+    if not counselor_id:
+        return
+    student_doc = (
+        await db.users.find_one({"_id": _oid(student_id)})
+        if ObjectId.is_valid(student_id)
+        else None
+    )
+    student_name = (student_doc or {}).get("full_name") or student_id
+    now = datetime.now(UTC)
+    await db.notifications.insert_one(
+        {
+            "user_id": counselor_id,
+            "student_id": student_id,
+            "student_name": student_name,
+            "type": event_type,
+            "title": title,
+            "body": body,
+            "metadata": metadata or {},
+            "read_at": None,
+            "created_at": now,
+        }
+    )
+
+
 async def create_note(
     db: AsyncIOMotorDatabase,
     counselor_id: str,
@@ -137,9 +195,11 @@ async def toggle_action_item(
 
     items = note.get("action_items", [])
     found = False
+    task_label = ""
     for item in items:
         if item.get("id") == action_item_id:
             item["completed"] = completed
+            task_label = item.get("task", "Action item")
             found = True
             break
 
@@ -151,6 +211,15 @@ async def toggle_action_item(
         {"_id": oid},
         {"$set": {"action_items": items, "updated_at": now}},
     )
+    if completed and user_id == note.get("student_id"):
+        await notify_assigned_counselor(
+            db,
+            user_id,
+            title="Action item completed",
+            body=f"Student completed assigned task: {task_label}",
+            event_type="action_item_completed",
+            metadata={"note_id": note_id, "action_item_id": action_item_id},
+        )
     return {"updated": True, "action_item_id": action_item_id, "completed": completed}
 
 
@@ -178,7 +247,105 @@ async def create_meeting(
     }
     res = await db.counselor_meetings.insert_one(doc)
     doc["_id"] = res.inserted_id
+    if initiated_by == "student":
+        await notify_assigned_counselor(
+            db,
+            payload["student_id"],
+            title="New 1-on-1 session request",
+            body=f"Requested \"{payload['title']}\" for {payload['scheduled_at']}.",
+            event_type="meeting_requested",
+            metadata={"meeting_id": str(res.inserted_id)},
+        )
     return serialize(doc)
+
+
+async def extract_meeting_action_items(
+    db: AsyncIOMotorDatabase,
+    ai_client: AIEngineClient,
+    meeting_id: str,
+    counselor_id: str,
+) -> dict[str, Any]:
+    """Convert a completed session's agenda/outcome into structured student action items via local Qwen."""
+    oid = _oid(meeting_id)
+    meeting = await db.counselor_meetings.find_one({"_id": oid, "counselor_id": counselor_id})
+    if not meeting:
+        raise NotFound("Counseling meeting not found.")
+
+    student_id = str(meeting["student_id"])
+    profile = await db.student_profiles.find_one({"user_id": student_id}) or {}
+    gap = await db.skill_gap_reports.find_one({"student_id": student_id}, sort=[("generated_at", -1)]) or {}
+    weak_skills = [
+        str(r.get("skill_id"))
+        for r in sorted(gap.get("required", []), key=lambda x: x.get("priority", 0), reverse=True)[:4]
+    ]
+    skill_docs = await db.skills.find({}).to_list(length=300)
+    skill_names = {str(s["_id"]): s["name"] for s in skill_docs}
+    missing_names = [skill_names.get(sid, sid) for sid in weak_skills]
+
+    agenda_text = " | ".join(
+        filter(None, [meeting.get("title"), meeting.get("agenda"), meeting.get("outcome_summary")])
+    )
+    ai_res = await ai_client.post(
+        "/v1/counselor/action-plan",
+        {
+            "student_id": student_id,
+            "session_summary": agenda_text,
+            "cgpa": profile.get("cgpa"),
+            "missing_skills": missing_names,
+        },
+        fallback=None,
+    )
+
+    raw_items = (ai_res or {}).get("action_items") or (ai_res or {}).get("items") or []
+    structured: list[dict[str, Any]] = []
+    for raw in raw_items[:5]:
+        task = raw.get("task") if isinstance(raw, dict) else str(raw)
+        if task and str(task).strip():
+            structured.append(
+                {
+                    "id": f"act-{uuid4().hex[:6]}",
+                    "task": str(task).strip(),
+                    "priority": raw.get("priority", "high") if isinstance(raw, dict) else "high",
+                    "completed": False,
+                }
+            )
+
+    if not structured:
+        # Deterministic fallback based on meeting agenda + top skill gaps
+        if meeting.get("agenda"):
+            structured.append(
+                {
+                    "id": f"act-{uuid4().hex[:6]}",
+                    "task": f"Follow up on session topic: {meeting['agenda'][:100]}",
+                    "priority": "high",
+                    "completed": False,
+                }
+            )
+        if missing_names:
+            structured.append(
+                {
+                    "id": f"act-{uuid4().hex[:6]}",
+                    "task": f"Complete practice assessment for {missing_names[0]} before next review",
+                    "priority": "high",
+                    "completed": False,
+                }
+            )
+        structured.append(
+            {
+                "id": f"act-{uuid4().hex[:6]}",
+                "task": "Review and enroll in counselor-endorsed electives on the portal",
+                "priority": "medium",
+                "completed": False,
+            }
+        )
+
+    return {
+        "meeting_id": meeting_id,
+        "student_id": student_id,
+        "summary_note": f"Post-session follow-up ({meeting.get('title', '1-on-1 Review')}): {meeting.get('agenda') or 'Reviewed academic progress and next milestones.'}",
+        "action_items": structured,
+        "source": (ai_res or {}).get("source", "Local Qwen-LoRA / Rule Engine"),
+    }
 
 
 async def list_meetings_for_counselor(
@@ -351,8 +518,19 @@ async def get_student_counseling_overview(
     db: AsyncIOMotorDatabase,
     student_id: str,
 ) -> dict[str, Any]:
-    """Overview for student portal: assigned counselor, shared advice notes with action items, and upcoming meetings."""
+    """Overview for student portal: assigned counselor, shared advice notes with action items, endorsed electives, and upcoming meetings."""
     assign = await db.counselor_assignments.find_one({"student_id": student_id, "active": True})
+    if assign is None:
+        student_doc = await db.users.find_one({"_id": _oid(student_id)}) if ObjectId.is_valid(student_id) else None
+        if student_doc:
+            or_clauses: list[dict[str, Any]] = []
+            if student_doc.get("batch"):
+                or_clauses.append({"scope": "batch", "batch": student_doc["batch"]})
+            if student_doc.get("department"):
+                or_clauses.append({"scope": "department", "department": student_doc["department"]})
+            if or_clauses:
+                assign = await db.counselor_assignments.find_one({"active": True, "$or": or_clauses})
+
     counselor_info = None
     counselor_id = None
     if assign:
@@ -363,6 +541,7 @@ async def get_student_counseling_overview(
                 "id": counselor_id,
                 "name": c_user.get("full_name") or c_user.get("name") or "Assigned Counselor",
                 "email": c_user.get("email", ""),
+                "department": c_user.get("department", ""),
             }
 
     # Fetch shared notes
@@ -378,6 +557,29 @@ async def get_student_counseling_overview(
                 **item,
             })
 
+    # Fetch counselor-endorsed electives from active overrides + current recommendations
+    endorsed_electives = []
+    active_overrides = await db.recommendation_overrides.find(
+        {"student_id": student_id, "status": "active", "action": {"$in": ["approve", "modify", "add"]}}
+    ).sort("created_at", -1).to_list(length=20)
+    if active_overrides:
+        rec = await db.recommendations.find_one({"student_id": student_id, "is_current": True}, sort=[("generated_at", -1)])
+        rec_items_by_id = {str(it.get("course_id", "")): it for it in (rec or {}).get("items", [])}
+        for ov in active_overrides:
+            ref = str(ov.get("item_ref", ""))
+            base = rec_items_by_id.get(ref, {})
+            payload = ov.get("payload", {})
+            title = payload.get("title") or base.get("title") or ref
+            code = payload.get("code") or base.get("code") or ""
+            endorsed_electives.append({
+                "course_id": ref,
+                "code": code,
+                "title": title,
+                "action": ov.get("action"),
+                "note": ov.get("note", "Approved by your academic counselor."),
+                "score": base.get("score"),
+            })
+
     # Fetch meetings
     meetings = await list_meetings_for_student(db, student_id)
 
@@ -386,5 +588,6 @@ async def get_student_counseling_overview(
         "counselor": counselor_info,
         "notes": notes,
         "action_items": all_action_items,
+        "endorsed_electives": endorsed_electives,
         "meetings": meetings,
     }

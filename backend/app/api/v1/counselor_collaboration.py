@@ -136,6 +136,18 @@ async def update_counselor_meeting(
     return updated
 
 
+@router.post("/counselor/meetings/{meeting_id}/extract-actions", dependencies=counselor_access)
+async def extract_meeting_actions(
+    meeting_id: str,
+    user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_db),
+    ai_client: AIEngineClient = Depends(get_ai_client),
+):
+    return await counselor_collaboration_service.extract_meeting_action_items(
+        db, ai_client, meeting_id, user["id"]
+    )
+
+
 # ── Student Endpoints ────────────────────────────────────────────────
 
 @router.get("/student/counseling/overview", dependencies=student_access)
@@ -155,8 +167,8 @@ async def student_request_meeting(
     user=Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
-    assign = await db.counselor_assignments.find_one({"student_id": user["id"], "active": True})
-    if not assign:
+    counselor_id = await counselor_collaboration_service.find_assigned_counselor_id(db, user["id"])
+    if not counselor_id:
         raise NotFound("No active counselor is assigned to you yet.")
 
     meeting_payload = {
@@ -169,7 +181,7 @@ async def student_request_meeting(
         "agenda": payload.agenda,
     }
     meeting = await counselor_collaboration_service.create_meeting(
-        db, assign["counselor_id"], meeting_payload, initiated_by="student"
+        db, counselor_id, meeting_payload, initiated_by="student"
     )
     return meeting
 

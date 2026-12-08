@@ -14,11 +14,32 @@ export const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+const CSRF_COOKIE_NAME = 'nexcareer_csrf';
+const CSRF_METHODS = new Set(['post', 'put', 'patch', 'delete']);
+
+function readCookie(name: string): string | null {
+  if (typeof document === 'undefined' || !document.cookie) return null;
+  const prefix = `${encodeURIComponent(name)}=`;
+  for (const part of document.cookie.split(';')) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      return decodeURIComponent(trimmed.slice(prefix.length));
+    }
+  }
+  return null;
+}
+
 let refreshRequest: Promise<string | null> | null = null;
 
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = useAuthStore.getState().accessToken;
   if (token) config.headers.Authorization = `Bearer ${token}`;
+
+  const method = (config.method || 'get').toLowerCase();
+  if (CSRF_METHODS.has(method)) {
+    const csrfToken = readCookie(CSRF_COOKIE_NAME);
+    if (csrfToken) config.headers['X-CSRF-Token'] = csrfToken;
+  }
   return config;
 });
 

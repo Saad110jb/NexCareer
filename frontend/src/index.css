@@ -436,3 +436,565 @@ td { padding: 12px 9px; border-top: 1px solid #edf0ed; color: #43524c; white-spa
   .explanation-row { grid-template-columns: minmax(70px, 100px) minmax(30px, 1fr) 40px; gap: 6px; }
   .student-section { padding: 16px; }
 }
+
+
+/* ── Student, Admin & Counselor Portal Dual-Theme System (Light: Warm Academic Paper | Dark: Obsidian Studio) ── */
+.student-portal-layout,
+.admin-portal-layout,
+.counselor-portal-layout {
+  --sp-canvas: #FAF9F6;
+  --sp-card: #FFFFFF;
+  --sp-card-hover: #F8FAFC;
+  --sp-border: #E2E6EC;
+  --sp-ink: #0B1F33;
+  --sp-ink-secondary: #52606D;
+  --sp-ink-muted: #829AB1;
+  --sp-primary: #0F4C81;
+  --sp-primary-hover: #0A365C;
+  --sp-accent: #4CB034;
+  --sp-track: #E2E6EC;
+  --sp-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  --sp-input-bg: #FFFFFF;
+  --sp-input-border: #CBD2D9;
+  --sp-badge-bg: #F0F4F8;
+}
+
+.dark .student-portal-layout,
+.dark .admin-portal-layout,
+.dark .counselor-portal-layout {
+  --sp-canvas: #0B0F17;
+  --sp-card: #111722;
+  --sp-card-hover: #161E2E;
+  --sp-border: #1E293B;
+  --sp-ink: #F1F5F9;
+  --sp-ink-secondary: #94A3B8;
+  --sp-ink-muted: #64748B;
+  --sp-primary: #2563EB;
+  --sp-primary-hover: #1D4ED8;
+  --sp-accent: #4CB034;
+  --sp-track: #1E293B;
+  --sp-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --sp-input-bg: #0B0F17;
+  --sp-input-border: #1E293B;
+  --sp-badge-bg: #161E2E;
+}
+
+.student-portal-layout .student-content,
+.admin-portal-layout .admin-content,
+.counselor-portal-layout .counselor-content {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 28px 28px 56px;
+}
+
+.admin-portal-layout .access-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 1024px) {
+  .admin-portal-layout .access-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.student-portal-layout .student-heading,
+.admin-portal-layout .page-heading {
+  margin-bottom: 24px;
+}
+
+.student-portal-layout .student-heading .eyebrow,
+.admin-portal-layout .page-heading .eyebrow {
+  color: var(--sp-primary) !important;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.student-portal-layout .student-heading h1,
+.admin-portal-layout .page-heading h1,
+.counselor-portal-layout .page-heading h1 {
+  color: var(--sp-ink) !important;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+  font-size: 1.5rem !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.02em !important;
+  line-height: 1.25 !important;
+}
+
+.student-portal-layout .student-grid {
+  grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
+  gap: 20px;
+}
+
+@media (max-width: 960px) {
+  .student-portal-layout .student-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.student-portal-layout .student-heading p:not(.eyebrow),
+.admin-portal-layout .page-heading p:not(.eyebrow) {
+  color: var(--sp-ink-secondary) !important;
+}
+
+.student-portal-layout .student-section,
+.student-portal-layout .student-aside,
+.student-portal-layout .career-result,
+.student-portal-layout .recommendation-card,
+.student-portal-layout .assessment-card,
+.student-portal-layout .market-card,
+.student-portal-layout .interest-row,
+.admin-portal-layout .content-section,
+.admin-portal-layout .student-section {
+  background: var(--sp-card) !important;
+  border: 1px solid var(--sp-border) !important;
+  border-radius: 10px !important;
+  box-shadow: var(--sp-shadow) !important;
+  color: var(--sp-ink);
+}
+
+.student-portal-layout .student-section h2,
+.student-portal-layout .student-section h3,
+.student-portal-layout .student-aside h2,
+.student-portal-layout .career-result h2,
+.student-portal-layout .career-result h3,
+.student-portal-layout .recommendation-card h2,
+.student-portal-layout .assessment-card h2,
+.student-portal-layout .market-card h2,
+.student-portal-layout .student-section strong,
+.student-portal-layout .gap-summary strong,
+.student-portal-layout .completion-value,
+.admin-portal-layout .content-section h2,
+.admin-portal-layout .content-section h3,
+.admin-portal-layout .content-section strong {
+  color: var(--sp-ink) !important;
+}
+
+.student-portal-layout .section-caption,
+.student-portal-layout .student-section p,
+.student-portal-layout .student-aside p,
+.student-portal-layout .market-card span,
+.student-portal-layout .gap-summary span,
+.student-portal-layout .explanation-row span,
+.admin-portal-layout .section-heading p,
+.admin-portal-layout .content-section p {
+  color: var(--sp-ink-secondary) !important;
+}
+
+.student-portal-layout .section-kicker,
+.student-portal-layout .student-form label,
+.student-portal-layout .student-textarea {
+  color: var(--sp-ink-secondary) !important;
+}
+
+.student-portal-layout .career-probability,
+.student-portal-layout .rec-score,
+.student-portal-layout .completion-value,
+.student-portal-layout .gap-summary strong,
+.student-portal-layout .explanation-row strong,
+.student-portal-layout .salary-range,
+.student-portal-layout .market-skill-list em,
+.admin-portal-layout table td,
+.admin-portal-layout .section-heading p {
+  font-variant-numeric: tabular-nums;
+}
+
+.student-portal-layout .button-primary,
+.admin-portal-layout .button-primary {
+  background: var(--sp-primary) !important;
+  border: 1px solid var(--sp-primary-hover) !important;
+  color: #FFFFFF !important;
+  border-radius: 7px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
+  transition: background-color 150ms ease, transform 100ms ease !important;
+}
+
+.student-portal-layout .button-primary:active:not(:disabled),
+.admin-portal-layout .button-primary:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.student-portal-layout .button-primary:hover:not(:disabled),
+.admin-portal-layout .button-primary:hover:not(:disabled) {
+  background: var(--sp-primary-hover) !important;
+  border-color: var(--sp-primary-hover) !important;
+}
+
+.student-portal-layout .button-secondary,
+.admin-portal-layout .button-secondary {
+  background: var(--sp-card) !important;
+  border: 1px solid var(--sp-input-border) !important;
+  color: var(--sp-ink) !important;
+  border-radius: 8px !important;
+  transition: background-color 150ms ease, border-color 150ms ease !important;
+}
+
+.student-portal-layout .button-secondary:hover:not(:disabled),
+.admin-portal-layout .button-secondary:hover:not(:disabled) {
+  background: var(--sp-card-hover) !important;
+}
+
+/* Solid Leaf Green #4CB034 Progress Bars — Zero Gradients */
+.student-portal-layout .confidence-meter,
+.student-portal-layout .completion-meter,
+.student-portal-layout .explanation-row i,
+.student-portal-layout .market-bar,
+.student-portal-layout .interest-meter {
+  background: var(--sp-track) !important;
+  border-radius: 999px !important;
+}
+
+.student-portal-layout .confidence-meter span,
+.student-portal-layout .completion-meter span,
+.student-portal-layout .explanation-row i b,
+.student-portal-layout .market-bar span,
+.student-portal-layout .interest-meter b {
+  background: var(--sp-accent) !important;
+  background-image: none !important;
+  border-radius: 999px !important;
+}
+
+/* Inputs, Selects, Textareas */
+.student-portal-layout input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+.student-portal-layout select,
+.student-portal-layout textarea,
+.admin-portal-layout input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+.admin-portal-layout select,
+.admin-portal-layout textarea {
+  background: var(--sp-input-bg) !important;
+  border: 1px solid var(--sp-input-border) !important;
+  color: var(--sp-ink) !important;
+  border-radius: 8px !important;
+}
+
+.student-portal-layout input:focus,
+.student-portal-layout select:focus,
+.student-portal-layout textarea:focus,
+.admin-portal-layout input:focus,
+.admin-portal-layout select:focus,
+.admin-portal-layout textarea:focus {
+  border-color: var(--sp-primary) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(15, 76, 129, 0.12) !important;
+}
+
+.dark .student-portal-layout input:focus,
+.dark .student-portal-layout select:focus,
+.dark .student-portal-layout textarea:focus,
+.dark .admin-portal-layout input:focus,
+.dark .admin-portal-layout select:focus,
+.dark .admin-portal-layout textarea:focus {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2) !important;
+}
+
+/* Tables — Tight Enterprise Density */
+.student-portal-layout table th,
+.admin-portal-layout table th,
+.counselor-portal-layout table th {
+  color: var(--sp-ink-muted) !important;
+  border-bottom: 1px solid var(--sp-border) !important;
+  padding: 9px 12px !important;
+  font-size: 0.72rem !important;
+}
+
+.student-portal-layout table td,
+.admin-portal-layout table td,
+.counselor-portal-layout table td {
+  color: var(--sp-ink) !important;
+  border-bottom: 1px solid var(--sp-border) !important;
+  padding: 10px 12px !important;
+}
+
+.admin-portal-layout .status-pill.authorized {
+  background: rgba(76, 176, 52, 0.12) !important;
+  color: #338221 !important;
+  border: 1px solid rgba(76, 176, 52, 0.25) !important;
+}
+
+.dark .admin-portal-layout .status-pill.authorized {
+  color: #4CB034 !important;
+}
+
+.admin-portal-layout .status-pill.revoked,
+.student-portal-layout .status-pill.revoked {
+  background: rgba(220, 38, 38, 0.1) !important;
+  color: #B91C1C !important;
+  border: 1px solid rgba(220, 38, 38, 0.25) !important;
+}
+
+.dark .admin-portal-layout .status-pill.revoked,
+.dark .student-portal-layout .status-pill.revoked {
+  background: rgba(239, 68, 68, 0.16) !important;
+  color: #FCA5A5 !important;
+  border: 1px solid rgba(239, 68, 68, 0.3) !important;
+}
+
+.admin-portal-layout .count-pill {
+  background: var(--sp-badge-bg) !important;
+  border: 1px solid var(--sp-border) !important;
+  color: var(--sp-ink) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-portal-layout .role-chip {
+  background: var(--sp-badge-bg) !important;
+  border: 1px solid var(--sp-border) !important;
+  color: var(--sp-ink) !important;
+}
+
+.admin-portal-layout .empty-cell {
+  color: var(--sp-ink-muted) !important;
+}
+
+/* Skill Tags & Badges */
+.student-portal-layout .chip-list span,
+.student-portal-layout .tag-button {
+  background: var(--sp-badge-bg) !important;
+  border: 1px solid var(--sp-border) !important;
+  color: var(--sp-ink) !important;
+}
+
+.student-portal-layout .tag-button.selected {
+  background: var(--sp-primary) !important;
+  border-color: var(--sp-primary) !important;
+  color: #FFFFFF !important;
+}
+
+.student-portal-layout .quality-banner {
+  background: var(--sp-card) !important;
+  border: 1px solid var(--sp-border) !important;
+  color: var(--sp-ink-secondary) !important;
+  border-radius: 8px !important;
+}
+
+.student-portal-layout .student-loading {
+  background: var(--sp-card) !important;
+  border: 1px solid var(--sp-border) !important;
+}
+
+.student-portal-layout .text-link,
+.admin-portal-layout .text-link {
+  color: var(--sp-primary) !important;
+}
+
+.counselor-portal-layout .page-heading {
+  margin-bottom: 24px;
+}
+
+.counselor-portal-layout .page-heading .eyebrow {
+  color: var(--sp-primary) !important;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.counselor-portal-layout .page-heading h1 {
+  color: var(--sp-ink) !important;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.025em !important;
+}
+
+.counselor-portal-layout .button-primary {
+  background: var(--sp-primary) !important;
+  border-color: var(--sp-primary) !important;
+  color: #FFFFFF !important;
+  border-radius: 8px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
+  transition: background-color 150ms ease !important;
+}
+
+.counselor-portal-layout .button-primary:hover:not(:disabled) {
+  background: var(--sp-primary-hover) !important;
+  border-color: var(--sp-primary-hover) !important;
+}
+
+.counselor-portal-layout .button-secondary {
+  background: var(--sp-card) !important;
+  border: 1px solid var(--sp-input-border) !important;
+  color: var(--sp-ink) !important;
+  border-radius: 8px !important;
+  transition: background-color 150ms ease !important;
+}
+
+.counselor-portal-layout .button-secondary:hover:not(:disabled) {
+  background: var(--sp-card-hover) !important;
+}
+
+.counselor-portal-layout input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+.counselor-portal-layout select,
+.counselor-portal-layout textarea {
+  background: var(--sp-input-bg) !important;
+  border: 1px solid var(--sp-input-border) !important;
+  color: var(--sp-ink) !important;
+  border-radius: 8px !important;
+}
+
+.counselor-portal-layout input:focus,
+.counselor-portal-layout select:focus,
+.counselor-portal-layout textarea:focus {
+  border-color: var(--sp-primary) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(15, 76, 129, 0.12) !important;
+}
+
+/* ── Purposeful Micro-Interactions (180ms route staging, 40ms label stagger, skeleton shimmer, chip lift) ── */
+@keyframes spRouteEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sp-route-stage {
+  animation: spRouteEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes spLabelFadeIn {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.sp-nav-label {
+  animation: spLabelFadeIn 160ms cubic-bezier(0.2, 0, 0, 1) 40ms both;
+}
+
+@keyframes spSkeletonSweep {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.sp-skeleton {
+  background: linear-gradient(90deg, #F0F4F8 25%, #FAF9F6 50%, #F0F4F8 75%);
+  background-size: 200% 100%;
+  animation: spSkeletonSweep 1.4s ease-in-out infinite;
+  border-radius: 6px;
+}
+
+.dark .sp-skeleton {
+  background: linear-gradient(90deg, #161E2E 25%, #1E293B 50%, #161E2E 75%);
+  background-size: 200% 100%;
+}
+
+.student-portal-layout .chip-list span {
+  transition: transform 150ms ease, border-color 150ms ease;
+}
+
+.student-portal-layout .chip-list span:hover {
+  transform: translateY(-1px);
+  border-color: var(--sp-primary) !important;
+}
+
+@keyframes spCheckDraw {
+  from {
+    stroke-dashoffset: 20;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.sp-check-draw path {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 0;
+  animation: spCheckDraw 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ── Admin Portal Audit & Governance Animations ── */
+@keyframes adminRowInsert {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+    background-color: rgba(76, 176, 52, 0.16);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(0);
+    background-color: rgba(76, 176, 52, 0.14);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    background-color: transparent;
+  }
+}
+
+.admin-row-insert {
+  animation: adminRowInsert 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes adminDomainEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.admin-domain-enter {
+  animation: adminDomainEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ── Counselor Workspace Micro-Interactions ── */
+@keyframes cnDrawerSlideIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.cn-drawer-in {
+  animation: cnDrawerSlideIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cnChipPop {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.cn-chip-pop {
+  animation: cnChipPop 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cnBriefLine {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cn-brief-line {
+  animation: cnBriefLine 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}

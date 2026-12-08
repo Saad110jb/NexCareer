@@ -70,3 +70,34 @@ async def test_transcript_parser_returns_confirmable_rows_without_raw_text(monke
     assert result["cgpa"] == 3.4
     assert result["fallback"] == "local_transcript_parser"
     assert "raw_text" not in result
+
+
+def test_fallback_parse_maps_six_semesters_chronologically():
+    transcript_text = "\n".join(
+        [
+            "Fall 2022",
+            "CS-1002 Programming Fundamentals B 3.00",
+            "Spring 2023",
+            "CS-1004 Object Oriented Programming B+ 3.33",
+            "Fall 2023",
+            "CS-2001 Data Structures A- 3.67",
+            "Spring 2024",
+            "CS-2005 Database Systems B 3.00",
+            "Fall 2024",
+            "CS-3001 Computer Networks A 4.00",
+            "Spring 2025",
+            "AI-3002 Machine Learning A- 3.67",
+            "CGPA: 3.45",
+        ]
+    )
+    result = transcript_parser._fallback_parse(transcript_text)
+    semesters = {c["course_code"]: c["semester"] for c in result["completed_courses"]}
+    assert semesters == {
+        "CS-1002": 1,
+        "CS-1004": 2,
+        "CS-2001": 3,
+        "CS-2005": 4,
+        "CS-3001": 5,
+        "AI-3002": 6,
+    }
+    assert result["cgpa"] == 3.45

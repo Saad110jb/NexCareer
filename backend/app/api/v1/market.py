@@ -4,9 +4,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
 
-from app.core.deps import get_db
+from app.core.deps import get_current_user, get_db
 from app.core.rbac import Permission, require_perm
+from app.services import market_benchmark_service
 
 router = APIRouter(prefix="/market", tags=["market"])
 
@@ -145,3 +147,55 @@ def _object_id(value: str):
         return ObjectId(value)
     except Exception:
         return value
+
+
+class MatchCheckRequest(BaseModel):
+    posting_id: str | None = None
+    title: str = ""
+    description: str = ""
+
+
+@router.get("/postings", dependencies=[require_perm(Permission.MARKET_READ)])
+async def list_postings(
+    q: str = "",
+    limit: int = Query(default=20, ge=1, le=50),
+    db: Any = Depends(get_db),  # noqa: B008
+) -> dict[str, Any]:
+    items = await market_benchmark_service.list_job_postings(db, q=q, limit=limit)
+    return {"items": items, "total": len(items)}
+
+
+@router.post("/match-check", dependencies=[require_perm(Permission.MARKET_READ)])
+async def match_check(
+    payload: MatchCheckRequest,
+    user=Depends(get_current_user),  # noqa: B008
+    db: Any = Depends(get_db),  # noqa: B008
+) -> dict[str, Any]:
+    return await market_benchmark_service.check_job_match(
+        db,
+        student_id=user["id"],
+        posting_id=payload.posting_id,
+        description=payload.description,
+        title=payload.title,
+    )
+
+
+@router.get("/alumni-benchmarks", dependencies=[require_perm(Permission.MARKET_READ)])
+async def alumni_benchmarks(
+    user=Depends(get_current_user),  # noqa: B008
+    db: Any = Depends(get_db),  # noqa: B008
+) -> dict[str, Any]:
+    return await market_benchmark_service.get_alumni_benchmarks(db, student_id=user["id"])
+
+
+class AlumniImportRequest(BaseModel):
+    csv_text: str
+
+
+@router.post("/alumni/import", dependencies=[require_perm(Permission.CATALOG_MANAGE)])
+async def import_alumni(
+    payload: AlumniImportRequest,
+    db: Any = Depends(get_db),  # noqa: B008
+) -> dict[str, Any]:
+    imported = await market_benchmark_service.import_alumni_csv(db, payload.csv_text)
+    return {"imported": imported}

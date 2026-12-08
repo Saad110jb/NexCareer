@@ -210,6 +210,14 @@ async def supersede_override(
     return {"id": override_id, "status": "superseded"}
 
 
+@router.get("/cohort-analytics", dependencies=view_assigned)
+async def cohort_analytics(
+    user=Depends(get_current_user),  # noqa: B008
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+):
+    return await counselor_service.get_cohort_analytics(db, user["id"])
+
+
 @router.get("/students/{student_id}/notes", dependencies=view_assigned)
 async def list_notes(
     student_id: str,

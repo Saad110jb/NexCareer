@@ -540,9 +540,44 @@ async def set_course_availability(
     user=Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
 ):
+    existing_doc = await db["courses"].find_one({"_id": ObjectId(course_id)})
+    actual_taken = payload.seats_taken
+    if existing_doc is not None:
+        actual_taken = await db["enrollments"].count_documents(
+            {
+                "$or": [{"course_id": course_id}, {"course_code": existing_doc.get("code")}],
+                "status": {"$ne": "dropped"},
+            }
+        )
     course = await catalog_service.update_availability(
-        db, course_id, payload.status.value, payload.seats_total, payload.seats_taken
+        db, course_id, payload.status.value, payload.seats_total, actual_taken
     )
+    if payload.semester_offered is not None:
+        clean_sems = sorted({int(s) for s in payload.semester_offered if 1 <= int(s) <= 8})
+        await db["courses"].update_one(
+            {"_id": ObjectId(course_id)},
+            {"$set": {"semester_offered": clean_sems}},
+        )
+        course["semester_offered"] = clean_sems
+    if payload.department is not None and payload.department.strip():
+        clean_dept = payload.department.strip()
+        await db["courses"].update_one(
+            {"_id": ObjectId(course_id)},
+            {"$set": {"department": clean_dept}},
+        )
+        course["department"] = clean_dept
+    await db["recommendations"].update_many(
+        {"is_current": True},
+        {"$set": {"needs_refresh": True}},
+    )
+    open_seats = max(0, (payload.seats_total or 0) - actual_taken)
+    if open_seats > 0 and payload.status.value == "offered":
+        from app.api.v1.enrollments import _notify_next_waitlisted  # noqa: PLC0415
+
+        course_doc = await db["courses"].find_one({"_id": ObjectId(course_id)})
+        if course_doc:
+            for _ in range(open_seats):
+                await _notify_next_waitlisted(db, course_doc)
     await event_bus.emit(
         "course.availability_changed",
         {"course_id": course_id, "status": payload.status.value, "changed_by": user["id"]},

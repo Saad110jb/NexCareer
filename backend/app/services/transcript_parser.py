@@ -14,7 +14,46 @@ except ImportError:
 
 from app.core.config import settings
 
-KNOWN_DEPTS = {"CL", "CS", "EE", "EL", "MT", "SL", "SS", "NS", "SE", "AI", "DS", "CY", "MG", "HU"}
+KNOWN_DEPTS = {"CL", "CS", "EE", "EL", "MT", "SL", "SS", "NS", "SE", "AI", "DS", "CY", "MG", "HU", "BA", "AF", "CV", "ME"}
+
+TERM_RE = re.compile(r"\b(Fall|Spring|Summer)\s*[-/]?\s*(20\d{2})\b", re.IGNORECASE)
+EXPLICIT_SEM_RE = re.compile(r"\b(?:Semester|Sem)\s*[-:#]?\s*([1-8])\b", re.IGNORECASE)
+
+
+def _build_term_semester_map(texts: list[str]) -> dict[tuple[str, int], int]:
+    """Map chronological (season, year) headers to semester numbers 1..8."""
+    season_order = {"spring": 0, "summer": 1, "fall": 2}
+    found: set[tuple[int, int, str]] = set()
+    for text in texts:
+        for m in TERM_RE.finditer(text):
+            season = m.group(1).lower()
+            year = int(m.group(2))
+            found.add((year, season_order[season], season))
+    term_map: dict[tuple[str, int], int] = {}
+    sem_idx = 0
+    for year, _order, season in sorted(found):
+        if season in {"fall", "spring"}:
+            sem_idx = min(8, sem_idx + 1)
+        elif sem_idx == 0:
+            sem_idx = 1
+        term_map[(season, year)] = sem_idx
+    return term_map
+
+
+def _parse_semester_from_text(
+    text: str,
+    term_map: dict[tuple[str, int], int],
+    current_semester: int,
+) -> int:
+    m_sem = EXPLICIT_SEM_RE.search(text)
+    if m_sem:
+        return max(1, min(8, int(m_sem.group(1))))
+    m_term = TERM_RE.search(text)
+    if m_term:
+        key = (m_term.group(1).lower(), int(m_term.group(2)))
+        if key in term_map:
+            return term_map[key]
+    return current_semester
 
 EXACT_POINTS_GRADE = {
     4.0: "A",
@@ -124,15 +163,17 @@ def parse_image_boxes(content: bytes, skill_lookup: dict[str, str] | None = None
 
     all_courses: list[dict[str, Any]] = []
     all_cgpas: list[float] = []
+    term_map = _build_term_semester_map([b["text"] for b in boxes])
 
     for col_boxes, sem_default in columns:
         col_boxes.sort(key=lambda b: (b["y"], b["x"]))
-        sem_num = sem_default
-        for b in col_boxes[:15]:
-            if re.search(r"Spring\s+\d{4}|Semester\s*2", b["text"], re.IGNORECASE):
-                sem_num = 2
-            elif re.search(r"Fall\s+\d{4}|Semester\s*1", b["text"], re.IGNORECASE):
-                sem_num = 1
+        sem_markers: list[tuple[float, int]] = []
+        running_sem = sem_default
+        for b in col_boxes:
+            next_sem = _parse_semester_from_text(b["text"], term_map, -1)
+            if next_sem != -1:
+                running_sem = next_sem
+                sem_markers.append((b["y"], running_sem))
             m_gpa = re.search(r"(?:CGPA|CCPA|GPA)\s*[:=]?\s*([0-4](?:\.\d{1,2})?)", b["text"], re.IGNORECASE)
             if m_gpa:
                 all_cgpas.append(float(m_gpa.group(1)))
@@ -141,7 +182,7 @@ def parse_image_boxes(content: bytes, skill_lookup: dict[str, str] | None = None
 
         crd_header_x = None
         for b in col_boxes:
-            if b["y"] < 90 and re.search(r"CrdHrs|Cr\.?Hrs|Credit", b["text"], re.IGNORECASE):
+            if re.search(r"CrdHrs|Cr\.?Hrs|Credit", b["text"], re.IGNORECASE):
                 crd_header_x = b["x"]
                 break
 
@@ -149,9 +190,7 @@ def parse_image_boxes(content: bytes, skill_lookup: dict[str, str] | None = None
 
         code_candidates = []
         for b in col_boxes:
-            if b["y"] < 80:
-                continue
-            if b["x"] <= min_x + 80:
+            if b["x"] <= min_x + 120:
                 code = clean_code(b["text"])
                 if code and len(code) >= 6:
                     code_candidates.append({"box": b, "code": code, "y": b["y"]})
@@ -165,6 +204,12 @@ def parse_image_boxes(content: bytes, skill_lookup: dict[str, str] | None = None
             y_start = c["y"] - 6
             y_end = filtered_codes[i + 1]["y"] - 6 if i + 1 < len(filtered_codes) else 9999.0
             row_boxes = [b for b in col_boxes if y_start <= b["y"] < y_end]
+            sem_num = sem_default
+            for marker_y, marker_sem in sem_markers:
+                if marker_y <= c["y"]:
+                    sem_num = marker_sem
+                else:
+                    break
 
             title_parts: list[dict[str, Any]] = []
             code_text = c["box"]["text"]
@@ -440,13 +485,11 @@ def _fallback_parse(text: str, skill_lookup: dict[str, str] | None = None) -> di
     lines = [line.strip() for line in text.split("\n") if line.strip()]
     courses: list[dict[str, Any]] = []
     seen_codes = set()
+    term_map = _build_term_semester_map(lines)
     semester = 1
 
     for i, line in enumerate(lines):
-        if re.search(r"Spring\s+\d{4}|Semester\s*2", line, re.IGNORECASE):
-            semester = 2
-        elif re.search(r"Fall\s+\d{4}|Semester\s*1", line, re.IGNORECASE):
-            semester = 1
+        semester = _parse_semester_from_text(line, term_map, semester)
 
         m_code = re.search(r"\b([A-Z]{2,4})[- ]?([0-9ilIoOqQ]{3,4})\b", line)
         if not m_code:

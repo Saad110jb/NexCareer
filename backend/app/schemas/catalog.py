@@ -105,6 +105,8 @@ class AvailabilityUpdate(StrictRequest):
     status: CourseStatus
     seats_total: int = Field(ge=0)
     seats_taken: int = Field(ge=0)
+    semester_offered: list[int] | None = None
+    department: str | None = None
 
 
 class SyllabusKeywords(StrictRequest):

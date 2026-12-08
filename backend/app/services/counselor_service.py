@@ -347,3 +347,61 @@ async def _assigned_counselors(db: Any, student: dict[str, Any]) -> list[str]:
             )
         )
     )
+
+
+async def get_cohort_analytics(db: Any, counselor_id: str) -> dict[str, Any]:
+    """Return batch at-risk screening metrics for all students assigned to the counselor."""
+    students = await assigned_students(db, counselor_id)
+    total = len(students)
+    rows: list[dict[str, Any]] = []
+    for s in students:
+        sid = str(s.get("id") or s.get("_id"))
+        profile = await db.student_profiles.find_one({"user_id": sid}) or {}
+        gap = await db.skill_gap_reports.find_one({"student_id": sid}, sort=[("generated_at", -1)]) or {}
+        open_flags = await db.risk_flags.count_documents({"student_id": sid, "status": "open"})
+        align = await alignment(db, counselor_id, sid)
+
+        cgpa = profile.get("cgpa")
+        gap_pct = float(gap.get("coverage_pct", 0.0)) if gap else 0.0
+        align_score = float(align.get("alignment_score", 0.0))
+        has_enrollments = len(align.get("courses", [])) > 0
+
+        reasons: list[str] = []
+        if cgpa is not None and float(cgpa) < 2.5:
+            reasons.append("CGPA < 2.50")
+        if gap and gap_pct < 30.0:
+            reasons.append("Gap Coverage < 30%")
+        if has_enrollments and align_score < 40.0:
+            reasons.append("Misaligned Enrollments")
+        if open_flags > 0 and not reasons:
+            reasons.append("Open Risk Flag")
+
+        rows.append(
+            {
+                "id": sid,
+                "full_name": s.get("full_name", sid),
+                "batch": s.get("batch"),
+                "department": s.get("department"),
+                "cgpa": float(cgpa) if cgpa is not None else None,
+                "current_semester": profile.get("current_semester"),
+                "gap_coverage_pct": round(gap_pct, 1),
+                "alignment_score": round(align_score, 1),
+                "risk_flags_count": open_flags,
+                "at_risk": len(reasons) > 0,
+                "at_risk_reasons": reasons,
+            }
+        )
+
+    # Sort highest risk first, then lowest CGPA
+    rows.sort(
+        key=lambda r: (
+            -len(r["at_risk_reasons"]),
+            r["cgpa"] if r["cgpa"] is not None else 9.99,
+            r["gap_coverage_pct"],
+        )
+    )
+    return {
+        "total": total,
+        "at_risk_count": sum(1 for r in rows if r["at_risk"]),
+        "items": rows,
+    }

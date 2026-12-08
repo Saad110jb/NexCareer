@@ -97,3 +97,47 @@ def test_admin_can_assign_counselor_to_student():
         assert response.json()["active"] is True
     finally:
         _clear_overrides()
+
+
+def test_head_admin_cannot_revoke_or_delete_own_account():
+    database = AsyncMongoMockClient()["self_revoke_test"]
+    asyncio.run(
+        database["authorized_users"].insert_one(
+            {"email": "head@nu.edu.pk", "role": "admin", "status": "authorized"}
+        )
+    )
+    asyncio.run(
+        database["users"].insert_one(
+            {"email": "head@nu.edu.pk", "role": "admin", "is_head_admin": True, "is_active": True}
+        )
+    )
+
+    async def fake_db():
+        return database
+
+    async def fake_head_admin():
+        return {
+            "id": "head-id",
+            "role": "admin",
+            "is_head_admin": True,
+            "email": "head@nu.edu.pk",
+        }
+
+    app.dependency_overrides[get_db] = fake_db
+    app.dependency_overrides[get_current_user] = fake_head_admin
+    client = TestClient(app)
+    try:
+        r_revoke = client.delete("/api/v1/access/authorized/head@nu.edu.pk")
+        assert r_revoke.status_code == 403
+
+        r_delete = client.delete("/api/v1/access/authorized/head@nu.edu.pk/permanent")
+        assert r_delete.status_code == 403
+
+        r_update = client.put(
+            "/api/v1/access/authorized/head@nu.edu.pk",
+            json={"status": "revoked"},
+        )
+        assert r_update.status_code == 403
+    finally:
+        _clear_overrides()
+

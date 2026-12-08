@@ -88,12 +88,12 @@ describe('AdminAccessPage', () => {
     });
   });
 
-  it('permanently deletes an authorized user after confirmation', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('permanently deletes an authorized user after inline confirmation', async () => {
     render(<MemoryRouter><AdminAccessPage /></MemoryRouter>);
 
     expect(await screen.findByText('student@nu.edu.pk')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Delete student@nu.edu.pk' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
 
     await waitFor(() => {
       expect(api.delete).toHaveBeenCalledWith('/access/authorized/student%40nu.edu.pk/permanent');

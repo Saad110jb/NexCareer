@@ -1,0 +1,576 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 10596 >>
+stream
+0.043 0.122 0.200 rg
+0 745.89 595.28 96 re f
+0.145 0.388 0.922 rg
+0 741.89 595.28 4 re f
+1 1 1 rg
+BT /F2 20 Tf
+42.00 797.89 Td (NexCareer - Complete Test Results Report) Tj ET
+0.82 0.88 0.95 rg
+BT /F1 10 Tf
+42.00 775.89 Td (End-to-End Verification: AI Engine, Scraper, Backend APIs, Sandbox, Frontend & Security) Tj ET
+0.65 0.75 0.86 rg
+BT /F1 8.5 Tf
+42.00 759.89 Td (Generated: 2026-11-28 20:05  |  Platform: NexCareer v2.0 \(FastAPI + React TS + AI Engine\)) Tj ET
+0.965 0.975 0.988 rg
+42.00 667.89 120.32 52.00 re f
+0.82 0.86 0.91 RG 0.6 w
+42.00 667.89 120.32 52.00 re S
+0.082 0.502 0.239 rg
+42.00 716.39 120.32 3.5 re f
+BT /F2 15 Tf 52.00 691.89 Td (159 / 159) Tj ET
+0.32 0.38 0.45 rg
+BT /F1 8 Tf 52.00 677.89 Td (Automated Tests Passed) Tj ET
+0.965 0.975 0.988 rg
+172.32 667.89 120.32 52.00 re f
+0.82 0.86 0.91 RG 0.6 w
+172.32 667.89 120.32 52.00 re S
+0.706 0.325 0.035 rg
+172.32 716.39 120.32 3.5 re f
+BT /F2 15 Tf 182.32 691.89 Td (1 \(Win Host\)) Tj ET
+0.32 0.38 0.45 rg
+BT /F1 8 Tf 182.32 677.89 Td (Linux-Only Skipped) Tj ET
+0.965 0.975 0.988 rg
+302.64 667.89 120.32 52.00 re f
+0.82 0.86 0.91 RG 0.6 w
+302.64 667.89 120.32 52.00 re S
+0.082 0.502 0.239 rg
+302.64 716.39 120.32 3.5 re f
+BT /F2 15 Tf 312.64 691.89 Td (0 Errors) Tj ET
+0.32 0.38 0.45 rg
+BT /F1 8 Tf 312.64 677.89 Td (Frontend Lint & Build) Tj ET
+0.965 0.975 0.988 rg
+432.96 667.89 120.32 52.00 re f
+0.82 0.86 0.91 RG 0.6 w
+432.96 667.89 120.32 52.00 re S
+0.145 0.388 0.922 rg
+432.96 716.39 120.32 3.5 re f
+BT /F2 15 Tf 442.96 691.89 Td (5 / 5 PASS) Tj ET
+0.32 0.38 0.45 rg
+BT /F1 8 Tf 442.96 677.89 Td (Security Suite) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.5 Tf 42.00 647.89 Td (1. Executive Summary) Tj ET
+0.145 0.388 0.922 RG 1.0 w
+42.00 642.89 m 553.28 642.89 l S
+0.16 0.20 0.26 rg
+BT /F1 9.2 Tf 42.00 629.89 Td (This report summarizes the automated testing and security verification executed across all layers of the) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.2 Tf 42.00 616.69 Td (NexCareer platform on Windows 11 \(Python 3.13.7, Pytest 9.1.1, Node 20, Vitest 2.1.9, ESLint 9, Vite 6.4.3\).) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.2 Tf 42.00 603.49 Td (All 159 executable automated tests across AI Engine, Job Market Scraper, Backend APIs, Code Sandbox, Security) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.2 Tf 42.00 590.29 Td (Hardening, and Frontend UI passed with zero failures. One Linux-specific seccomp socket-isolation test was) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.2 Tf 42.00 577.09 Td (cleanly skipped on Windows and is configured to run in Linux CI.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.5 Tf 42.00 554.89 Td (2. Master Test Results Matrix) Tj ET
+0.145 0.388 0.922 RG 1.0 w
+42.00 549.89 m 553.28 549.89 l S
+0.08 0.17 0.28 rg
+42.00 515.89 511.00 21.00 re f
+1 1 1 rg
+BT /F2 8.5 Tf 48.00 522.39 Td (Layer / Component) Tj ET
+BT /F2 8.5 Tf 233.00 522.39 Td (Runner) Tj ET
+BT /F2 8.5 Tf 298.00 522.39 Td (Passed) Tj ET
+BT /F2 8.5 Tf 353.00 522.39 Td (Failed) Tj ET
+BT /F2 8.5 Tf 403.00 522.39 Td (Skipped) Tj ET
+BT /F2 8.5 Tf 458.00 522.39 Td (Status) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 496.89 m 553.00 496.89 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 502.89 Td (AI Engine \(ML, NLP, RAG, Registry\)) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 502.89 Td (Pytest) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 298.00 502.89 Td (23) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 353.00 502.89 Td (0) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 403.00 502.89 Td (0) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 458.00 502.89 Td (PASS) Tj ET
+0.965 0.975 0.988 rg
+42.00 477.89 511.00 19.00 re f
+0.85 0.88 0.92 RG 0.4 w
+42.00 477.89 m 553.00 477.89 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 483.89 Td (Job Market Scraper Pipeline) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 483.89 Td (Pytest) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 298.00 483.89 Td (2) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 353.00 483.89 Td (0) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 403.00 483.89 Td (0) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 458.00 483.89 Td (PASS) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 458.89 m 553.00 458.89 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 464.89 Td (Backend APIs & Services \(24 suites\)) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 464.89 Td (Pytest) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 298.00 464.89 Td (98) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 353.00 464.89 Td (0) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 403.00 464.89 Td (0) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 458.00 464.89 Td (PASS) Tj ET
+0.965 0.975 0.988 rg
+42.00 439.89 511.00 19.00 re f
+0.85 0.88 0.92 RG 0.4 w
+42.00 439.89 m 553.00 439.89 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 445.89 Td (Backend Security Hardening Suite) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 445.89 Td (Pytest) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 298.00 445.89 Td (5) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 353.00 445.89 Td (0) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 403.00 445.89 Td (0) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 458.00 445.89 Td (PASS) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 420.89 m 553.00 420.89 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 426.89 Td (Code Sandbox Runner) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 426.89 Td (Pytest) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 298.00 426.89 Td (6) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 353.00 426.89 Td (0) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 403.00 426.89 Td (1*) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 458.00 426.89 Td (PASS*) Tj ET
+0.965 0.975 0.988 rg
+42.00 401.89 511.00 19.00 re f
+0.85 0.88 0.92 RG 0.4 w
+42.00 401.89 m 553.00 401.89 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 407.89 Td (Frontend UI & CSRF Client \(7 suites\)) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 407.89 Td (Vitest) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 298.00 407.89 Td (25) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 353.00 407.89 Td (0) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 403.00 407.89 Td (0) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 458.00 407.89 Td (PASS) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 382.89 m 553.00 382.89 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 388.89 Td (Frontend Static Analysis \(ESLint\)) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 388.89 Td (ESLint 9) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 298.00 388.89 Td (Clean) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 353.00 388.89 Td (0) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 403.00 388.89 Td (0) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 458.00 388.89 Td (PASS) Tj ET
+0.965 0.975 0.988 rg
+42.00 363.89 511.00 19.00 re f
+0.85 0.88 0.92 RG 0.4 w
+42.00 363.89 m 553.00 363.89 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 369.89 Td (Frontend TypeScript & Prod Bundle) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 369.89 Td (tsc + Vite) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 298.00 369.89 Td (Built) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 353.00 369.89 Td (0) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 403.00 369.89 Td (0) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 458.00 369.89 Td (PASS) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 344.89 m 553.00 344.89 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 350.89 Td (CI/CD Blocking Gates \(.github/ci.yml\)) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 350.89 Td (Workflow) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 298.00 350.89 Td (Wired) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 353.00 350.89 Td (0) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 403.00 350.89 Td (0) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 458.00 350.89 Td (PASS) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.2 Tf 42.00 334.89 Td (* Sandbox Runner skipped 1 Linux-only test \(test_linux_child_cannot_open_network_socket\) because) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.2 Tf 42.00 321.69 Td (seccomp/rlimits require a Linux kernel. Off-Linux fail-closed behavior was verified and passed.) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.5 Tf 42.00 299.49 Td (3. AI Engine Verification \(23 / 23 Passed\)) Tj ET
+0.145 0.388 0.922 RG 1.0 w
+42.00 294.49 m 553.28 294.49 l S
+0.08 0.17 0.28 rg
+42.00 260.49 511.00 21.00 re f
+1 1 1 rg
+BT /F2 8.5 Tf 48.00 266.99 Td (Test Suite) Tj ET
+BT /F2 8.5 Tf 188.00 266.99 Td (Tests) Tj ET
+BT /F2 8.5 Tf 230.00 266.99 Td (Verified Capabilities) Tj ET
+BT /F2 8.5 Tf 495.00 266.99 Td (Status) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 241.49 m 553.00 241.49 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 247.49 Td (test_api.py) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 188.00 247.49 Td (6) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 230.00 247.49 Td (Internal key auth, embed/transcript, gap math, RAG, reg...) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 247.49 Td (PASS) Tj ET
+0.965 0.975 0.988 rg
+42.00 222.49 511.00 19.00 re f
+0.85 0.88 0.92 RG 0.4 w
+42.00 222.49 m 553.00 222.49 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 228.49 Td (test_features.py) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 188.00 228.49 Td (4) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 230.00 228.49 Td (3,000-row/10-class seed, train-serve parity, NaN handling) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 228.49 Td (PASS) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 203.49 m 553.00 203.49 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 209.49 Td (test_health.py) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 188.00 209.49 Td (1) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 230.00 209.49 Td (Public /healthz endpoint availability) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 209.49 Td (PASS) Tj ET
+0.965 0.975 0.988 rg
+42.00 184.49 511.00 19.00 re f
+0.85 0.88 0.92 RG 0.4 w
+42.00 184.49 m 553.00 184.49 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 190.49 Td (test_nlp.py) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 188.00 190.49 Td (4) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 230.00 190.49 Td (384-D hash embeddings, interest/skill/transcript NLP) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 190.49 Td (PASS) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 165.49 m 553.00 165.49 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 171.49 Td (test_training_registry.py) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 188.00 171.49 Td (5) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 230.00 171.49 Td (Atomic activation, fallback, alumni CSV, row guard, top-3) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 171.49 Td (PASS) Tj ET
+0.965 0.975 0.988 rg
+42.00 146.49 511.00 19.00 re f
+0.85 0.88 0.92 RG 0.4 w
+42.00 146.49 m 553.00 146.49 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 152.49 Td (test_vector_store.py) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 188.00 152.49 Td (3) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 230.00 152.49 Td (Local cosine ranking, vector validation, Atlas pipeline) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 152.49 Td (PASS) Tj ET
+0.82 0.86 0.91 RG 0.5 w
+42.00 36 m 553.28 36 l S
+0.45 0.50 0.56 rg
+BT /F1 8 Tf 42.00 24 Td (NexCareer End-to-End QA & Security Verification Report) Tj ET
+BT /F1 8 Tf 501.28 24 Td (Page 1 of 2) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 9730 >>
+stream
+0.043 0.122 0.200 rg
+0 807.89 595.28 34 re f
+1 1 1 rg
+BT /F2 9.5 Tf
+42.00 819.89 Td (NexCareer - Complete Test Results Report) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.5 Tf 42.00 779.89 Td (4. Job Market Scraper & Code Sandbox Verification) Tj ET
+0.145 0.388 0.922 RG 1.0 w
+42.00 774.89 m 553.28 774.89 l S
+0.08 0.17 0.28 rg
+42.00 740.89 511.00 21.00 re f
+1 1 1 rg
+BT /F2 8.5 Tf 48.00 747.39 Td (Component & Suite) Tj ET
+BT /F2 8.5 Tf 223.00 747.39 Td (Tests) Tj ET
+BT /F2 8.5 Tf 271.00 747.39 Td (Verified Capabilities) Tj ET
+BT /F2 8.5 Tf 495.00 747.39 Td (Status) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 721.89 m 553.00 721.89 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 727.89 Td (scraper/tests/test_pipeline.py) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 223.00 727.89 Td (2) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 271.00 727.89 Td (HTML strip, PKR salary parser, stable dedup ha...) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 727.89 Td (PASS) Tj ET
+0.965 0.975 0.988 rg
+42.00 702.89 511.00 19.00 re f
+0.85 0.88 0.92 RG 0.4 w
+42.00 702.89 m 553.00 702.89 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 708.89 Td (sandbox-runner/tests/test_runner.py) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 223.00 708.89 Td (6+1*) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 271.00 708.89 Td (Bounded payload validation, bad payload reject...) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 708.89 Td (PASS*) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.5 Tf 42.00 686.89 Td (5. Backend APIs & Security Hardening \(103 / 103 Passed\)) Tj ET
+0.145 0.388 0.922 RG 1.0 w
+42.00 681.89 m 553.28 681.89 l S
+0.16 0.20 0.26 rg
+BT /F1 9.2 Tf 42.00 668.89 Td (All 24 backend test suites passed against mongomock-motor and in-memory Redis fakes, covering authentication,) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.2 Tf 42.00 655.69 Td (RBAC route scanning, student profiles/transcripts, catalog & GridFS syllabi, skill-gap & elective ranking,) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.2 Tf 42.00 642.49 Td (timed assessments, counselor workspace & encrypted notes, real-time WebSockets/meetings, and Super Admin ops.) Tj ET
+0.08 0.17 0.28 rg
+42.00 605.29 511.00 21.00 re f
+1 1 1 rg
+BT /F2 8.5 Tf 48.00 611.79 Td (Security Control Implemented & Verified) Tj ET
+BT /F2 8.5 Tf 323.00 611.79 Td (Target Files) Tj ET
+BT /F2 8.5 Tf 495.00 611.79 Td (Status) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 586.29 m 553.00 586.29 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 592.29 Td (Double-submit CSRF cookie + Origin/Referer check on /refr...) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 323.00 592.29 Td (auth.py, client.ts) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 592.29 Td (PASS) Tj ET
+0.965 0.975 0.988 rg
+42.00 567.29 511.00 19.00 re f
+0.85 0.88 0.92 RG 0.4 w
+42.00 567.29 m 553.00 567.29 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 573.29 Td (Hardened cookies: HttpOnly, Secure, SameSite=strict, scop...) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 323.00 573.29 Td (auth.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 573.29 Td (PASS) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 548.29 m 553.00 548.29 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 554.29 Td (Strict CSP \(removed unsafe-inline from script-src on API ...) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 323.00 554.29 Td (middleware.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 554.29 Td (PASS) Tj ET
+0.965 0.975 0.988 rg
+42.00 529.29 511.00 19.00 re f
+0.85 0.88 0.92 RG 0.4 w
+42.00 529.29 m 553.00 529.29 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 535.29 Td (Aligned X-Frame-Options: DENY across FastAPI and Nginx) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 323.00 535.29 Td (middleware.py, nginx.conf) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 535.29 Td (PASS) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 510.29 m 553.00 510.29 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 516.29 Td (Explicit CORS allow_methods & allow_headers allowlists) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 323.00 516.29 Td (main.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 516.29 Td (PASS) Tj ET
+0.965 0.975 0.988 rg
+42.00 491.29 511.00 19.00 re f
+0.85 0.88 0.92 RG 0.4 w
+42.00 491.29 m 553.00 491.29 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 497.29 Td (Recursive JSON body + query param NoSQL operator sanitiza...) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 323.00 497.29 Td (middleware.py) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 497.29 Td (PASS) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.5 Tf 42.00 475.29 Td (6. Frontend Verification \(25 / 25 Vitest + 0 ESLint Errors + Build\)) Tj ET
+0.145 0.388 0.922 RG 1.0 w
+42.00 470.29 m 553.28 470.29 l S
+0.08 0.17 0.28 rg
+42.00 436.29 511.00 21.00 re f
+1 1 1 rg
+BT /F2 8.5 Tf 48.00 442.79 Td (Frontend Suite / Check) Tj ET
+BT /F2 8.5 Tf 233.00 442.79 Td (Tests) Tj ET
+BT /F2 8.5 Tf 275.00 442.79 Td (Verified Flows) Tj ET
+BT /F2 8.5 Tf 495.00 442.79 Td (Status) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 417.29 m 553.00 417.29 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 423.29 Td (src/api/client.test.ts \(NEW\)) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 423.29 Td (2) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 275.00 423.29 Td (Bearer JWT + X-CSRF-Token on POST/PUT/PATCH/D...) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 423.29 Td (PASS) Tj ET
+0.965 0.975 0.988 rg
+42.00 398.29 511.00 19.00 re f
+0.85 0.88 0.92 RG 0.4 w
+42.00 398.29 m 553.00 398.29 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 404.29 Td (src/pages/StudentPages.test.tsx \(FIXED\)) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 404.29 Td (9) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 275.00 404.29 Td (Dashboard, career SHAP, profile, transcript, ...) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 404.29 Td (PASS) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 379.29 m 553.00 379.29 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 385.29 Td (src/pages/AdminAccessPage.test.tsx) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 385.29 Td (4) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 275.00 385.29 Td (Whitelist listing, edit modal, revoke, restor...) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 385.29 Td (PASS) Tj ET
+0.965 0.975 0.988 rg
+42.00 360.29 511.00 19.00 re f
+0.85 0.88 0.92 RG 0.4 w
+42.00 360.29 m 553.00 360.29 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 366.29 Td (src/pages/AdminCatalogPage.test.tsx) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 366.29 Td (2) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 275.00 366.29 Td (Course catalog & canonical taxonomy management) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 366.29 Td (PASS) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 341.29 m 553.00 341.29 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 347.29 Td (src/pages/CounselorPages.test.tsx) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 347.29 Td (1) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 275.00 347.29 Td (Caseload overview, risk flags, notes, overrides) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 347.29 Td (PASS) Tj ET
+0.965 0.975 0.988 rg
+42.00 322.29 511.00 19.00 re f
+0.85 0.88 0.92 RG 0.4 w
+42.00 322.29 m 553.00 322.29 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 328.29 Td (src/pages/RealtimePages.test.tsx) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 328.29 Td (3) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 275.00 328.29 Td (Notifications, sanitized messages, meeting sc...) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 328.29 Td (PASS) Tj ET
+0.85 0.88 0.92 RG 0.4 w
+42.00 303.29 m 553.00 303.29 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 309.29 Td (src/pages/SuperAdminPages.test.tsx) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 309.29 Td (4) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 275.00 309.29 Td (Model ops, scraper governance, health/audit, ...) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 309.29 Td (PASS) Tj ET
+0.965 0.975 0.988 rg
+42.00 284.29 511.00 19.00 re f
+0.85 0.88 0.92 RG 0.4 w
+42.00 284.29 m 553.00 284.29 l S
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 48.00 290.29 Td (ESLint + TypeScript + Vite Build) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 233.00 290.29 Td (-) Tj ET
+0.15 0.19 0.25 rg
+BT /F1 8.2 Tf 275.00 290.29 Td (0 ESLint errors \(9 fixed\); dist/ built cleanl...) Tj ET
+0.082 0.502 0.239 rg
+BT /F2 8.2 Tf 495.00 290.29 Td (PASS) Tj ET
+0.043 0.122 0.200 rg
+BT /F2 12.5 Tf 42.00 268.29 Td (7. CI/CD Gates & Environment-Gated Next Steps) Tj ET
+0.145 0.388 0.922 RG 1.0 w
+42.00 263.29 m 553.28 263.29 l S
+0.16 0.20 0.26 rg
+BT /F1 9.0 Tf 50.00 250.29 Td (- CI Workflow \(.github/workflows/ci.yml\) updated with blocking jobs: lint \(Ruff, Mypy, ESLint, Vite build\),) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.0 Tf 50.00 237.29 Td (test-backend \(with 75% coverage floor\), test-ai-engine, test-scraper-and-sandbox \(on Ubuntu Linux\),) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.0 Tf 50.00 224.29 Td (test-frontend, and build-images.) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.0 Tf 50.00 208.29 Td (- Docker / Linux Runtime Verification \(Pending Docker Host\): Run 'docker compose up --build', verify Linux) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.0 Tf 50.00 195.29 Td (seccomp socket-deny inside sandbox-runner, and run live MongoDB GridFS + Redis Streams + Celery workers.) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.0 Tf 50.00 179.29 Td (- Playwright E2E & k6 Load Testing \(Pending Live Stack\): Execute role-based browser E2E journeys and 'k6 run) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.0 Tf 50.00 166.29 Td (infra/k6/load_test.js' \(200 VUs, target p95 < 500ms CRUD / < 2000ms AI, error rate < 1%\).) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.0 Tf 50.00 150.29 Td (- Security Hygiene Reminder: Rotate any exposed GEMINI_API_KEY in legacy server-node/src/.env, replace all) Tj ET
+0.16 0.20 0.26 rg
+BT /F1 9.0 Tf 50.00 137.29 Td (default secrets in .env / docker-compose.yml, and enable MongoDB + Redis authentication before deployment.) Tj ET
+0.82 0.86 0.91 RG 0.5 w
+42.00 36 m 553.28 36 l S
+0.45 0.50 0.56 rg
+BT /F1 8 Tf 42.00 24 Td (NexCareer End-to-End QA & Security Verification Report) Tj ET
+BT /F1 8 Tf 501.28 24 Td (Page 2 of 2) Tj ET
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000272 00000 n 
+0000000414 00000 n 
+0000011062 00000 n 
+0000011204 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+20985
+%%EOF

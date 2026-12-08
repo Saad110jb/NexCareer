@@ -141,7 +141,9 @@ describe('student career flow', () => {
     vi.mocked(api.get).mockImplementation(async (url) => ({
       data: url.includes('/availability')
         ? { alternatives: [{ title: 'Python project course', provider: 'coursera', url: 'https://example.test/python' }], fallback_search_urls: {} }
-        : { items: [{ course_id: 'course-1', title: 'Intro to Python', score: 0.8, availability_snapshot: { status: 'seats_full', seats_total: 30, seats_taken: 30 } }] },
+        : url.includes('/catalog')
+          ? { items: [], departments: [], current_semester: 6 }
+          : { items: [{ course_id: 'course-1', title: 'Intro to Python', score: 0.8, availability_snapshot: { status: 'seats_full', seats_total: 30, seats_taken: 30 } }] },
     }) as never);
     render(<MemoryRouter><StudentRecommendationsPage /></MemoryRouter>);
 
@@ -154,7 +156,9 @@ describe('student career flow', () => {
     vi.mocked(api.get).mockImplementation(async (url) => ({
       data: url.includes('/available')
         ? { items: [{ _id: { skill_id: 'skill-1', type: 'mcq' }, count: 10 }] }
-        : { items: [] },
+        : url.endsWith('/result')
+          ? { id: 'assessment-1', status: 'graded', score: 80, threshold_met: true }
+          : { items: [] },
     }) as never);
     vi.mocked(api.post).mockImplementation(async (url) => ({
       data: url.endsWith('/start')
